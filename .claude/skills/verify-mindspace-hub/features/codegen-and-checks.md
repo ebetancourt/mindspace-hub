@@ -25,7 +25,7 @@ $V cli gen-check bash -c 'pnpm gen >/dev/null && git diff --exit-code --stat -- 
 The proof is `cli.tsv` showing exit 0 for each command, plus:
 
 - `cli-test.log` lists the `row-level security` tests as passed, not skipped. The verbose reporter prints test names; the default one doesn't.
-- The RLS test really ran against the verify database: `select n_tup_ins, n_tup_del from pg_stat_user_tables where relname='workspaces'` (through `docker compose -p "$MSV_PROJECT" exec -T postgres psql -U mindspace -d mindspace -tAc …`) rises by 2 and 2 per RLS run. The counters add up across the instance's life, so compare before and after.
+- The RLS test really ran against the verify database: `select n_tup_ins, n_tup_del from pg_stat_user_tables where relname='workspaces'` (through `docker compose -p "${MSV_PROJECT:?}" exec -T postgres psql -U mindspace -d mindspace -tAc …`) rises by 2 and 2 per RLS run. The counters add up across the instance's life, so compare before and after.
 - `gen-check` printed no diff.
 
 Storybook, with a dark-theme screenshot of one story:
@@ -34,6 +34,7 @@ Storybook, with a dark-theme screenshot of one story:
 eval "$($V env)"
 tmux new-window -d -t "=$MSV_NAME:" -n storybook -c "$(git rev-parse --show-toplevel)" "pnpm --filter @mindspace-hub/ui exec storybook dev --ci --exact-port -p $MSV_STORYBOOK_PORT"
 for _ in $(seq 1 90); do curl -fs -o /dev/null "http://127.0.0.1:$MSV_STORYBOOK_PORT/iframe.html" && break; sleep 1; done
+curl -fs -o /dev/null "http://127.0.0.1:$MSV_STORYBOOK_PORT/iframe.html" || echo "Storybook did not start: tmux capture-pane -p -t =$MSV_NAME:storybook" >&2
 $V browse <<'PY'
 goto_url(f"http://127.0.0.1:{os.environ['MSV_STORYBOOK_PORT']}/iframe.html?id=templates-connections-page--healthy&globals=theme:dark&viewMode=story")
 wait_for_load(); activate_tab(current_tab())

@@ -31,7 +31,7 @@ $V cli health curl -fsS "$MSV_WEB/health"                            # {"ok":tru
 Side effect to check: the app role cannot bypass RLS.
 
 ```sh
-$V cli rls-role docker compose -p "$MSV_PROJECT" exec -T postgres \
+$V cli rls-role docker compose -p "${MSV_PROJECT:?run eval "$($V env)" first}" exec -T postgres \
   psql -U mindspace -d mindspace -tAc "select rolbypassrls, rolsuper from pg_roles where rolname='mindspace_app'"   # f|f
 ```
 

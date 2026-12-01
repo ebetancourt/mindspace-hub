@@ -14,7 +14,7 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 | Web (Vite) | :5273, proxying `/v1` to :3160 | :5173 |
 | Browser | headless Chromium (Playwright's build) on CDP :9333, at 1280×900, profile in `.verify/mshub-verify/chrome` | your Chrome is never attached |
 
-**Parallel instances:** set `MSV_OFFSET=<n>` on *every* `verify.sh` call. It moves all five ports by `n` and names the instance `mshub-verify-<n>` (tmux session, compose project `mindspace-hub-verify-<n>`, browser-use daemon). Give each parallel lane its own offset (10, 20, …; see [docs/delivery.md](../../../docs/delivery.md)). Two instances with the same offset can't run at once: `up` refuses if that tmux session exists.
+**Parallel instances:** set `MSV_OFFSET=<n>` on *every* `verify.sh` call. It moves all six ports (API, web, CDP, Postgres, Redis and Storybook) by `n` and names the instance `mshub-verify-<n>` (tmux session, compose project `mindspace-hub-verify-<n>`, browser-use daemon). Give each parallel lane its own offset (10, 20, …; see [docs/delivery.md](../../../docs/delivery.md)). Two instances with the same offset can't run at once: `up` refuses if that tmux session exists.
 
 **Prerequisites:** Docker running, `pnpm install` done, `tmux`, `uv` (for `uvx`), `git`, `curl`, `lsof`, `openssl` and `shasum`, and Playwright's Chromium (`pnpm --filter @mindspace-hub/ui exec playwright install chromium`). The Bruno CLI and browser-use are fetched on demand at pinned versions (`@usebruno/cli@4.4.0`, `browser-use==1.0.9`). Bump them in `verify.sh`.
 
@@ -42,7 +42,7 @@ Run it before the first drive, after any failed drive, and whenever something lo
 
 There are three harnesses, one per surface. Each writes into the run's evidence directory (`verify.sh run-dir` prints it).
 
-**Address the instance through variables, never literal ports.** Run `eval "$(verify.sh env)"` (with the same `MSV_OFFSET`) to export:
+**Address the instance through variables, never literal ports.** Unset, `docker compose -p "$MSV_PROJECT"` falls back to the **dev** project, so write `${MSV_PROJECT:?}`. Run `eval "$(verify.sh env)"` (with the same `MSV_OFFSET`) to export:
 - `MSV_API`, `MSV_WEB` and `MSV_CDP`
 - `MSV_PG_PORT`, `MSV_REDIS_PORT` and `MSV_STORYBOOK_PORT`
 - `MSV_NAME` (the tmux session) and `MSV_PROJECT` (the compose project)
@@ -72,7 +72,7 @@ $V bru connectors           # one folder
 $V bru gateway/unknown-route.bru
 ```
 
-The harness passes this instance's `baseUrl` over the `verify` environment. Results go to `bruno-<path>.json` and `bruno-<path>.log` (`bruno-all.*` for the whole collection), so separate runs don't overwrite each other. A failing `tests {}` block exits 1, and so does a mistyped path.
+The harness passes this instance's `baseUrl` over the `verify` environment. Results go to `bruno-<path>.json` and `bruno-<path>.log` (`bruno-all.*` for the whole collection), so separate runs don't overwrite each other. A failing `tests {}` block exits 1, and a mistyped path exits non-zero (5).
 
 To check a deployed HTTPS instance, add `bruno/environments/<name>.bru` with its `baseUrl`, plus a `token` var once API tokens exist. Then run `cd bruno && pnpm dlx @usebruno/cli@4.4.0 run -r --env <name>`. Use `--cacert` for a private CA.
 
@@ -119,7 +119,7 @@ A proof must meet these standards:
 
 - **Exercise the real user path.** HTTP through the real routes, UI through clicks on accessible elements. Never use test-only endpoints or poke component state.
 - **Capture the action and the resulting state.** For example, a screenshot before and after, or the request plus the response body. A final screen alone is not proof.
-- **Check side effects alongside what is visible.** Rows in the verify database (`docker compose -p "$MSV_PROJECT" exec -T postgres psql -U mindspace -d mindspace -c '…'`), jobs in Redis, files written.
+- **Check side effects alongside what is visible.** Rows in the verify database (`docker compose -p "${MSV_PROJECT:?}" exec -T postgres psql -U mindspace -d mindspace -c '…'`), jobs in Redis, files written.
 - **Use mocks only at a production boundary.** Until real provider credentials exist, upstream calls are out of scope. Say so instead of faking them.
 
 ## Cleanup

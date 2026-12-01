@@ -8,6 +8,7 @@ ROOT=$(git -C "$SKILL" rev-parse --show-toplevel)
 # One knob per parallel lane: MSV_OFFSET=10 moves every port by 10 and renames the instance.
 OFF=${MSV_OFFSET:-0}
 [[ $OFF =~ ^[0-9]{1,3}$ ]] || { echo "MSV_OFFSET must be an integer from 0 to 999" >&2; exit 2; }
+OFF=$((10#$OFF))                    # "010" is 10, not octal 8
 API_PORT=$((3160 + OFF)) WEB_PORT=$((5273 + OFF)) CDP_PORT=$((9333 + OFF)) PG_PORT=$((5560 + OFF)) REDIS_PORT=$((6490 + OFF))
 STORYBOOK_PORT=$((6106 + OFF))
 NAME=mshub-verify$([[ $OFF == 0 ]] || echo "-$OFF")   # tmux session and browser-use daemon
@@ -32,12 +33,15 @@ wait_for() { for _ in $(seq 1 90); do curl -fsS -o /dev/null "$2" 2>/dev/null &&
 
 # What drives and snippets need to address this instance. `eval "$(verify.sh env)"` in your shell; cli exports it too.
 env_vars() {
-  cat <<EOF
-export MSV_NAME=$NAME MSV_PROJECT=$PROJECT
-export MSV_API=http://127.0.0.1:$API_PORT MSV_WEB=http://127.0.0.1:$WEB_PORT MSV_CDP=http://127.0.0.1:$CDP_PORT
-export MSV_PG_PORT=$PG_PORT MSV_REDIS_PORT=$REDIS_PORT MSV_STORYBOOK_PORT=$STORYBOOK_PORT
-export MSV_RUN=$(cat "$STATE/run" 2>/dev/null)
-EOF
+  local k v
+  for k in NAME PROJECT API WEB CDP PG_PORT REDIS_PORT STORYBOOK_PORT RUN; do
+    case $k in
+      NAME) v=$NAME ;; PROJECT) v=$PROJECT ;; API) v=http://127.0.0.1:$API_PORT ;; WEB) v=http://127.0.0.1:$WEB_PORT ;;
+      CDP) v=http://127.0.0.1:$CDP_PORT ;; PG_PORT) v=$PG_PORT ;; REDIS_PORT) v=$REDIS_PORT ;;
+      STORYBOOK_PORT) v=$STORYBOOK_PORT ;; RUN) v=$(cat "$STATE/run") ;;
+    esac
+    printf 'export MSV_%s=%q\n' "$k" "$v"
+  done
 }
 
 up() {
@@ -97,7 +101,7 @@ doctor() {
   check "web serves Mindspace Hub" "curl -fsS http://127.0.0.1:$WEB_PORT/ | grep -q '<title>Mindspace Hub</title>'"
   check "web proxies /v1 to this api" "curl -fsS http://127.0.0.1:$WEB_PORT/v1/connectors | grep -q connectors"
   check "chromium CDP :$CDP_PORT owned by this instance" "owned $CDP_PORT"
-  # A window closes when its process exits, so the window existing means the worker is alive.
+  # A window closes when its process exits (tmux's default remain-on-exit off), so the window existing means the worker is alive.
   check "worker running and listening" "tmux list-windows -t '$T' -F '#{window_name}' | grep -qx worker && grep -q 'worker listening' \"\$(run_dir)/worker.log\""
   local built; built=$(cat "$STATE/build" 2>/dev/null || echo none)
   if [[ $built == "$(build_id)" ]]; then echo "ok   app code unchanged since launch ($built)"
@@ -150,7 +154,7 @@ browse() {
 case ${1:-} in
   up | doctor | down | bru | browse) cmd=$1; shift; "$cmd" "$@" ;;
   cli) shift; cli "$@" ;;
-  env) env_vars ;;
+  env) run_dir >/dev/null; env_vars ;;
   run-dir) run_dir ;;
   *) sed -n '2,3p' "$0"; exit 2 ;;
 esac

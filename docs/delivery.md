@@ -65,7 +65,7 @@ Every PR gets an independent review from a subagent on **Claude Fable 5.2** (`cl
 
 Each finding should have a file and line, a severity (`important`, `nit`), and the scenario.
 
-**The reviewer may:** run `pnpm typecheck`, `pnpm test`, and `verify.sh` with its own `MSV_OFFSET` (lane offset + 5). It must `down` its own instance before it finishes.
+**The reviewer may:** run `pnpm typecheck`, the step 2 test gate, and `verify.sh` with its own `MSV_OFFSET` (lane offset + 5). It must `down` its own instance before it finishes.
 
 **The reviewer may not:** edit files, push, or comment on GitHub.
 

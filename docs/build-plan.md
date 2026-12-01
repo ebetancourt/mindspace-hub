@@ -34,7 +34,7 @@ A **lane** is a chain of issues delivered as one stack of PRs, where each layer 
 
 | Lane | Offset | Stack |
 | --- | --- | --- |
-| L4 connect | 40 | #7 Connections API → #8 OAuth connect → #10 API-key connect → #15 Instance URL and SSRF guard |
+| L4 connect | 40 | #7 Connections API → #8 OAuth connect → #10 API-key connect → #15 Instance URL and SSRF guard (v0.1, may trail) |
 | L5 tokens | 50 | #9 API tokens and bearer middleware |
 | L6 account | 60 | #11 Account page and remaining primitives |
 | L9 browser (part 1) | 70 | #16 Browser service, cookie-jar fetch and `ctx.browser`. It needs only #6. |
@@ -49,7 +49,7 @@ A **lane** is a chain of issues delivered as one stack of PRs, where each layer 
 
 ### Wave 4: v0 exit
 
-- #18 Public listener: TLS, headers, limits, threat model, images. It needs #12, #13 and #14. **v0 ships when it merges.**
+- L13 listener, offset 130: #18 Public listener: TLS, headers, limits, threat model, images. It needs #12, #13 and #14. **v0 ships when it merges.**
 
 ### Wave 5: v0.1
 

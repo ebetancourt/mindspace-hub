@@ -32,4 +32,4 @@ Work comes from the GitHub issues, in the order and lanes set by [docs/build-pla
 pnpm typecheck && pnpm test
 ```
 
-`pnpm test` needs `docker compose up -d` (for the RLS test) and Chromium (for the story tests). Then verify the surfaces you changed with `.claude/skills/verify-mindspace-hub/verify.sh` (see its SKILL.md).
+`pnpm test` needs `docker compose up -d` (for the RLS test) and Chromium (for the story tests). In a worktree with no `.env`, it silently skips the RLS suite, so run it as `verify.sh cli test pnpm test --reporter=verbose` there. Then verify the surfaces you changed with `.claude/skills/verify-mindspace-hub/verify.sh` (see its SKILL.md).
