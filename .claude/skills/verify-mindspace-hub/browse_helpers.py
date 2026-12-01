@@ -1,0 +1,63 @@
+# Prepended to every `verify.sh browse` script, after browser-use's own helpers
+# (new_tab, goto_url, js, cdp, click_at_xy, page_info, capture_screenshot, ...).
+import json, os, time
+
+WEB = os.environ["MSV_WEB"]            # this instance's web app, e.g. http://127.0.0.1:5273
+API = os.environ["MSV_API"]            # this instance's API
+EVIDENCE = os.environ["MSV_EVIDENCE"]  # this run's evidence directory
+
+
+def open_app(path="/"):
+    """Load a web-app route in the foreground. A background tab gets no rendering
+    frames, so matchMedia change events and some layout never happen."""
+    goto_url(WEB + path)
+    wait_for_load()
+    activate_tab(current_tab())
+
+
+def until(expr, want, timeout=5.0):
+    """Poll a JS expression until it equals `want`, or fail the drive."""
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if js(expr) == want:
+            return
+        time.sleep(0.1)
+    raise AssertionError(f"{expr} never became {want!r} (last: {js(expr)!r})")
+
+
+def click_button(name):
+    """Click the button whose accessible name is `name`, the way a user would.
+    A click that opens a native alert/confirm returns normally; read it with
+    page_info()["dialog"] and close it with cdp("Page.handleJavaScriptDialog", accept=True)."""
+    node = next(
+        (n for n in cdp("Accessibility.getFullAXTree")["nodes"]
+         if n.get("role", {}).get("value") == "button" and n.get("name", {}).get("value") == name),
+        None,
+    )
+    assert node, f"no button named {name!r}"
+    q = cdp("DOM.getBoxModel", backendNodeId=node["backendDOMNodeId"])["model"]["content"]
+    try:
+        click_at_xy(sum(q[0::2]) / 4, sum(q[1::2]) / 4)
+    except RuntimeError as e:
+        if "alert is open" not in str(e):
+            raise
+
+
+def color_scheme(scheme):
+    """Emulate the OS colour scheme ('light' or 'dark') and wait for the app's .dark class to follow."""
+    cdp("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": scheme}])
+    until("document.documentElement.classList.contains('dark')", scheme == "dark")
+
+
+def shot(name):
+    path = f"{EVIDENCE}/{name}.png"
+    capture_screenshot(path)
+    return path
+
+
+def dismiss_dialog():
+    """Close a leftover native dialog so the page is drivable again. Returns its message, or None."""
+    dialog = page_info().get("dialog")
+    if dialog:
+        cdp("Page.handleJavaScriptDialog", accept=True)
+        return dialog.get("message")

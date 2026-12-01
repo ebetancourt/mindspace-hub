@@ -1,0 +1,129 @@
+---
+name: verify-mindspace-hub
+description: Launch, drive and prove Mindspace Hub the way a user does, across its three surfaces. Terminal commands (pnpm, docker, migrations, codegen, tests) run through a transcript helper. The HTTP API is exercised by a Bruno collection run with the Bruno CLI. The web app gets full integration drives with browser-use against a private headless Chromium. Use it before opening or approving a PR, after changing a route, connector, migration or UI, or whenever you need evidence that a feature works end to end.
+---
+
+# Verify Mindspace Hub
+
+Everything goes through `verify.sh` in this directory (run it from anywhere). It starts an **isolated instance** that never touches your `pnpm dev` stack, `.env` database or everyday Chrome:
+
+| Piece | Verify instance | Your dev stack |
+| --- | --- | --- |
+| Postgres / Redis | compose project `mindspace-hub-verify` on :5560 / :6490, fresh and migrated each `up` | `mindspace-hub` on :5460 / :6390 |
+| API / worker | :3160, env in `.verify/mshub-verify/env` (random `SECRETS_KEY`) | :3060 from `.env` |
+| Web (Vite) | :5273, proxying `/v1` to :3160 | :5173 |
+| Browser | headless Chromium (Playwright's build) on CDP :9333, at 1280×900, profile in `.verify/mshub-verify/chrome` | your Chrome is never attached |
+
+**Parallel instances:** set `MSV_OFFSET=<n>` on *every* `verify.sh` call. It moves all five ports by `n` and names the instance `mshub-verify-<n>` (tmux session, compose project `mindspace-hub-verify-<n>`, browser-use daemon). Give each parallel lane its own offset (10, 20, …; see [docs/delivery.md](../../../docs/delivery.md)). Two instances with the same offset can't run at once: `up` refuses if that tmux session exists.
+
+**Prerequisites:** Docker running, `pnpm install` done, `tmux`, `uv` (for `uvx`), and Playwright's Chromium (`pnpm --filter @mindspace-hub/ui exec playwright install chromium`). The Bruno CLI and browser-use are fetched on demand at pinned versions (`@usebruno/cli@4.4.0`, `browser-use==1.0.9`). Bump them in `verify.sh`.
+
+## Launch
+
+```sh
+.claude/skills/verify-mindspace-hub/verify.sh up
+```
+
+This starts the compose project and waits until it is healthy, runs `pnpm db:migrate` into the empty database, then opens tmux session `mshub-verify` with windows `api`, `worker`, `web` and `chrome`. It returns when `GET :3160/health`, `GET :5273/` and `GET :9333/json/version` all answer. It prints the evidence directory for this run.
+
+The API and worker run with plain `node` and do not reload. **After changing app code: `down`, then `up`.** Vite does hot-reload the web app.
+
+## Doctor
+
+```sh
+.claude/skills/verify-mindspace-hub/verify.sh doctor     # exit 0 = worth driving
+```
+
+The doctor is read-only. It checks that the tmux session exists, both containers are healthy, ports :3160, :5273 and :9333 are held by processes inside this instance's tmux panes (not someone else's), `/health` is `{"ok":true}`, the web app serves `<title>Mindspace Hub</title>`, Vite proxies `/v1` to this API, and the worker logged `worker listening`. It also warns when app code has changed since launch.
+
+Run it before the first drive, after any failed drive, and whenever something looks off. If it fails and you can't see why, `down` and `up` rather than driving a suspect instance.
+
+## Drive
+
+There are three harnesses, one per surface. Each writes into the run's evidence directory (`verify.sh run-dir` prints it).
+
+### Terminal: `verify.sh cli <name> <command…>`
+
+```sh
+V=.claude/skills/verify-mindspace-hub/verify.sh
+$V cli test pnpm test
+$V cli gen-check bash -c 'pnpm gen >/dev/null && git diff --exit-code --stat -- packages/client'
+```
+
+This runs the command at the repo root with this instance's env exported. Existing env vars beat `.env` everywhere (`vitest.config.ts`, `drizzle.config.ts`), so tests and migrations hit the **verify** database. It tees the transcript to `cli-<name>.log`, appends `name<TAB>exit<TAB>command` to `cli.tsv`, and exits with the command's own code.
+
+For long-running or interactive commands, use a window in the tmux session instead: `tmux new-window -t mshub-verify -n <name> '<cmd> 2>&1 | tee "$(… run-dir)/<name>.log"'`, then `tmux capture-pane -p -t mshub-verify:<name>`.
+
+### HTTP API: `verify.sh bru [path]`
+
+The Bruno collection lives in `bruno/` here. Open that folder in the Bruno app to run the same requests by hand.
+
+```sh
+$V bru                      # whole collection
+$V bru connectors           # one folder
+$V bru gateway/unknown-route.bru
+```
+
+The harness passes `baseUrl=http://127.0.0.1:3160` (plus `MSV_OFFSET`) over the `verify` environment. Results go to `bruno.json`, `bruno.xml` (JUnit) and `bruno.log`. A failing `tests {}` block exits 1.
+
+To check a deployed HTTPS instance, add `bruno/environments/<name>.bru` with its `baseUrl`, plus a `token` var once API tokens exist. Then run `cd bruno && pnpm dlx @usebruno/cli@4.4.0 run -r --env <name>`. Use `--cacert` for a private CA.
+
+Write a new request for every new route: `meta`, the request block, and a `tests {}` block that asserts status and body shape with `res.getStatus()` and `res.getBody()`.
+
+### Web app: `verify.sh browse` with Python on stdin
+
+```sh
+$V browse <<'PY'
+open_app("/")
+until("document.querySelector('h1')?.textContent", "Connections", 15)
+click_button("Connect Google")
+print(page_info())
+shot("after-connect")
+PY
+```
+
+browser-use runs the script against this instance's Chromium (`BU_CDP_URL`, daemon name `mshub-verify`). Its helpers are pre-imported (`js`, `cdp`, `goto_url`, `new_tab`, `click_at_xy`, `type_text`, `fill_input`, `press_key`, `wait_for_element`, `page_info`, `capture_screenshot`, …).
+
+`browse_helpers.py` is prepended and adds:
+
+- `open_app(path)`: navigates to the route and brings the tab to the foreground. Background tabs get no rendering frames, so `matchMedia` change events never fire.
+- `until(js_expr, want, timeout)`
+- `click_button(accessible_name)`: clicks through the accessibility tree and survives a native `alert()`.
+- `color_scheme('light'|'dark')`
+- `shot(name)`: saves `<name>.png` to the evidence directory.
+- `dismiss_dialog()`
+- the constants `WEB`, `API` and `EVIDENCE`.
+
+The daemon keeps the tab between calls. A script that raises exits non-zero.
+
+Prefer stable handles: accessible names (`click_button`), `aria-current`, headings, and shadcn's `data-slot` attributes (`[data-slot=card]`, `[data-slot=empty-title]`, `[data-slot=badge]`). Never use coordinates you typed by hand.
+
+## Evidence
+
+Each `up` creates `.verify-evidence/<YYYYmmdd-HHMMSS>-<instance>/`. It is gitignored and **never deleted by `down`**. It holds:
+
+- `api.log`, `worker.log`, `web.log`, `chrome.log` and `migrate.log`
+- `cli-*.log` and `cli.tsv`
+- `bruno.json`, `bruno.xml` and `bruno.log`
+- screenshots from `shot()`
+
+A proof must meet these standards:
+
+- **Exercise the real user path.** HTTP through the real routes, UI through clicks on accessible elements. Never use test-only endpoints or poke component state.
+- **Capture the action and the resulting state.** For example, a screenshot before and after, or the request plus the response body. A final screen alone is not proof.
+- **Check side effects alongside what is visible.** Rows in the verify database (`docker exec $(docker compose -p mindspace-hub-verify ps -q postgres) psql -U mindspace -d mindspace -c '…'`), jobs in Redis, files written.
+- **Use mocks only at a production boundary.** Until real provider credentials exist, upstream calls are out of scope. Say so instead of faking them.
+
+## Cleanup
+
+```sh
+.claude/skills/verify-mindspace-hub/verify.sh down
+```
+
+This kills only this instance's tmux session (API, worker, Vite and Chromium are all inside it) and stops only its browser-use daemon. It runs `docker compose -p mindspace-hub-verify[-<n>] down -v` and removes its `.verify/<instance>/` state, then prints the evidence path it kept. Run it after the last drive, and after every failed iteration before retrying `up`. It never kills by process name, and it never touches the `mindspace-hub` dev project.
+
+## Feature map
+
+`features/README.md` indexes one file per user-facing feature: what it is, how a user reaches it, how to drive it here, and its gotchas. A proof that drives one entry point is incomplete when the map lists others.
+
+**Keeping it honest is part of the PR protocol** ([docs/delivery.md](../../../docs/delivery.md)). Every PR that changes a user-facing surface runs `/maintain-verification-skill` and ships the map, collection or harness fixes in the same PR.

@@ -1,0 +1,27 @@
+meta {
+  name: Connector action (not built yet)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConnectionId}}/gmail/messages?q=is:unread
+  body: none
+  auth: none
+}
+
+params:query {
+  q: is:unread
+}
+
+docs {
+  Until build-plan slice 8, every mounted connector action answers 501.
+  Update this request when the gateway runs actions.
+}
+
+tests {
+  test("is mounted and answers 501 not_implemented", function () {
+    expect(res.getStatus()).to.equal(501);
+    expect(res.getBody()).to.eql({ error: "not_implemented" });
+  });
+}

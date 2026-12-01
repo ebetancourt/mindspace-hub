@@ -1,0 +1,36 @@
+meta {
+  name: List connectors
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/connectors
+  body: none
+  auth: none
+}
+
+tests {
+  const byId = Object.fromEntries(res.getBody().connectors.map((c) => [c.id, c]));
+
+  test("is 200 JSON", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader("content-type")).to.contain("application/json");
+  });
+
+  test("lists google and todoist as OAuth connectors", function () {
+    expect(byId.google.auth).to.eql({ kind: "oauth2" });
+    expect(byId.todoist.auth).to.eql({ kind: "oauth2" });
+  });
+
+  test("google declares gmail, calendar and drive scopes with descriptions", function () {
+    const ids = byId.google.scopes.map((s) => s.id);
+    expect(ids).to.include.members(["gmail:read", "calendar:read", "drive:read"]);
+    byId.google.scopes.forEach((s) => expect(s.description).to.be.a("string").and.not.empty);
+  });
+
+  test("surfaces are a subset of actions, streams, proxy, mcp", function () {
+    Object.values(byId).forEach((c) => expect(["actions", "streams", "proxy", "mcp"]).to.include.members(c.surfaces));
+    expect(byId.google.surfaces).to.include("actions");
+  });
+}

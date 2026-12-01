@@ -4,3 +4,5 @@ storybook-static
 .env
 *.log
 .DS_Store
+.verify
+.verify-evidence

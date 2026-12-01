@@ -1,0 +1,17 @@
+meta {
+  name: Unknown connector
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/v1/nope/{{googleConnectionId}}/things
+  body: none
+  auth: none
+}
+
+tests {
+  test("is 404", function () {
+    expect(res.getStatus()).to.equal(404);
+  });
+}
