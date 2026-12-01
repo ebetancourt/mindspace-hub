@@ -7,7 +7,7 @@ v0 proves one loop end to end. A person signs up and connects Google and Todoist
 - Multi-tenant from the first migration. The tenant is a **workspace**.
 - v0 providers: **Google** (Gmail, Calendar, Drive) and **Todoist**, both read-write.
 - Every connection type supports **multiple accounts** per workspace.
-- New connection types (OAuth, API key, MCP proxy) are added through one [connector contract](adding-a-connector.md), without migrations or web changes.
+- New connection types (OAuth, API key, MCP proxy, browser session) are added through one [connector contract](adding-a-connector.md), without migrations or web changes.
 
 ## Stack
 
@@ -46,6 +46,7 @@ The listener is public: it has to accept internet traffic and provider OAuth cal
 - Connection health: last success, last error and a needs-reconnect state
 - A REST API for reads and writes, API token management and an OpenAPI document
 - Web pages: Connections, Sync activity, API tokens, Account, Sign in
+- Browser-session connections for services with only a web sign-in: sign in through a live browser view on the server, then replay the session ([ADR 0005](adr/0005-browser-sessions.md))
 - Row-level-security tests that prove one workspace cannot read another's rows (written: `packages/db/src/rls.test.ts`)
 
 ## Later

@@ -14,6 +14,9 @@
                                    Postgres ◄┘  (source of truth, RLS per workspace)
                                              │
                                 upstream APIs: Google, Todoist, … (signed by the server)
+                                             │
+                          browser (Chromium, playwright run-server) ──► cookie-only sites
+                          used by server + worker over BROWSER_WS_URL; internet-only network
 ```
 
 The API and the worker never call each other. They meet only in Postgres and the queue, so either can be scaled or restarted alone.
@@ -80,6 +83,10 @@ A request through the gateway goes through these steps:
 The connector code never sees the credential.
 
 The MCP proxy forwards bytes and the `Mcp-Session-Id` header without parsing MCP, swapping the client's Mindspace token for the upstream credential. Filtering which tools a client may use needs parsing and comes later. A connector whose MCP URL the user types in needs an SSRF guard: resolve the host, refuse private and link-local addresses, and pin the resolved IP.
+
+## Browser sessions
+
+Services without an API use the `session()` auth strategy. The person signs in inside a Chromium browser on the server, which they see and drive from the web app over a WebSocket. Its cookies and storage then become the connection's encrypted credential. `ctx.fetch` replays the cookies, and `ctx.browser(fn)` loads them into a fresh, per-use browser context. Connector code never sees the cookies. See [ADR 0005](adr/0005-browser-sessions.md) and [connectivity.md](connectivity.md) for the full list of how Mindspace Hub connects.
 
 ## API and client codegen
 

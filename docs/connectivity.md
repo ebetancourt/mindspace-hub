@@ -1,0 +1,76 @@
+# Connectivity
+
+This page lists every way Mindspace Hub connects: how people, apps and agents reach it, how it signs in to upstream services, and what it can't connect to yet. Statuses are as of 2026-12-01.
+
+- **Contract**: declared in `packages/sdk` and checked by `validateConnector`. The runtime is not built yet.
+- **Built**: works today.
+- **Planned**: in [build-plan.md](build-plan.md), with the slice number.
+
+## 1. Inbound: who talks to Mindspace Hub
+
+| Caller | Endpoint | Auth | Status |
+| --- | --- | --- | --- |
+| A person in the web app | Same-origin SPA calling `/v1/*` | Session cookie and CSRF token | Planned (2) |
+| Apps and agents: typed actions | `{METHOD} /v1/{connectorId}/{connectionId}{path}`, one route per connector action, in OpenAPI | Bearer API token with `area:read\|write\|delete` scopes, optionally limited to some connections. Writes need `Idempotency-Key`; deletes need confirmation. | Routes mounted, returning 501 until slice 8 |
+| TypeScript apps | `packages/client`: typed fetch client and React Query hooks generated from OpenAPI | As above | Built |
+| Other languages | `packages/client/openapi.json` (OpenAPI 3) | As above | Built |
+| Apps that need an endpoint with no typed action | Raw proxy `/v1/{connectorId}/{connectionId}/proxy/*`, limited to the connector's `proxy.allow` | `<id>:proxy` scope | v0.1 |
+| MCP clients such as Claude, Cursor and agents | `/mcp/{connectionId}`, a streamable HTTP passthrough to the connector's MCP upstream | `<id>:mcp` scope | v0.1 |
+| Catalogue | `GET /v1/connectors`: connector types, auth kind, connect-form JSON Schema, scopes and surfaces | None | Built |
+
+## 2. Outbound: how Mindspace Hub signs in to services
+
+Each connection is one upstream account, and every type supports multiple accounts per workspace through `identify()`.
+
+| Strategy | Mechanism | Fits | Status |
+| --- | --- | --- | --- |
+| `oauth2({ authorizeUrl, tokenUrl, scopes })` | Authorization code, PKCE on by default, refresh tokens refreshed under `FOR UPDATE`. One OAuth app per deployment (`MINDSPACE_<ID>_CLIENT_ID/SECRET`). | Google (Gmail, Calendar, Drive), Todoist, Synci, Trakt, YNAB, Microsoft 365, Notion, Slack, Dropbox | Contract; runtime planned (4, 6) |
+| `oauth2({ discover: 'mcp' })` | MCP authorization: protected-resource and authorization-server discovery, dynamic client registration, PKCE | Remote MCP servers with OAuth, such as Linear's and Notion's | Contract; runtime v0.1 |
+| `apiKey({ fields, header, format })` | The user fills a form rendered from zod. One header is filled from a template, e.g. `Bearer {key}` or `Token {key}`. | Readwise, Hardcover (GraphQL), Karakeep, YNAB personal tokens, OpenAI-style APIs, MCP servers that take a bearer key | Contract; runtime planned (5) |
+| `session({ loginUrl, domains, signedIn, form? })` | The user signs in inside Chromium on the server through a live view. Cookies and storage become the encrypted credential, replayed by `ctx.fetch` or used in `ctx.browser`. Optional saved-form re-sign-in. See [ADR 0005](adr/0005-browser-sessions.md). | Sites with only a web sign-in: Booksy-style booking, Every-style paywalled reading, PRONOTE-style school portals (see the instance URL gap) | Contract; runtime planned (12) |
+
+## 3. What a connector exposes
+
+| Surface | What callers get | Upstream access inside it |
+| --- | --- | --- |
+| `actions` | Typed REST routes with zod input and output | `ctx.fetch` / `ctx.json` (signed; any HTTP method upstream) and, for sessions, `ctx.browser` |
+| `streams` | Scheduled incremental sync into `records`, with a cursor in `sync_state` and history in `sync_runs` | As above |
+| `proxy` | Allowlisted raw passthrough | Signed by the server |
+| `mcp` | MCP upstream proxied byte for byte | Credential swapped in by the server |
+
+Anything that runs over HTTP(S) can be called from `ctx.fetch`: REST, GraphQL, form posts, XML and SOAP, file downloads, and WebDAV, CalDAV and CardDAV methods such as `PROPFIND` and `REPORT`.
+
+## 4. Not supported yet
+
+Each gap is listed with what it would take. Most are one new strategy in `packages/sdk` plus one in `apps/server/src/auth-strategies/`, with no migration.
+
+| Gap | Examples | What it would take |
+| --- | --- | --- |
+| **Per-connection instance URL** (the user supplies the host) | Self-hosted Karakeep, Mastodon, Home Assistant, Nextcloud, Jira and Atlassian sites, a school's own PRONOTE URL | An `instance` field in the connect form, validated as https and run through the SSRF guard (resolve the host, refuse private addresses, pin the IP). It becomes the connection's `baseUrl`, and its session domain for `session()`. **The most useful next gap: it blocks PRONOTE and every self-hosted service.** |
+| API keys in the query string, several headers, or HTTP Basic | Trello (key and token in the query), Jira Cloud and Twilio (Basic), Zendesk | Extend `apiKey` with `in: 'query'`, a `headers` map, and Basic encoding |
+| OAuth 2 device flow (RFC 8628) | TVs and CLIs; optional for Trakt | An `oauth2({ device: true })` variant: show the user code and poll |
+| OAuth 2 client credentials and service accounts | Google service-account JWT, Microsoft app-only, B2B APIs | A strategy that mints tokens from a stored key, with no user redirect |
+| OAuth 1.0a | Garmin, older Twitter/X and Etsy APIs | A strategy that signs each request in `ctx.fetch` |
+| Request signing (AWS SigV4, HMAC) | AWS APIs, exchange and trading APIs | A strategy that signs in `ctx.fetch` |
+| mTLS and client certificates | Open Banking and some enterprise APIs | A per-connection TLS dispatcher in `ctx.fetch` |
+| Bring-your-own OAuth app per workspace | Teams with their own Google Cloud project | Listed under Later in the scope |
+| Inbound webhooks and push from providers | Gmail Pub/Sub, Calendar and Drive watch channels, Todoist webhooks | A `webhooks` surface: a public route with per-connector signature checks that enqueues a sync. Listed under Later. |
+| Outbound events to apps | "Tell my agent when a new email syncs" | Webhook subscriptions or SSE over changes to `records`. Not planned yet. |
+| A read API over synced `records` | Querying synced Gmail or Todoist data instead of calling the provider live | A `GET /v1/{connectionId}/records/{stream}` route. Streams are planned (9), but no route exposes what they store. |
+| Mindspace Hub as one MCP server | One MCP endpoint whose tools are every connection's typed actions | Generate MCP tools from the action zod schemas. The current plan only passes through to upstream MCP servers. |
+| Local (stdio) MCP servers | Desktop MCP servers started with `npx` | A sandboxed container per connection. Only remote streamable-HTTP MCP is supported. |
+| Protocols other than HTTP | IMAP and SMTP for generic email, SFTP, databases, gRPC, upstream WebSockets | `ctx` only offers `fetch`. Each protocol would be a new `ctx` capability. |
+| Resources on the person's own devices | Apple Notes, iMessage, local files, a home server behind NAT | A relay agent on the device, for example over Tailscale. Out of scope for a hosted service. |
+| Importing cookies from the person's browser | Copying a session from Chrome (agentcookie-style) | Fill the same `session` credential from an upload or extension. Deferred in ADR 0005. |
+| Mindspace Hub as an OAuth provider | Third-party apps asking a person for access instead of the person pasting an API token | An authorization server for Mindspace tokens. Not planned. |
+| Path parameters in actions | `/tasks/:id` | Pass IDs in `input` for now (contract rule) |
+
+## 5. Choosing a transport for a new service
+
+1. It has an OAuth API: use `oauth2`.
+2. It has API keys or personal tokens: use `apiKey`.
+3. It has a remote MCP server and you want its tools as they are: use `mcp`, with `oauth2({ discover: 'mcp' })` or `apiKey`.
+4. It has only a web sign-in, and the site's own JSON endpoints work with cookies: use `session` and `ctx.fetch`.
+5. It has only a web sign-in, and the pages need JavaScript: use `session` and `ctx.browser`.
+
+Never use `session` for Google or any other provider that offers OAuth.

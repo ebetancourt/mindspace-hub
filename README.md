@@ -40,7 +40,7 @@ The first `pnpm test` needs a browser for the story tests: `pnpm --filter @minds
 apps/web               Vite + React SPA. Routes fetch with the generated client and render ui templates.
 apps/server            Fastify API (server.ts) and BullMQ worker (worker.ts): one codebase, two processes.
 packages/db            The models: Drizzle schema, RLS policies, migrations, withTenant().
-packages/sdk           The connector contract: defineConnector, oauth2(), apiKey(), action(), stream().
+packages/sdk           The connector contract: defineConnector, oauth2(), apiKey(), session(), action(), stream().
 packages/connectors    One folder per connector (google, todoist) plus registry.ts.
 packages/client        Generated: openapi.json, typed fetch client and React Query hooks.
 packages/ui            Design system: shadcn/ui primitives, atoms, blocks, page templates, Storybook.
@@ -51,7 +51,8 @@ docs/                  Scope, architecture, decisions (adr/), how to add a conne
 
 - [v0 scope](docs/scope-v0.md): what v0 does, what it leaves out, and provider constraints
 - [Architecture](docs/architecture.md): runtime, tenancy, the gateway, multiple accounts and codegen
-- [Adding a connector](docs/adding-a-connector.md): OAuth, API key and MCP connection types
+- [Connectivity](docs/connectivity.md): every way Mindspace Hub connects, in and out, and what is not supported yet
+- [Adding a connector](docs/adding-a-connector.md): OAuth, API key, MCP and browser-session connection types
 - [Build plan](docs/build-plan.md): the slices that take this skeleton to v0
 - [Decisions](docs/adr/): why the stack, RLS, the connector contract and the generated client
 - [Design system](packages/ui/README.md): shadcn/ui, theme and component tiers

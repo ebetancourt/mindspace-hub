@@ -36,22 +36,71 @@ export type ApiKeyAuth = {
   format: string
 }
 
-export type Auth = OAuth2Auth | ApiKeyAuth
+/** Sites with no usable API: the person signs in inside a browser that runs on
+ * the server, and the server keeps the resulting cookies, encrypted, as the
+ * credential. See docs/adr/0005-browser-sessions.md. */
+export type SessionAuth = {
+  kind: 'session'
+  /** Where sign-in starts. Must be https and on one of `domains`. */
+  loginUrl: string
+  /** Domains the session lives on, subdomains included, e.g. ['booksy.com'].
+   * Cookies are kept for these only, and the browser may navigate only here, so
+   * list the identity provider too if sign-in redirects to one. */
+  domains: string[]
+  /** How the server tells a live session from a dead one, at sign-in and before
+   * each use: a cookie that exists only when signed in, or a URL prefix the
+   * browser lands on (instead of the login page) when it opens loginUrl. */
+  signedIn: { cookie: string } | { url: string }
+  /** Optional unattended re-sign-in, for sites without MFA or captchas. The
+   * person enters these fields once; they are encrypted with the cookies, and
+   * the server (never connector code) types them into `selectors` and clicks
+   * `submit` when the session has expired. */
+  form?: {
+    fields: z.ZodObject<Record<string, z.ZodString>>
+    /** Field name -> CSS selector of its input. */
+    selectors: Record<string, string>
+    submit: string
+  }
+}
+
+export type Auth = OAuth2Auth | ApiKeyAuth | SessionAuth
 
 export const oauth2 = (config: Omit<OAuth2Static, 'kind'> | Omit<OAuth2Mcp, 'kind'>): OAuth2Auth =>
   ({ kind: 'oauth2', ...config }) as OAuth2Auth
 
 export const apiKey = (config: Omit<ApiKeyAuth, 'kind'>): ApiKeyAuth => ({ kind: 'api_key', ...config })
 
+export const session = (config: Omit<SessionAuth, 'kind'>): SessionAuth => ({ kind: 'session', ...config })
+
 // ---- Runtime context --------------------------------------------------------
 
 export interface Ctx {
   connectionId: string
   workspaceId: string
-  /** Signed fetch. Relative URLs resolve against the connector's baseUrl. */
+  /** Signed fetch. Relative URLs resolve against the connector's baseUrl. For
+   * session auth it sends the session's cookies and keeps any the site sets. */
   fetch(url: string, init?: RequestInit): Promise<Response>
   /** fetch + throw on non-2xx + parse JSON. */
   json<T = unknown>(url: string, init?: RequestInit): Promise<T>
+  /** Session auth only (throws otherwise): run `fn` in a signed-in browser page
+   * on the server. Prefer `fetch` when the site works without JavaScript; it is
+   * far cheaper. */
+  browser<T>(fn: (page: BrowserPage) => Promise<T>): Promise<T>
+}
+
+/** A page in the connection's own browser context, already signed in. It is
+ * narrow on purpose: no cookies, storage, script evaluation or CDP, and any URL
+ * outside the connector's `domains` is refused. */
+export interface BrowserPage {
+  goto(url: string): Promise<void>
+  url(): string
+  click(selector: string): Promise<void>
+  fill(selector: string, value: string): Promise<void>
+  /** The element's text content; waits for it to appear. */
+  text(selector: string): Promise<string>
+  /** Runs `trigger`, then returns the JSON body of the first response whose URL
+   * starts with `urlPrefix`. For single-page apps whose data arrives over XHR. */
+  json<T = unknown>(urlPrefix: string, trigger: () => Promise<void>): Promise<T>
 }
 
 export type Identity = { externalId: string; name: string }
@@ -131,7 +180,35 @@ export function validateConnector(c: Connector): string[] {
     seen.add(key)
     if (a.method === 'DELETE' && !a.confirm) at(`action ${name} is a DELETE and must set confirm: true`)
   }
+  if (c.auth.kind === 'session') errors.push(...validateSession(c.auth, c.baseUrl).map((e) => `${c.id}: ${e}`))
   if (c.proxy && !(`${c.id}:proxy` in c.scopes)) at(`proxy needs the "${c.id}:proxy" scope`)
   if (c.mcp && !(`${c.id}:mcp` in c.scopes)) at(`mcp needs the "${c.id}:mcp" scope`)
+  return errors
+}
+
+const DOMAIN = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/
+
+/** Is `url` https and on one of `domains` (subdomains included)? */
+export function inSessionDomains(url: string, domains: string[]): boolean {
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return false
+  }
+  return u.protocol === 'https:' && domains.some((d) => u.hostname === d || u.hostname.endsWith(`.${d}`))
+}
+
+function validateSession(a: SessionAuth, baseUrl: string | undefined): string[] {
+  const errors: string[] = []
+  if (a.domains.length === 0) errors.push('session auth needs at least one domain')
+  for (const d of a.domains) if (!DOMAIN.test(d)) errors.push(`session domain "${d}" must be a bare lowercase hostname`)
+  if (!inSessionDomains(a.loginUrl, a.domains)) errors.push('session loginUrl must be https and on one of its domains')
+  if (baseUrl && !inSessionDomains(baseUrl, a.domains)) errors.push('baseUrl must be https and on one of the session domains')
+  if ('url' in a.signedIn && !inSessionDomains(a.signedIn.url, a.domains)) errors.push('signedIn.url must be on one of the session domains')
+  if (a.form) {
+    const fields = Object.keys(a.form.fields.shape).sort().join()
+    if (Object.keys(a.form.selectors).sort().join() !== fields) errors.push('session form needs exactly one selector per field')
+  }
   return errors
 }

@@ -56,6 +56,9 @@ auth: apiKey({
 
 // MCP server with OAuth: discovery + dynamic client registration + PKCE
 auth: oauth2({ discover: 'mcp' })
+
+// No API at all: the user signs in to a browser on the server, which keeps the cookies
+auth: session({ loginUrl, domains, signedIn: { cookie: 'sid' } })
 ```
 
 A new kind of auth, such as a service account, is added once: a constructor in `packages/sdk` and a strategy in `apps/server/src/auth-strategies/`. It isn't added per connector.
@@ -107,10 +110,41 @@ defineConnector({
 
 Clients call `/mcp/{connectionId}` with a Mindspace token holding `acme-mcp:mcp`. The server swaps in the upstream credential. (The MCP proxy is planned for v0.1; see [build-plan.md](build-plan.md).)
 
+## Session connectors (sites with only a web sign-in)
+
+Use these only when the service has no OAuth, API key or MCP server. See [ADR 0005](adr/0005-browser-sessions.md).
+
+```ts
+defineConnector({
+  id: 'booksy',
+  name: 'Booksy',
+  auth: session({
+    loginUrl: 'https://booksy.com/en-us/login',
+    domains: ['booksy.com'],             // cookies are kept, and navigation is allowed, only here
+    signedIn: { cookie: 'session_id' },  // or { url: 'https://booksy.com/en-us/account' }
+    // Optional, for sites without MFA: the server re-signs in with saved fields.
+    form: {
+      fields: z.object({ email: z.string(), password: z.string() }),
+      selectors: { email: '#email', password: '#password' },
+      submit: 'button[type=submit]',
+    },
+  }),
+  baseUrl: 'https://booksy.com',
+  identify: async (ctx) => { /* ctx.json(...) or ctx.browser((page) => page.text(...)) */ },
+  ...
+})
+```
+
+- **Prefer `ctx.fetch`.** It already carries the session's cookies. Many sites serve the JSON their own front end uses, so call that directly.
+- **Use `ctx.browser(fn)` when the page needs JavaScript.** `fn` gets a `BrowserPage` with `goto`, `click`, `fill`, `text` and `json(urlPrefix, trigger)`, which captures the XHR response a single-page app loads. It has no cookie, storage or script access, and URLs off `domains` are refused.
+- List every host that sign-in passes through in `domains`, including an SSO provider.
+- Never use this for Google. Its sessions are bound to the device, so use OAuth.
+
 ## Checklist
 
 - [ ] `identify` returns a stable upstream account ID
 - [ ] Every action's scope is declared, and writes use `write` or `delete` scopes
 - [ ] DELETE actions set `confirm: true`
 - [ ] Endpoint URLs checked against the provider's current docs
+- [ ] Session connectors only: no API, OAuth or MCP option exists; `domains` covers every sign-in hop; the site's terms allow it
 - [ ] `pnpm test` and `pnpm gen` pass, and the regenerated client is committed

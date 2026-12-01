@@ -38,7 +38,7 @@ Imports only point downward.
 
 Use a primitive directly when it already does the job. Add an atom or block only when the same product meaning, such as connection status, would otherwise be repeated.
 
-Still to build: SignInPage, SyncActivityPage, ApiTokensPage, AccountPage. Add the primitives they need from the shadcn registry: input, field, dialog, table, sonner, tooltip and sidebar.
+Still to build: SignInPage, SyncActivityPage, ApiTokensPage, AccountPage, and the browser sign-in view ([ADR 0005](../../docs/adr/0005-browser-sessions.md)). Add the primitives they need from the shadcn registry: input, field, dialog, table, sonner, tooltip and sidebar.
 
 ## Adding a shadcn component
 

@@ -47,6 +47,14 @@ Each slice ships with tests and leaves `main` working. Do them in order: later s
     - TLS termination, security headers and request limits.
     - A threat model in `docs/threat-model.md`.
     - Container images for the server and worker.
+12. **Browser sessions** ([ADR 0005](adr/0005-browser-sessions.md)).
+    - A `browser` service in `docker-compose.yml` (`playwright run-server`) on a network that reaches only the internet, and `BROWSER_WS_URL`.
+    - The sign-in WebSocket with screencast and input replay, plus a `BrowserSignIn` template built from shadcn primitives.
+    - Capture `storageState` on `signedIn`, then encrypt, `identify` and upsert, the same as OAuth connect.
+    - `ctx.fetch` with the cookie jar for `domains`, and `ctx.browser` with the narrow `BrowserPage`. Write updated state back under `FOR UPDATE`.
+    - The liveness check before use, opt-in `form` re-sign-in, and `needs_reconnect`.
+    - Tests: navigation off `domains` is refused; two connections never share cookies; concurrent jobs on one connection write the state once.
+    - The first real session connector, chosen from the services that need it (a PRONOTE-style portal or Booksy-style booking).
 
 ## v0.1 candidates
 

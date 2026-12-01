@@ -5,7 +5,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing anything acros
 ## Rules that keep the system safe
 
 - **Tenancy.** Every tenant-owned table has `workspace_id`, a `tenantPolicy(...)` and, if it hangs off a connection, the composite `connectionFk(...)`. The app only touches those tables inside `withTenant(db, workspaceId, fn)`. Never connect the app as the owner role.
-- **Secrets.** Connector code never sees a credential. It gets a `ctx` whose `fetch` is already signed. Secrets are encrypted at rest, and refreshes take `SELECT … FOR UPDATE` on the credential row.
+- **Secrets.** Connector code never sees a credential, and that includes a browser session's cookies. It gets a `ctx` whose `fetch` is already signed. Secrets are encrypted at rest, and refreshes take `SELECT … FOR UPDATE` on the credential row.
 - **Multiple accounts.** Everything downstream keys on `connection_id`, never on `connector_id`.
 - **Writes.** Non-GET actions need an `Idempotency-Key`; DELETE actions need `confirm: true` and the caller's confirmation.
 

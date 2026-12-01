@@ -10,6 +10,8 @@ export default defineConnector({
   //   oauth2({ authorizeUrl, tokenUrl, scopes })  static OAuth app (env: MINDSPACE_<ID>_CLIENT_ID/SECRET)
   //   oauth2({ discover: 'mcp' })                  MCP server with dynamic client registration
   //   apiKey({ fields, header, format })           user pastes a key
+  //   session({ loginUrl, domains, signedIn })     no API: user signs in to a browser on the server,
+  //                                                which keeps the cookies (docs/adr/0005-browser-sessions.md)
   auth: apiKey({
     fields: z.object({ key: z.string().min(1).describe('API key') }),
     header: 'Authorization',
