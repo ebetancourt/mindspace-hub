@@ -8,7 +8,7 @@ export function ConnectionsRoute() {
   return (
     <ConnectionsPage
       connectors={catalogue.data?.connectors ?? []}
-      connections={[]} // GET /v1/connections arrives with the first build slice
+      connections={[]} // GET /v1/connections arrives with #7
       onConnect={todo('Connect')}
       onReconnect={todo('Reconnect')}
       onDisconnect={todo('Disconnect')}
