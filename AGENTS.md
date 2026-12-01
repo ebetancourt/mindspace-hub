@@ -1,4 +1,4 @@
-# Working on Friday Hub
+# Working on Mindspace Hub
 
 Read [docs/architecture.md](docs/architecture.md) before changing anything across packages.
 

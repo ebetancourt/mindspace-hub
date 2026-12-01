@@ -64,7 +64,7 @@ export interface Action<I extends z.ZodType = z.ZodType, O extends z.ZodType = z
   method: Method
   /** Mounted at /v1/{connectorId}/{connectionId}{path}. */
   path: string
-  /** A Friday token scope this connector declares, e.g. 'gmail:read'. */
+  /** A Mindspace token scope this connector declares, e.g. 'gmail:read'. */
   scope: string
   summary?: string
   /** Query string for GET, JSON body otherwise. */
@@ -98,7 +98,7 @@ export interface Connector {
   baseUrl?: string
   /** Required: which upstream account is this? Drives multi-account dedupe. */
   identify(ctx: Ctx): Promise<Identity>
-  /** Friday token scopes, 'area:read|write|delete' -> description. */
+  /** Mindspace token scopes, 'area:read|write|delete' -> description. */
   scopes: Record<string, string>
   actions?: Record<string, Action<any, any>>
   streams?: Record<string, Stream>

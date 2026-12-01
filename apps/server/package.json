@@ -1,5 +1,5 @@
 {
-  "name": "@friday-hub/server",
+  "name": "@mindspace-hub/server",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -15,9 +15,9 @@
   },
   "dependencies": {
     "@fastify/swagger": "^9.9.3",
-    "@friday-hub/connectors": "workspace:*",
-    "@friday-hub/db": "workspace:*",
-    "@friday-hub/sdk": "workspace:*",
+    "@mindspace-hub/connectors": "workspace:*",
+    "@mindspace-hub/db": "workspace:*",
+    "@mindspace-hub/sdk": "workspace:*",
     "bullmq": "^6.7.5",
     "fastify": "^5.12.8",
     "fastify-type-provider-zod": "^7.0.0",

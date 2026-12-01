@@ -1,6 +1,6 @@
 # v0 scope
 
-v0 proves one loop end to end. A person signs up and connects Google and Todoist. Friday Hub syncs their data on a schedule, and their apps read and change it through a scoped REST API. The database enforces tenant isolation.
+v0 proves one loop end to end. A person signs up and connects Google and Todoist. Mindspace Hub syncs their data on a schedule, and their apps read and change it through a scoped REST API. The database enforces tenant isolation.
 
 ## Decisions
 
@@ -27,7 +27,7 @@ v0 proves one loop end to end. A person signs up and connects Google and Todoist
 Every tenant-owned row carries `workspace_id`, and Postgres row-level security enforces it, so a missed `WHERE` cannot leak data. RLS ships in the first migration because retrofitting it means migrating data.
 
 - **Tenant shape.** Users join a workspace through `memberships` from day one. v0 exposes only the owner; invites come later.
-- **Isolation.** The app connects as `friday_app`, a role without `BYPASSRLS` that does not own the tables. Each request and each job runs in a transaction that sets `app.workspace_id`. Policies are declared in Drizzle (`pgPolicy`) beside the tables they guard.
+- **Isolation.** The app connects as `mindspace_app`, a role without `BYPASSRLS` that does not own the tables. Each request and each job runs in a transaction that sets `app.workspace_id`. Policies are declared in Drizzle (`pgPolicy`) beside the tables they guard.
 - **Auth.** Sign-in with email and Google. The library is an open question (below).
 - **API tokens.** Per-workspace and scoped (`gmail:read`, `todoist:write`), optionally limited to specific connections. They are shown once and stored as SHA-256 hashes.
 - **Provider credentials.** Encrypted per row with a `key_version` for rotation. A refresh takes `SELECT … FOR UPDATE` on the credential row, so only one process rotates a token at a time.
@@ -70,7 +70,7 @@ Google's review process, not the code, sets the date of a public launch. `gmail.
 | Drive | `drive`, full read-write, needed to read existing documents such as meeting notes | Restricted: covered by the same CASA assessment as Gmail |
 | Todoist | `data:read_write`, `data:delete` | Registered app in the Todoist App Management Console; no review gate. Confirm current token-expiry behaviour. |
 
-Friday Hub's OAuth clients must be its own, never shared with another deployment, so neither can revoke the other's tokens.
+Mindspace Hub's OAuth clients must be its own, never shared with another deployment, so neither can revoke the other's tokens.
 
 ## Open questions
 

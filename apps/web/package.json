@@ -1,5 +1,5 @@
 {
-  "name": "@friday-hub/web",
+  "name": "@mindspace-hub/web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,8 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@friday-hub/client": "workspace:*",
-    "@friday-hub/ui": "workspace:*",
+    "@mindspace-hub/client": "workspace:*",
+    "@mindspace-hub/ui": "workspace:*",
     "@tanstack/react-query": "^5.107.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

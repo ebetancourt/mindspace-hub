@@ -1,4 +1,4 @@
-import { connectors } from '@friday-hub/connectors'
+import { connectors } from '@mindspace-hub/connectors'
 import { z } from 'zod'
 import type { App } from '../app.ts'
 

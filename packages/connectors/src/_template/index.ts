@@ -1,13 +1,13 @@
 // Copy this folder to packages/connectors/src/<id>/, fill it in, and add it
 // to registry.ts. See docs/adding-a-connector.md.
-import { action, apiKey, defineConnector, z } from '@friday-hub/sdk'
+import { action, apiKey, defineConnector, z } from '@mindspace-hub/sdk'
 
 export default defineConnector({
   id: 'example',
   name: 'Example',
 
   // Pick one auth strategy:
-  //   oauth2({ authorizeUrl, tokenUrl, scopes })  static OAuth app (env: FRIDAY_<ID>_CLIENT_ID/SECRET)
+  //   oauth2({ authorizeUrl, tokenUrl, scopes })  static OAuth app (env: MINDSPACE_<ID>_CLIENT_ID/SECRET)
   //   oauth2({ discover: 'mcp' })                  MCP server with dynamic client registration
   //   apiKey({ fields, header, format })           user pastes a key
   auth: apiKey({

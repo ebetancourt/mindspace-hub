@@ -1,4 +1,4 @@
-import { validateConnector } from '@friday-hub/sdk'
+import { validateConnector } from '@mindspace-hub/sdk'
 import { expect, test } from 'vitest'
 import template from './_template/index.ts'
 import { connectors } from './registry.ts'

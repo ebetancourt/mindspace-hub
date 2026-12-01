@@ -8,7 +8,7 @@ The server's zod schemas produce the OpenAPI spec (`@fastify/swagger` with `fast
 
 ## Why
 
-- The spec is a product in its own right: third parties call Friday Hub's API, so it has to be accurate. Generating the client from it means the web app tests that accuracy every day.
+- The spec is a product in its own right: third parties call Mindspace Hub's API, so it has to be accurate. Generating the client from it means the web app tests that accuracy every day.
 - Connector actions are real routes, so new connectors appear in the client with full types without anyone writing client code.
 - Only types are generated. The runtime is two small libraries, so there is no generated code to review.
 

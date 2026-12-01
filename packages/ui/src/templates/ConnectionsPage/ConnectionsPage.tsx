@@ -44,7 +44,7 @@ export function ConnectionsPage({ connections, connectors, onConnect, onReconnec
     <AppShell current="connections">
       <PageHeader
         title="Connections"
-        description="Accounts Friday Hub syncs for you. Connect as many accounts of each type as you need."
+        description="Accounts Mindspace Hub syncs for you. Connect as many accounts of each type as you need."
         actions={
           <div className="fh-card-footer">
             {connectors.map((c) => (

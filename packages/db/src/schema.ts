@@ -18,7 +18,7 @@ import {
 } from 'drizzle-orm/pg-core'
 
 /** The role the app connects as. Created outside migrations (docker/postgres/init.sql). */
-export const appRole = pgRole('friday_app').existing()
+export const appRole = pgRole('mindspace_app').existing()
 
 const currentWorkspace = sql`nullif(current_setting('app.workspace_id', true), '')::uuid`
 
@@ -141,7 +141,7 @@ export const apiTokens = pgTable(
     name: text().notNull(),
     /** SHA-256 of the secret. The secret is shown once and never stored. */
     tokenHash: text('token_hash').notNull().unique(),
-    /** Friday scopes, e.g. gmail:read, todoist:write. */
+    /** Mindspace scopes, e.g. gmail:read, todoist:write. */
     scopes: text().array().notNull(),
     /** null = every connection in the workspace. */
     connectionIds: uuid('connection_ids').array(),

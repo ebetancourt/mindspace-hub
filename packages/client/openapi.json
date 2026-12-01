@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Friday Hub API",
+    "title": "Mindspace Hub API",
     "version": "0.0.0"
   },
   "components": {

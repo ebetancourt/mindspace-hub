@@ -1,4 +1,4 @@
-import { action, defineConnector, oauth2, z } from '@friday-hub/sdk'
+import { action, defineConnector, oauth2, z } from '@mindspace-hub/sdk'
 
 // One Google connection = one Google account, covering Gmail, Calendar and Drive.
 // gmail.modify and drive are restricted scopes: see docs/scope-v0.md (Provider constraints).

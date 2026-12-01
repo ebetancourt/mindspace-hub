@@ -17,7 +17,7 @@ export function AppShell({ current, children }: { current: Section; children: Re
       <nav className="fh-sidebar" aria-label="Main">
         <div className="fh-brand">
           <span className="fh-brand-mark" aria-hidden />
-          Friday Hub
+          Mindspace Hub
         </div>
         {nav.map(({ id, label, href, Icon }) => (
           <a key={id} className="fh-nav-item" href={href} aria-current={id === current ? 'page' : undefined}>

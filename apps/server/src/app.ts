@@ -1,8 +1,8 @@
 import swagger from '@fastify/swagger'
 import Fastify, { type FastifyServerOptions } from 'fastify'
 import { jsonSchemaTransform, serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod'
-import { connectors } from '@friday-hub/connectors'
-import { validateConnector } from '@friday-hub/sdk'
+import { connectors } from '@mindspace-hub/connectors'
+import { validateConnector } from '@mindspace-hub/sdk'
 import { connectorRoutes } from './routes/connectors.ts'
 import { gatewayRoutes } from './routes/gateway.ts'
 import { healthRoutes } from './routes/health.ts'
@@ -18,7 +18,7 @@ export async function buildApp(opts: FastifyServerOptions = {}) {
 
   await app.register(swagger, {
     openapi: {
-      info: { title: 'Friday Hub API', version: '0.0.0' },
+      info: { title: 'Mindspace Hub API', version: '0.0.0' },
       components: { securitySchemes: { token: { type: 'http', scheme: 'bearer' } } },
     },
     transform: jsonSchemaTransform,

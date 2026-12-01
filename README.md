@@ -1,6 +1,6 @@
-# Friday Hub
+# Mindspace Hub
 
-Friday Hub connects a person's Gmail, Calendar, Drive and Todoist and lets their apps and agents use them through one scoped REST API. It is a multi-tenant web service: each workspace connects its own accounts, and Postgres row-level security keeps workspaces apart.
+Mindspace Hub connects a person's Gmail, Calendar, Drive and Todoist and lets their apps and agents use them through one scoped REST API. It is a multi-tenant web service: each workspace connects its own accounts, and Postgres row-level security keeps workspaces apart.
 
 > **Status: pre-v0.** The skeleton runs end to end (database with RLS, connector contract, typed API, generated client, web app, Storybook). Connecting accounts, syncing data and API tokens are not built yet. [docs/build-plan.md](docs/build-plan.md) lists what comes next, in order.
 
@@ -32,7 +32,7 @@ To start the database from scratch: `docker compose down -v && docker compose up
 | `pnpm db:migrate` | Apply migrations (as the owner role) |
 | `pnpm storybook` | The design system in Storybook |
 
-The first `pnpm test` needs a browser for the story tests: `pnpm --filter @friday-hub/ui exec playwright install chromium`.
+The first `pnpm test` needs a browser for the story tests: `pnpm --filter @mindspace-hub/ui exec playwright install chromium`.
 
 ## Layout
 

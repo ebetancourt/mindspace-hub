@@ -181,13 +181,13 @@ importers:
       '@fastify/swagger':
         specifier: ^9.9.3
         version: 9.9.3(supports-color@10.2.2)
-      '@friday-hub/connectors':
+      '@mindspace-hub/connectors':
         specifier: workspace:*
         version: link:../../packages/connectors
-      '@friday-hub/db':
+      '@mindspace-hub/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@friday-hub/sdk':
+      '@mindspace-hub/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
       bullmq:
@@ -208,10 +208,10 @@ importers:
 
   apps/web:
     dependencies:
-      '@friday-hub/client':
+      '@mindspace-hub/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@friday-hub/ui':
+      '@mindspace-hub/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@tanstack/react-query':
@@ -258,7 +258,7 @@ importers:
 
   packages/connectors:
     dependencies:
-      '@friday-hub/sdk':
+      '@mindspace-hub/sdk':
         specifier: workspace:*
         version: link:../sdk
       zod:

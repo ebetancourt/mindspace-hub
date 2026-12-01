@@ -4,7 +4,7 @@ Status: accepted, 2026-11-12
 
 ## Decision
 
-The workspace is the tenant. Every tenant-owned table has `workspace_id` and a Postgres RLS policy matching it against `app.workspace_id`, set per transaction by `withTenant()`. The app connects as `friday_app`, which has no `BYPASSRLS`, is not a superuser and does not own the tables. Child rows reference connections by `(connection_id, workspace_id)`.
+The workspace is the tenant. Every tenant-owned table has `workspace_id` and a Postgres RLS policy matching it against `app.workspace_id`, set per transaction by `withTenant()`. The app connects as `mindspace_app`, which has no `BYPASSRLS`, is not a superuser and does not own the tables. Child rows reference connections by `(connection_id, workspace_id)`.
 
 ## Why
 

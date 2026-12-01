@@ -1,4 +1,4 @@
-// tokens.json -> src/tokens.css. Run with `pnpm --filter @friday-hub/ui tokens`.
+// tokens.json -> src/tokens.css. Run with `pnpm --filter @mindspace-hub/ui tokens`.
 // Colours use light-dark(); the OS decides, data-theme on <html> overrides.
 import { readFileSync, writeFileSync } from 'node:fs'
 

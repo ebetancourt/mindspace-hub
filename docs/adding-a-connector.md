@@ -7,7 +7,7 @@ A connector is a declaration in `packages/connectors/src/<id>/index.ts`. Adding 
 1. Copy `packages/connectors/src/_template/` to `packages/connectors/src/<id>/`.
 2. Fill in `defineConnector({...})`: auth, `identify`, scopes, and any of actions, streams, proxy or mcp.
 3. Add it to `connectors` in `packages/connectors/src/registry.ts`.
-4. For static OAuth, register an app with the provider (redirect URI: `<PUBLIC_URL>/v1/oauth/callback`) and set `FRIDAY_<ID>_CLIENT_ID` and `FRIDAY_<ID>_CLIENT_SECRET`.
+4. For static OAuth, register an app with the provider (redirect URI: `<PUBLIC_URL>/v1/oauth/callback`) and set `MINDSPACE_<ID>_CLIENT_ID` and `MINDSPACE_<ID>_CLIENT_SECRET`.
 5. Run `pnpm test`. The registry test checks the connector against the contract.
 6. Run `pnpm gen` and commit the regenerated client. Your actions are now typed routes.
 
@@ -32,7 +32,7 @@ defineConnector({
 
 **`ctx` is all you get.** `ctx.fetch` and `ctx.json` are already signed with the connection's credential and refreshed when needed. Relative URLs resolve against `baseUrl`. Connector code never reads a secret.
 
-**Scopes** are Friday token scopes, `area:read|write|delete|proxy|mcp`. One connector may declare several areas (Google declares `gmail:*`, `calendar:*` and `drive:*`). The token UI is built from these.
+**Scopes** are Mindspace token scopes, `area:read|write|delete|proxy|mcp`. One connector may declare several areas (Google declares `gmail:*`, `calendar:*` and `drive:*`). The token UI is built from these.
 
 ## Auth strategies
 
@@ -105,7 +105,7 @@ defineConnector({
 })
 ```
 
-Clients call `/mcp/{connectionId}` with a Friday token holding `acme-mcp:mcp`. The server swaps in the upstream credential. (The MCP proxy is planned for v0.1; see [build-plan.md](build-plan.md).)
+Clients call `/mcp/{connectionId}` with a Mindspace token holding `acme-mcp:mcp`. The server swaps in the upstream credential. (The MCP proxy is planned for v0.1; see [build-plan.md](build-plan.md).)
 
 ## Checklist
 

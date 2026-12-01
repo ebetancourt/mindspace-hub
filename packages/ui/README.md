@@ -1,6 +1,6 @@
-# Friday Hub design system
+# Mindspace Hub design system
 
-Friday Hub connects a person's Gmail, Calendar, Drive and Todoist and lets their apps and agents use them through one API. The interface is a small, calm control panel. People come to connect an account, check that sync is healthy, fix it when it isn't, and manage API tokens. Every screen should answer "is it working?" before anything else.
+Mindspace Hub connects a person's Gmail, Calendar, Drive and Todoist and lets their apps and agents use them through one API. The interface is a small, calm control panel. People come to connect an account, check that sync is healthy, fix it when it isn't, and manage API tokens. Every screen should answer "is it working?" before anything else.
 
 It has one purple accent, a roomy density and 23 components in three tiers.
 
@@ -10,11 +10,11 @@ It has one purple accent, a roomy density and 23 components in three tiers.
 - Name things the way people know them: Gmail, Calendar, Drive, Todoist, API tokens. Never mention OAuth, refresh tokens or job queues in the UI.
 - Buttons start with a verb and repeat the object: "Connect Google", "Revoke token". Sentence case everywhere.
 - Numbers, not adjectives: "1,284 tasks", "3 failed runs", "4 minutes ago".
-- No exclamation marks, no emoji, no apologies in errors. Quote the provider's error and say whether Friday Hub will retry.
+- No exclamation marks, no emoji, no apologies in errors. Quote the provider's error and say whether Mindspace Hub will retry.
 
 ## Colour
 
-- **Friday purple** (`accent`) marks what you can act on: primary buttons, links, the current nav item and focus rings. It never marks status.
+- **Mindspace purple** (`accent`) marks what you can act on: primary buttons, links, the current nav item and focus rings. It never marks status.
 - Neutrals carry a slight purple bias. The page uses `bg`; cards, the sidebar, inputs and dialogs use `surface`; hover fills and table headers use `surface-muted`.
 - Text is `text` or `text-muted`. Both read at 6:1 or better on `bg`, `surface` and `surface-muted` in both themes. Text on an accent fill is always `on-accent`.
 - Status has four tones, each a pair: `ok`/`ok-bg`, `warning`/`warning-bg`, `error`/`error-bg`, and neutral (`text-muted` on `surface-muted`). Info uses `accent` on `accent-subtle`. Status is always written in words too, never colour alone.
@@ -23,7 +23,7 @@ It has one purple accent, a roomy density and 23 components in three tiers.
 
 ## Type
 
-- One family: the system UI stack (`font-sans`). Code, tokens and scopes use `font-mono`. Friday Hub ships no font files.
+- One family: the system UI stack (`font-sans`). Code, tokens and scopes use `font-mono`. Mindspace Hub ships no font files.
 - The base is 16px/24px (`body`). Page titles use `title` (24px); card and dialog titles use `heading` (18px). `display` (32px) appears only on sign-in and onboarding.
 - Labels and table headers use `label` (14px, 600). Descriptions and table cells use `small` (14px). Badges use `caption` (13px, 600).
 - Keep running text near 65 characters wide.
@@ -40,7 +40,7 @@ It has one purple accent, a roomy density and 23 components in three tiers.
 - Lucide only, through `lucide-react`: 18px, 2px stroke, `currentColor`.
 - An icon sits before its label and never replaces it, except in an IconButton, which must have an accessible name and a tooltip.
 - There are no illustrations. Empty states use one Lucide icon in an `accent-subtle` disc.
-- Friday Hub has no logo yet. The wordmark is "Friday Hub" in `heading` weight beside a 24px accent square with `radius-sm` corners.
+- Mindspace Hub has no logo yet. The wordmark is "Mindspace Hub" in `heading` weight beside a 24px accent square with `radius-sm` corners.
 
 ## Accessibility
 
@@ -67,10 +67,10 @@ Every class recipe the remaining components need already exists in `src/componen
 ```
 packages/ui/
   tokens.json            source of truth for tokens
-  scripts/tokens.ts      tokens.json → src/tokens.css  (pnpm --filter @friday-hub/ui tokens)
+  scripts/tokens.ts      tokens.json → src/tokens.css  (pnpm --filter @mindspace-hub/ui tokens)
   src/tokens.css         generated; colours use light-dark()
   src/components.css     every fh-* class recipe
-  src/styles.css         imports both; apps import '@friday-hub/ui/styles.css'
+  src/styles.css         imports both; apps import '@mindspace-hub/ui/styles.css'
   src/atoms/Button/      Button.tsx · Button.stories.tsx
   src/blocks/Card/       Card.tsx · Card.stories.tsx
   src/templates/ConnectionsPage/   ConnectionsPage.tsx · ConnectionsPage.stories.tsx

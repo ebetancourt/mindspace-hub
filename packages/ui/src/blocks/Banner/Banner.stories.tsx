@@ -7,7 +7,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Info: Story = {
-  args: { title: 'Google review in progress', children: 'Until Google approves Friday Hub, sign-in shows an "unverified app" warning.' },
+  args: { title: 'Google review in progress', children: 'Until Google approves Mindspace Hub, sign-in shows an "unverified app" warning.' },
 }
 export const Ok: Story = { args: { tone: 'ok', title: 'Todoist connected', children: 'The first sync is running.' } }
 export const Warning: Story = {
@@ -19,5 +19,5 @@ export const Warning: Story = {
   },
 }
 export const Error: Story = {
-  args: { tone: 'error', title: 'Calendar sync failed 3 times', children: 'Google returned "rate limit exceeded". Friday Hub retries at 14:30.' },
+  args: { tone: 'error', title: 'Calendar sync failed 3 times', children: 'Google returned "rate limit exceeded". Mindspace Hub retries at 14:30.' },
 }
