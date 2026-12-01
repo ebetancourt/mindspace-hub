@@ -8,11 +8,11 @@
 - `auth` is a discriminated union: `{kind:'oauth2'}`, `{kind:'api_key', fields: <JSON Schema>}`, and `{kind:'session', fields?: <JSON Schema>}` (browser sign-in, [ADR 0005](../../../../docs/adr/0005-browser-sessions.md)).
 - `scopes[]` holds `{id, description}`, such as `gmail:read`.
 - `surfaces[]` is a subset of `actions`, `streams`, `proxy` and `mcp`.
-- The server refuses to start if any connector fails `validateConnector`.
+- `buildApp` runs `validateConnector` on every connector. One failure stops the server from starting, and also stops `pnpm gen` (`openapi.ts` builds the same app).
 
 ## How to get to it (user POV)
 
-`curl http://localhost:3060/v1/connectors`, or through the web origin at `/v1/connectors`. No auth is required. The typed client calls it as `api.query.useQuery('get', '/v1/connectors')`.
+`curl http://localhost:3060/v1/connectors` on the dev stack (`:3160` on the verify instance), or `/v1/connectors` on the web origin. No auth is required. The typed client calls it as `api.query.useQuery('get', '/v1/connectors')`.
 
 ## Driving it with verify.sh
 
@@ -20,11 +20,16 @@
 .claude/skills/verify-mindspace-hub/verify.sh bru connectors
 ```
 
-`bruno/connectors/list-connectors.bru` asserts that the response is 200 JSON, that google and todoist are `oauth2`, that Google's scopes include gmail, calendar and drive reads with descriptions, and that surfaces stay within the allowed set. Today there are 2 connectors, both `oauth2`, both with surfaces `["actions"]`.
+`bruno/connectors/list-connectors.bru` pins today's catalogue exactly. It checks:
+- 200 JSON
+- the ids `google` and `todoist`, in registry order
+- both are `oauth2` with surfaces `["actions"]`
+- Google's six scopes and Todoist's three, each with a description
 
-When you add a connector, extend this request's tests to cover it, and its `fields` schema if it uses API-key or session auth.
+The pinning is deliberate. **Adding or changing a connector fails this request until you update it**, which keeps this file and the collection honest.
 
 ## Gotchas
 
 - An invalid connector doesn't produce a bad entry: the API fails to boot. Check `api.log` when `up` times out on `/health`.
-- `session` connectors appear here before their runtime exists (build-plan slice 12).
+- `session` connectors appear here before their runtime exists (#16, #17).
+- A surface is listed when its property is truthy, so `actions: {}` would still advertise `actions`.

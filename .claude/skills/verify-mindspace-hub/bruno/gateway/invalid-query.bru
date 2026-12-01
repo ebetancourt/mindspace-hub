@@ -1,0 +1,21 @@
+meta {
+  name: Connector action with invalid input
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConnectionId}}/calendar/events?timeMin=yesterday
+  body: none
+  auth: none
+}
+
+params:query {
+  timeMin: yesterday
+}
+
+tests {
+  test("fails zod validation with 400 before the handler runs", function () {
+    expect(res.getStatus()).to.equal(400);
+  });
+}
