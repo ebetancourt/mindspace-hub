@@ -4,15 +4,15 @@ This is how an issue becomes merged code. The order of issues lives in [build-pl
 
 ## 1. Start the lane
 
-- **One worktree per lane:** `git worktree add ../mindspace-hub-<lane> -b <issue>-<slug> origin/main`. Use the lane's base layer, not `main`, when the lane continues an open stack.
+- **One worktree per lane:** `git worktree add ../mindspace-hub-<lane> -b <issue>-<slug> origin/main`, then `pnpm install` in it. Use the lane's base layer, not `main`, when the lane continues an open stack.
 - **Branch names:** `<issue-number>-<slug>`, e.g. `2-secrets`. Layer *n* of a stack branches from layer *n−1*'s branch.
-- **Verify instance per lane:** every `verify.sh` call in that worktree sets `MSV_OFFSET` to the lane's offset from the build plan (`export MSV_OFFSET=10` in that shell). Lanes never share an instance.
+- **Verify instance per lane:** every `verify.sh` call in that worktree sets `MSV_OFFSET` to the lane's offset from the build plan (`export MSV_OFFSET=40` in that shell). Every lane has its own offset, so lanes never share an instance. Never `down` an instance whose offset isn't yours.
 
 ## 2. Build
 
 - **Smallest change that meets the acceptance criteria.** Follow AGENTS.md: tenancy, secrets, `connection_id`, idempotency and confirmation.
 - **Generated client:** run `pnpm gen` after any route or connector change.
-- **Tests and checks:** tests go beside the code. `pnpm typecheck && pnpm test` must be green locally.
+- **Tests and checks:** tests go beside the code. The gate is `pnpm typecheck` plus `verify.sh cli test pnpm test --reporter=verbose` against the lane's instance. A worktree has no `.env`, so a bare `pnpm test` there silently **skips** the RLS suite.
 
 ## 3. Verify, and keep the verification skill honest
 
@@ -22,7 +22,7 @@ Every PR runs the verification skill and ships its updates. This is not optional
    - terminal: `verify.sh cli`
    - HTTP: `verify.sh bru`, with new or changed Bruno requests
    - web: `verify.sh browse`, a full integration drive with browser-use
-2. Run **`/maintain-verification-skill`** on the branch. It reconciles `features/` with the source, re-drives every feature live, and fixes drift in the map, the Bruno collection or the harness. A new user-facing feature gets a new feature file and Bruno requests in this PR.
+2. Run **`/maintain-verification-skill`** on the branch. It is a user-level skill (in `~/.claude/skills`), not part of this repo. Without it, follow its steps by hand. It reconciles `features/` with the source, re-drives every feature live, and fixes drift in the map, the Bruno collection or the harness. A new user-facing feature gets a new feature file and Bruno requests in this PR.
 3. Run `verify.sh down`. Summarise the evidence in the PR:
    - the run directory name
    - Bruno pass counts
@@ -65,7 +65,7 @@ Every PR gets an independent review from a subagent on **Claude Fable 5.2** (`cl
 
 Each finding should have a file and line, a severity (`important`, `nit`), and the scenario.
 
-**The reviewer may:** run `pnpm typecheck`, `pnpm test`, and `verify.sh` with its own `MSV_OFFSET` (lane offset + 5).
+**The reviewer may:** run `pnpm typecheck`, `pnpm test`, and `verify.sh` with its own `MSV_OFFSET` (lane offset + 5). It must `down` its own instance before it finishes.
 
 **The reviewer may not:** edit files, push, or comment on GitHub.
 
@@ -83,7 +83,7 @@ Each finding should have a file and line, a severity (`important`, `nit`), and t
   - verification evidence in the PR
   - the owner's go-ahead (given per stack, or as a standing approval for a wave)
 - **Bottom-up, with merge commits:** merge layer 1 into `main`. Head branches auto-delete on merge, so GitHub retargets layer 2 to `main`. Then merge layer 2, and so on.
-- **When `main` moves under an open stack:** from the top branch, run `git rebase --update-refs origin/main`. Re-run `pnpm typecheck && pnpm test`, push each layer with `--force-with-lease`, and re-verify any layer whose behaviour could change.
+- **When `main` moves under an open stack:** from the top branch, run `git rebase --update-refs origin/main`. Conflicts in `packages/client/*` are expected when parallel lanes change routes: take either side, then re-run `pnpm gen`. Re-run the step 2 gate, push each layer with `--force-with-lease`, and re-verify any layer whose behaviour could change.
 - **After each merge:** tick the issue's box in the build plan (move it to Done when its wave completes). Start any wave whose dependencies have now all merged.
 
 ## 7. Close the lane

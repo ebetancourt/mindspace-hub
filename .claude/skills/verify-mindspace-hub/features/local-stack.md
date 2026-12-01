@@ -19,11 +19,11 @@ You need Node 24+, pnpm 12 and Docker. Follow the README quick start: `cp .env.e
 `verify.sh up` is this flow on isolated ports. Its logs are the proof:
 
 ```sh
-V=.claude/skills/verify-mindspace-hub/verify.sh; R=$($V run-dir)
-grep -F 'migrations applied successfully' "$R/migrate.log"          # drizzle-kit spinner output, with ANSI codes
-grep -F 'worker listening on queue "sync"' "$R/worker.log"
-grep -F 'Server listening at http://127.0.0.1:3160' "$R/api.log"    # inside pino's JSON "msg"
-$V cli health curl -fsS http://127.0.0.1:5273/health                # {"ok":true}, through the Vite proxy
+V=.claude/skills/verify-mindspace-hub/verify.sh; eval "$($V env)"
+grep -F 'migrations applied successfully' "$MSV_RUN/migrate.log"     # drizzle-kit spinner output, with ANSI codes
+grep -F 'worker listening on queue "sync"' "$MSV_RUN/worker.log"
+grep -F "Server listening at $MSV_API" "$MSV_RUN/api.log"             # inside pino's JSON "msg"
+$V cli health curl -fsS "$MSV_WEB/health"                            # {"ok":true}, through the Vite proxy
 ```
 
 `verify.sh doctor` exiting 0 proves the stack answers.
@@ -31,7 +31,7 @@ $V cli health curl -fsS http://127.0.0.1:5273/health                # {"ok":true
 Side effect to check: the app role cannot bypass RLS.
 
 ```sh
-$V cli rls-role docker compose -p mindspace-hub-verify exec -T postgres \
+$V cli rls-role docker compose -p "$MSV_PROJECT" exec -T postgres \
   psql -U mindspace -d mindspace -tAc "select rolbypassrls, rolsuper from pg_roles where rolname='mindspace_app'"   # f|f
 ```
 

@@ -16,7 +16,7 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 
 **Parallel instances:** set `MSV_OFFSET=<n>` on *every* `verify.sh` call. It moves all five ports by `n` and names the instance `mshub-verify-<n>` (tmux session, compose project `mindspace-hub-verify-<n>`, browser-use daemon). Give each parallel lane its own offset (10, 20, …; see [docs/delivery.md](../../../docs/delivery.md)). Two instances with the same offset can't run at once: `up` refuses if that tmux session exists.
 
-**Prerequisites:** Docker running, `pnpm install` done, `tmux`, `uv` (for `uvx`), and Playwright's Chromium (`pnpm --filter @mindspace-hub/ui exec playwright install chromium`). The Bruno CLI and browser-use are fetched on demand at pinned versions (`@usebruno/cli@4.4.0`, `browser-use==1.0.9`). Bump them in `verify.sh`.
+**Prerequisites:** Docker running, `pnpm install` done, `tmux`, `uv` (for `uvx`), `git`, `curl`, `lsof`, `openssl` and `shasum`, and Playwright's Chromium (`pnpm --filter @mindspace-hub/ui exec playwright install chromium`). The Bruno CLI and browser-use are fetched on demand at pinned versions (`@usebruno/cli@4.4.0`, `browser-use==1.0.9`). Bump them in `verify.sh`.
 
 ## Launch
 
@@ -34,13 +34,21 @@ The API and worker run with plain `node` and do not reload. **After changing app
 .claude/skills/verify-mindspace-hub/verify.sh doctor     # exit 0 = worth driving
 ```
 
-The doctor is read-only. It checks that the tmux session exists, both containers are healthy, ports :3160, :5273 and :9333 are held by processes inside this instance's tmux panes (not someone else's), `/health` is `{"ok":true}`, the web app serves `<title>Mindspace Hub</title>`, Vite proxies `/v1` to this API, and the worker logged `worker listening`. It also warns when app code has changed since launch.
+The doctor is read-only. It checks that the tmux session exists, both containers are healthy, the API, web and CDP ports (:3160, :5273 and :9333 plus the offset) are held by processes inside this instance's tmux panes (not someone else's), `/health` is `{"ok":true}`, the web app serves `<title>Mindspace Hub</title>`, Vite proxies `/v1` to this API, and the worker's window is alive and it logged `worker listening`. It also warns when app code has changed since launch.
 
 Run it before the first drive, after any failed drive, and whenever something looks off. If it fails and you can't see why, `down` and `up` rather than driving a suspect instance.
 
 ## Drive
 
 There are three harnesses, one per surface. Each writes into the run's evidence directory (`verify.sh run-dir` prints it).
+
+**Address the instance through variables, never literal ports.** Run `eval "$(verify.sh env)"` (with the same `MSV_OFFSET`) to export:
+- `MSV_API`, `MSV_WEB` and `MSV_CDP`
+- `MSV_PG_PORT`, `MSV_REDIS_PORT` and `MSV_STORYBOOK_PORT`
+- `MSV_NAME` (the tmux session) and `MSV_PROJECT` (the compose project)
+- `MSV_RUN` (the evidence directory)
+
+`cli` exports the same variables inside the command, and browse scripts get `WEB`, `API` and `EVIDENCE`. The literal ports in this skill are the offset-0 defaults.
 
 ### Terminal: `verify.sh cli <name> <command…>`
 
@@ -52,7 +60,7 @@ $V cli gen-check bash -c 'pnpm gen >/dev/null && git diff --exit-code --stat -- 
 
 This runs the command at the repo root with this instance's env exported. Existing env vars beat `.env` everywhere (`vitest.config.ts`, `drizzle.config.ts`), so tests and migrations hit the **verify** database. It tees the transcript to `cli-<name>.log`, appends `name<TAB>exit<TAB>command` to `cli.tsv`, and exits with the command's own code.
 
-For long-running or interactive commands, use a window in the tmux session instead: `tmux new-window -t mshub-verify -n <name> '<cmd> 2>&1 | tee "$(… run-dir)/<name>.log"'`, then `tmux capture-pane -p -t mshub-verify:<name>`.
+For long-running or interactive commands, use a window in the instance's tmux session instead: `tmux new-window -d -t "=$MSV_NAME:" -n <name> "<cmd> 2>&1 | tee $MSV_RUN/<name>.log"`, then `tmux capture-pane -p -t "=$MSV_NAME:<name>"`. Always use the `=` prefix: a bare name prefix-matches another lane's session.
 
 ### HTTP API: `verify.sh bru [path]`
 
@@ -64,7 +72,7 @@ $V bru connectors           # one folder
 $V bru gateway/unknown-route.bru
 ```
 
-The harness passes `baseUrl=http://127.0.0.1:3160` (plus `MSV_OFFSET`) over the `verify` environment. Results go to `bruno.json`, `bruno.xml` (JUnit) and `bruno.log`. A failing `tests {}` block exits 1.
+The harness passes this instance's `baseUrl` over the `verify` environment. Results go to `bruno-<path>.json` and `bruno-<path>.log` (`bruno-all.*` for the whole collection), so separate runs don't overwrite each other. A failing `tests {}` block exits 1, and so does a mistyped path.
 
 To check a deployed HTTPS instance, add `bruno/environments/<name>.bru` with its `baseUrl`, plus a `token` var once API tokens exist. Then run `cd bruno && pnpm dlx @usebruno/cli@4.4.0 run -r --env <name>`. Use `--cacert` for a private CA.
 
@@ -82,7 +90,7 @@ shot("after-connect")
 PY
 ```
 
-browser-use runs the script against this instance's Chromium (`BU_CDP_URL`, daemon name `mshub-verify`). Its helpers are pre-imported (`js`, `cdp`, `goto_url`, `new_tab`, `click_at_xy`, `type_text`, `fill_input`, `press_key`, `wait_for_element`, `page_info`, `capture_screenshot`, …).
+browser-use runs the script against this instance's Chromium (`BU_CDP_URL`, daemon named after the instance). Its helpers are pre-imported (`js`, `cdp`, `goto_url`, `new_tab`, `click_at_xy`, `type_text`, `fill_input`, `press_key`, `wait_for_element`, `page_info`, `capture_screenshot`, …).
 
 `browse_helpers.py` is prepended and adds:
 
@@ -104,14 +112,14 @@ Each `up` creates `.verify-evidence/<YYYYmmdd-HHMMSS>-<instance>/`. It is gitign
 
 - `api.log`, `worker.log`, `web.log`, `chrome.log` and `migrate.log`
 - `cli-*.log` and `cli.tsv`
-- `bruno.json`, `bruno.xml` and `bruno.log`
+- `bruno-<path>.json` and `bruno-<path>.log`
 - screenshots from `shot()`
 
 A proof must meet these standards:
 
 - **Exercise the real user path.** HTTP through the real routes, UI through clicks on accessible elements. Never use test-only endpoints or poke component state.
 - **Capture the action and the resulting state.** For example, a screenshot before and after, or the request plus the response body. A final screen alone is not proof.
-- **Check side effects alongside what is visible.** Rows in the verify database (`docker exec $(docker compose -p mindspace-hub-verify ps -q postgres) psql -U mindspace -d mindspace -c '…'`), jobs in Redis, files written.
+- **Check side effects alongside what is visible.** Rows in the verify database (`docker compose -p "$MSV_PROJECT" exec -T postgres psql -U mindspace -d mindspace -c '…'`), jobs in Redis, files written.
 - **Use mocks only at a production boundary.** Until real provider credentials exist, upstream calls are out of scope. Say so instead of faking them.
 
 ## Cleanup

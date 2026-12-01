@@ -25,20 +25,22 @@ $V cli gen-check bash -c 'pnpm gen >/dev/null && git diff --exit-code --stat -- 
 The proof is `cli.tsv` showing exit 0 for each command, plus:
 
 - `cli-test.log` lists the `row-level security` tests as passed, not skipped. The verbose reporter prints test names; the default one doesn't.
-- The RLS test really ran against the verify database: `select n_tup_ins, n_tup_del from pg_stat_user_tables where relname='workspaces'` in the verify Postgres rises by 2 and 2 per RLS run. The counters add up across the instance's life, so compare before and after.
+- The RLS test really ran against the verify database: `select n_tup_ins, n_tup_del from pg_stat_user_tables where relname='workspaces'` (through `docker compose -p "$MSV_PROJECT" exec -T postgres psql -U mindspace -d mindspace -tAc …`) rises by 2 and 2 per RLS run. The counters add up across the instance's life, so compare before and after.
 - `gen-check` printed no diff.
 
 Storybook, with a dark-theme screenshot of one story:
 
 ```sh
-tmux new-window -d -t mshub-verify -n storybook -c "$(git rev-parse --show-toplevel)" 'pnpm --filter @mindspace-hub/ui exec storybook dev --ci --exact-port -p 6106'
+eval "$($V env)"
+tmux new-window -d -t "=$MSV_NAME:" -n storybook -c "$(git rev-parse --show-toplevel)" "pnpm --filter @mindspace-hub/ui exec storybook dev --ci --exact-port -p $MSV_STORYBOOK_PORT"
+for _ in $(seq 1 90); do curl -fs -o /dev/null "http://127.0.0.1:$MSV_STORYBOOK_PORT/iframe.html" && break; sleep 1; done
 $V browse <<'PY'
-goto_url("http://127.0.0.1:6106/iframe.html?id=templates-connections-page--healthy&globals=theme:dark&viewMode=story")
+goto_url(f"http://127.0.0.1:{os.environ['MSV_STORYBOOK_PORT']}/iframe.html?id=templates-connections-page--healthy&globals=theme:dark&viewMode=story")
 wait_for_load(); activate_tab(current_tab())
 until("document.documentElement.classList.contains('dark')", True, 30)
 shot("storybook-connections-healthy-dark")
 PY
-tmux kill-window -t mshub-verify:storybook
+tmux kill-window -t "=$MSV_NAME:storybook"
 ```
 
 ## Gotchas

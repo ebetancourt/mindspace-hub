@@ -21,6 +21,7 @@ An app or agent calls the route with a bearer token. Once tokens exist, that is 
 
 The folder holds:
 - `action-not-implemented.bru`: Gmail, expects 501 and `not_implemented`
+- `calendar-not-implemented.bru` and `drive-not-implemented.bru`: valid input, expect 501, which proves both routes are mounted
 - `todoist-not-implemented.bru`: expects 501
 - `invalid-connection-id.bru`: expects 400
 - `invalid-query.bru`: a non-ISO `timeMin`, expects 400 from zod before the handler runs
