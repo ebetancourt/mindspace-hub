@@ -1,5 +1,6 @@
 import { Activity, KeyRound, Plug, User } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { buttonVariants } from '../../components/ui/button.tsx'
 
 export type Section = 'connections' | 'activity' | 'tokens' | 'account'
 
@@ -13,20 +14,25 @@ const nav = [
 /** The frame around every signed-in page. */
 export function AppShell({ current, children }: { current: Section; children: ReactNode }) {
   return (
-    <div className="fh-shell">
-      <nav className="fh-sidebar" aria-label="Main">
-        <div className="fh-brand">
-          <span className="fh-brand-mark" aria-hidden />
-          Friday Hub
+    <div className="flex min-h-svh flex-col bg-background md:flex-row">
+      <nav aria-label="Main" className="flex shrink-0 flex-col gap-1 border-b bg-sidebar p-3 text-sidebar-foreground md:w-60 md:border-r md:border-b-0">
+        <div className="mb-3 flex items-center gap-2 px-2 py-1 font-heading font-semibold">
+          <span className="size-6 rounded-md bg-primary" aria-hidden />
+          Mindspace Hub
         </div>
         {nav.map(({ id, label, href, Icon }) => (
-          <a key={id} className="fh-nav-item" href={href} aria-current={id === current ? 'page' : undefined}>
-            <Icon className="fh-icon" aria-hidden />
+          <a
+            key={id}
+            href={href}
+            aria-current={id === current ? 'page' : undefined}
+            className={buttonVariants({ variant: 'ghost', className: 'justify-start aria-[current=page]:bg-muted' })}
+          >
+            <Icon aria-hidden />
             {label}
           </a>
         ))}
       </nav>
-      <main className="fh-main">{children}</main>
+      <main className="flex-1 p-6 md:p-8">{children}</main>
     </div>
   )
 }

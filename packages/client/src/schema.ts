@@ -141,6 +141,12 @@ export interface operations {
                                 fields: {
                                     [key: string]: unknown;
                                 };
+                            } | {
+                                /** @enum {string} */
+                                kind: "session";
+                                fields?: {
+                                    [key: string]: unknown;
+                                };
                             };
                             scopes: {
                                 id: string;

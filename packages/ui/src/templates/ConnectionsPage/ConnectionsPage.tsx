@@ -1,10 +1,10 @@
 import { Plug, Plus, RefreshCw } from 'lucide-react'
-import { Button } from '../../atoms/Button/Button.tsx'
 import { StatusBadge, type Tone } from '../../atoms/StatusBadge/StatusBadge.tsx'
 import { Banner } from '../../blocks/Banner/Banner.tsx'
-import { Card } from '../../blocks/Card/Card.tsx'
-import { EmptyState } from '../../blocks/EmptyState/EmptyState.tsx'
 import { PageHeader } from '../../blocks/PageHeader/PageHeader.tsx'
+import { Button } from '../../components/ui/button.tsx'
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '../../components/ui/card.tsx'
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '../../components/ui/empty.tsx'
 import { AppShell } from '../AppShell/AppShell.tsx'
 
 export type ConnectionStatus = 'active' | 'needs_reconnect' | 'disabled' | 'error'
@@ -44,55 +44,61 @@ export function ConnectionsPage({ connections, connectors, onConnect, onReconnec
     <AppShell current="connections">
       <PageHeader
         title="Connections"
-        description="Accounts Friday Hub syncs for you. Connect as many accounts of each type as you need."
-        actions={
-          <div className="fh-card-footer">
-            {connectors.map((c) => (
-              <Button key={c.id} variant="primary" icon={<Plus className="fh-icon" aria-hidden />} onPress={() => onConnect(c.id)}>
-                Connect {c.name}
-              </Button>
-            ))}
-          </div>
-        }
+        description="Accounts Mindspace Hub syncs for you. Connect as many accounts of each type as you need."
+        actions={connectors.map((c) => (
+          <Button key={c.id} onClick={() => onConnect(c.id)}>
+            <Plus aria-hidden />
+            Connect {c.name}
+          </Button>
+        ))}
       />
-      <div className="fh-stack">
+      <div className="flex flex-col gap-4">
         {broken.map((c) => (
           <Banner key={c.id} tone="warning" title={`${c.connectorName} (${c.account}) needs reconnecting`}>
             Sync is paused until you reconnect.
           </Banner>
         ))}
         {connections.length === 0 ? (
-          <EmptyState icon={<Plug className="fh-icon" aria-hidden />} title="No connections yet">
-            Connect an account to start syncing it.
-          </EmptyState>
+          <Empty className="border">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <Plug aria-hidden />
+              </EmptyMedia>
+              <EmptyTitle>No connections yet</EmptyTitle>
+              <EmptyDescription>Connect an account to start syncing it.</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
-          <div className="fh-grid">
+          <div className="grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(20rem,1fr))]">
             {connections.map((c) => {
               const [tone, text] = badge[c.status]
               return (
-                <Card
-                  key={c.id}
-                  title={c.label ? `${c.connectorName} · ${c.label}` : c.connectorName}
-                  description={c.account}
-                  status={<StatusBadge tone={tone}>{text}</StatusBadge>}
-                  footer={
-                    <>
-                      {c.status === 'needs_reconnect' ? (
-                        <Button size="sm" onPress={() => onReconnect(c.id)}>
-                          Reconnect {c.connectorName}
-                        </Button>
-                      ) : (
-                        <Button size="sm" icon={<RefreshCw className="fh-icon" aria-hidden />} onPress={() => onSync(c.id)}>
-                          Sync now
-                        </Button>
-                      )}
-                      <Button size="sm" variant="quiet" onPress={() => onDisconnect(c.id)}>
-                        Disconnect
+                <Card key={c.id}>
+                  <CardHeader>
+                    <CardTitle>
+                      <h2>{c.label ? `${c.connectorName} · ${c.label}` : c.connectorName}</h2>
+                    </CardTitle>
+                    <CardDescription>{c.account}</CardDescription>
+                    <CardAction>
+                      <StatusBadge tone={tone}>{text}</StatusBadge>
+                    </CardAction>
+                  </CardHeader>
+                  <CardContent className="text-muted-foreground">{c.detail}</CardContent>
+                  <CardFooter className="gap-2">
+                    {c.status === 'needs_reconnect' ? (
+                      <Button size="sm" variant="outline" onClick={() => onReconnect(c.id)}>
+                        Reconnect {c.connectorName}
                       </Button>
-                    </>
-                  }
-                >
-                  <p className="fh-card-description">{c.detail}</p>
+                    ) : (
+                      <Button size="sm" variant="outline" onClick={() => onSync(c.id)}>
+                        <RefreshCw aria-hidden />
+                        Sync now
+                      </Button>
+                    )}
+                    <Button size="sm" variant="ghost" onClick={() => onDisconnect(c.id)}>
+                      Disconnect
+                    </Button>
+                  </CardFooter>
                 </Card>
               )
             })}

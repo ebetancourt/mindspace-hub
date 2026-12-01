@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "Friday Hub API",
+    "title": "Mindspace Hub API",
     "version": "0.0.0"
   },
   "components": {
@@ -74,6 +74,25 @@
                                 "required": [
                                   "kind",
                                   "fields"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "session"
+                                    ]
+                                  },
+                                  "fields": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "required": [
+                                  "kind"
                                 ],
                                 "additionalProperties": false
                               }

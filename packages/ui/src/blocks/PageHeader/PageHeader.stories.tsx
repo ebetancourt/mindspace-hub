@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { Plus } from 'lucide-react'
-import { Button } from '../../atoms/Button/Button.tsx'
+import { Button } from '../../components/ui/button.tsx'
 import { PageHeader } from './PageHeader.tsx'
 
 const meta = { title: 'Blocks/PageHeader', component: PageHeader } satisfies Meta<typeof PageHeader>
@@ -12,7 +12,8 @@ export const WithAction: Story = {
     title: 'API tokens',
     description: 'Tokens let your apps and agents use your connected accounts.',
     actions: (
-      <Button variant="primary" icon={<Plus className="fh-icon" aria-hidden />}>
+      <Button>
+        <Plus aria-hidden />
         Create token
       </Button>
     ),

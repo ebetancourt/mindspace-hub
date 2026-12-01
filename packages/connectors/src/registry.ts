@@ -1,4 +1,4 @@
-import type { Connector } from '@friday-hub/sdk'
+import type { Connector } from '@mindspace-hub/sdk'
 import google from './google/index.ts'
 import todoist from './todoist/index.ts'
 

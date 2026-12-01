@@ -1,17 +1,18 @@
 # Local development only: Postgres and Redis. The apps run on the host with `pnpm dev`.
+name: mindspace-hub
 services:
   postgres:
     image: postgres:18
     environment:
-      POSTGRES_USER: friday          # owner role: runs migrations
-      POSTGRES_PASSWORD: friday
-      POSTGRES_DB: friday
+      POSTGRES_USER: mindspace          # owner role: runs migrations
+      POSTGRES_PASSWORD: mindspace
+      POSTGRES_DB: mindspace
     ports: ["${POSTGRES_PORT:-5460}:5432"]
     volumes:
       - pgdata:/var/lib/postgresql
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "friday", "-d", "friday"]
+      test: ["CMD", "pg_isready", "-U", "mindspace", "-d", "mindspace"]
       interval: 2s
       retries: 30
 

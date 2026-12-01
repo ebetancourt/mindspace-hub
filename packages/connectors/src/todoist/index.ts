@@ -1,4 +1,4 @@
-import { action, defineConnector, oauth2, z } from '@friday-hub/sdk'
+import { action, defineConnector, oauth2, z } from '@mindspace-hub/sdk'
 
 // Todoist API v1. Check the OAuth URLs and token-expiry behaviour against
 // https://developer.todoist.com before provisioning the OAuth app.

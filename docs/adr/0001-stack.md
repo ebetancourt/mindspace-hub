@@ -8,7 +8,7 @@ React 19 and Vite on the front end; Fastify 5 with zod schemas and OpenAPI for t
 
 ## Why
 
-- **React, not Preact:** the design system is built on React Aria Components, which do not officially support Preact.
+- **React, not Preact:** the design system is stock shadcn/ui on Base UI, which targets React. (It was React Aria Components until Dec 2026; see the design system README.)
 - **Postgres:** row-level security gives tenant isolation in the database (ADR 0002), and `SELECT … FOR UPDATE SKIP LOCKED` gives safe job claims and token refreshes.
 - **BullMQ:** repeatable per-connection schedules (`upsertJobScheduler`) and retries out of the box. Postgres stays the source of truth; Redis only delivers jobs.
 - **One server package, two processes:** the API and the worker share models and connector code but scale and restart separately. They never call each other directly.

@@ -103,7 +103,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "friday_app"
+            "mindspace_app"
           ],
           "using": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid"
@@ -243,7 +243,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "friday_app"
+            "mindspace_app"
           ],
           "using": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid"
@@ -320,7 +320,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "friday_app"
+            "mindspace_app"
           ],
           "using": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid"
@@ -486,7 +486,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "friday_app"
+            "mindspace_app"
           ],
           "using": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid"
@@ -605,7 +605,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "friday_app"
+            "mindspace_app"
           ],
           "using": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid"
@@ -684,7 +684,7 @@
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
-            "friday_app"
+            "mindspace_app"
           ],
           "using": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "workspace_id = nullif(current_setting('app.workspace_id', true), '')::uuid"

@@ -1,3 +1,3 @@
-import { createApi } from '@friday-hub/client'
+import { createApi } from '@mindspace-hub/client'
 
 export const api = createApi()

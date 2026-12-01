@@ -1,5 +1,5 @@
 {
-  "name": "@friday-hub/connectors",
+  "name": "@mindspace-hub/connectors",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@friday-hub/sdk": "workspace:*",
+    "@mindspace-hub/sdk": "workspace:*",
     "zod": "^4.6.7"
   }
 }

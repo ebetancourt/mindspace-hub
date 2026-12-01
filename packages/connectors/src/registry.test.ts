@@ -1,4 +1,4 @@
-import { validateConnector } from '@friday-hub/sdk'
+import { action, defineConnector, session, validateConnector, z } from '@mindspace-hub/sdk'
 import { expect, test } from 'vitest'
 import template from './_template/index.ts'
 import { connectors } from './registry.ts'
@@ -15,4 +15,46 @@ test('connector ids are unique', () => {
 test('validation catches an undeclared scope', () => {
   const bad = { ...template, actions: { x: { ...template.actions.listThings, scope: 'example:write' } } }
   expect(validateConnector(bad)).toEqual(['example: action x uses undeclared scope "example:write"'])
+})
+
+const salon = defineConnector({
+  id: 'salon',
+  name: 'Salon',
+  auth: session({
+    loginUrl: 'https://booking.salon.example/login',
+    domains: ['salon.example', 'id.example'],
+    signedIn: { cookie: 'sid' },
+    form: {
+      fields: z.object({ email: z.string(), password: z.string() }),
+      selectors: { email: '#email', password: '#password' },
+      submit: 'button[type=submit]',
+    },
+  }),
+  baseUrl: 'https://api.salon.example',
+  identify: async (ctx) => ({ externalId: await ctx.browser((p) => p.text('[data-user-id]')), name: 'me' }),
+  scopes: { 'salon:read': 'Read appointments' },
+  actions: {
+    listAppointments: action({ method: 'GET', path: '/appointments', scope: 'salon:read', run: (ctx) => ctx.json('/appointments') }),
+  },
+})
+
+test('a session connector satisfies the contract', () => {
+  expect(validateConnector(salon)).toEqual([])
+})
+
+test('session validation keeps sign-in and cookies on the declared domains', () => {
+  const auth = {
+    ...salon.auth,
+    domains: ['salon.example', 'Bad.Example'],
+    loginUrl: 'http://salon.example/login',
+    signedIn: { url: 'https://evil.example/home' },
+    form: { ...salon.auth.form!, selectors: { email: '#email' } },
+  }
+  expect(validateConnector({ ...salon, auth, baseUrl: 'https://api.other.example' })).toEqual([
+    'salon: session domain "Bad.Example" must be a bare lowercase hostname',
+    'salon: session loginUrl must be https and on one of its domains',
+    'salon: baseUrl must be https and on one of the session domains',
+    'salon: signedIn.url must be on one of the session domains',
+    'salon: session form needs exactly one selector per field',
+  ])
 })

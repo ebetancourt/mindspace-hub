@@ -5,7 +5,7 @@ export default {
   parameters: {
     // Any axe violation fails the story's test (pnpm test, and CI).
     a11y: { test: 'error' },
-    options: { storySort: { order: ['Atoms', 'Blocks', 'Templates'] } },
+    options: { storySort: { order: ['Primitives', 'Atoms', 'Blocks', 'Templates'] } },
   },
   globalTypes: {
     theme: {
@@ -16,7 +16,8 @@ export default {
   initialGlobals: { theme: 'light' },
   decorators: [
     (Story, { globals }) => {
-      document.documentElement.dataset.theme = globals.theme
+      // shadcn themes with a .dark class on <html>.
+      document.documentElement.classList.toggle('dark', globals.theme === 'dark')
       return <Story />
     },
   ],

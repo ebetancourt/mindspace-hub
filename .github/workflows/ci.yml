@@ -12,16 +12,16 @@ jobs:
       postgres:
         image: postgres:18
         env:
-          POSTGRES_USER: friday
-          POSTGRES_PASSWORD: friday
-          POSTGRES_DB: friday
+          POSTGRES_USER: mindspace
+          POSTGRES_PASSWORD: mindspace
+          POSTGRES_DB: mindspace
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U friday -d friday"
+          --health-cmd "pg_isready -U mindspace -d mindspace"
           --health-interval 2s --health-retries 30
     env:
-      MIGRATION_DATABASE_URL: postgres://friday:friday@localhost:5432/friday
-      DATABASE_URL: postgres://friday_app:friday_app@localhost:5432/friday
+      MIGRATION_DATABASE_URL: postgres://mindspace:mindspace@localhost:5432/mindspace
+      DATABASE_URL: postgres://mindspace_app:mindspace_app@localhost:5432/mindspace
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -36,5 +36,5 @@ jobs:
       - run: pnpm typecheck
       - name: Generated client is up to date
         run: pnpm gen && git diff --exit-code -- packages/client
-      - run: pnpm --filter @friday-hub/ui exec playwright install --with-deps chromium
+      - run: pnpm --filter @mindspace-hub/ui exec playwright install --with-deps chromium
       - run: pnpm test

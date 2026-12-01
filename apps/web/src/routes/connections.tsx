@@ -1,5 +1,5 @@
 // A route only fetches and wires handlers; the page itself is a ui template.
-import { ConnectionsPage } from '@friday-hub/ui'
+import { ConnectionsPage } from '@mindspace-hub/ui'
 import { api } from '../api.ts'
 
 export function ConnectionsRoute() {

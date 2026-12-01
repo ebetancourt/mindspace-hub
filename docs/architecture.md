@@ -14,6 +14,9 @@
                                    Postgres ◄┘  (source of truth, RLS per workspace)
                                              │
                                 upstream APIs: Google, Todoist, … (signed by the server)
+                                             │
+                          browser (Chromium, playwright run-server) ──► cookie-only sites
+                          used by server + worker over BROWSER_WS_URL; internet-only network
 ```
 
 The API and the worker never call each other. They meet only in Postgres and the queue, so either can be scaled or restarted alone.
@@ -28,7 +31,7 @@ The API and the worker never call each other. They meet only in Postgres and the
 | `packages/sdk` | The connector contract. Connectors import only this, so they cannot reach server internals. |
 | `packages/connectors` | One folder per connector, plus `registry.ts`. |
 | `packages/client` | Generated from the server's spec. Also publishable as the public JavaScript SDK. |
-| `packages/ui` | Tokens, atoms, blocks, page templates and Storybook. See [its README](../packages/ui/README.md). |
+| `packages/ui` | shadcn/ui primitives, atoms, blocks, page templates and Storybook. See [its README](../packages/ui/README.md). |
 
 Drizzle has no model classes. A model is a table in `schema.ts` plus the types Drizzle infers from it, and services query through `withTenant` directly, with no repository layer.
 
@@ -39,7 +42,7 @@ The workspace is the tenant. Tables in two groups:
 - **Not tenant-scoped:** `users`, `workspaces`, `memberships`. They are read before a workspace is chosen. Queries on them must filter by the signed-in user.
 - **Tenant-scoped:** `connections`, `credentials`, `api_tokens`, `sync_state`, `sync_runs`, `records`. Each has `workspace_id` and the policy `workspace_id = current_setting('app.workspace_id')`.
 
-The app connects as `friday_app` (`docker/postgres/init.sql`), which is not a superuser, does not own the tables and lacks `BYPASSRLS`. Migrations run as the owner. `withTenant(db, workspaceId, fn)` opens a transaction and sets `app.workspace_id` locally, so the setting cannot leak to the next request that reuses the connection. With no workspace set, tenant tables return no rows.
+The app connects as `mindspace_app` (`docker/postgres/init.sql`), which is not a superuser, does not own the tables and lacks `BYPASSRLS`. Migrations run as the owner. `withTenant(db, workspaceId, fn)` opens a transaction and sets `app.workspace_id` locally, so the setting cannot leak to the next request that reuses the connection. With no workspace set, tenant tables return no rows.
 
 Child tables reference a connection by the composite key `(connection_id, workspace_id)`, so the database rejects a row that points at another workspace's connection even if RLS were bypassed.
 
@@ -79,7 +82,11 @@ A request through the gateway goes through these steps:
 
 The connector code never sees the credential.
 
-The MCP proxy forwards bytes and the `Mcp-Session-Id` header without parsing MCP, swapping the client's Friday token for the upstream credential. Filtering which tools a client may use needs parsing and comes later. A connector whose MCP URL the user types in needs an SSRF guard: resolve the host, refuse private and link-local addresses, and pin the resolved IP.
+The MCP proxy forwards bytes and the `Mcp-Session-Id` header without parsing MCP, swapping the client's Mindspace token for the upstream credential. Filtering which tools a client may use needs parsing and comes later. A connector whose MCP URL the user types in needs an SSRF guard: resolve the host, refuse private and link-local addresses, and pin the resolved IP.
+
+## Browser sessions
+
+Services without an API use the `session()` auth strategy. The person signs in inside a Chromium browser on the server, which they see and drive from the web app over a WebSocket. Its cookies and storage then become the connection's encrypted credential. `ctx.fetch` replays the cookies, and `ctx.browser(fn)` loads them into a fresh, per-use browser context. Connector code never sees the cookies. See [ADR 0005](adr/0005-browser-sessions.md) and [connectivity.md](connectivity.md) for the full list of how Mindspace Hub connects.
 
 ## API and client codegen
 
