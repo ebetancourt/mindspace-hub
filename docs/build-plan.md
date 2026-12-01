@@ -9,7 +9,7 @@ Each slice ships with tests and leaves `main` working. Do them in order: later s
 - `packages/sdk` and `packages/connectors`: contract, validation, Google and Todoist declarations, template
 - `apps/server`: Fastify with zod and OpenAPI, connector catalogue (`GET /v1/connectors`), connector actions mounted as typed routes (501), worker entrypoint
 - `packages/client`: generated types plus fetch client and React Query hooks
-- `packages/ui`: tokens, 8 components across atoms, blocks and templates, Storybook with a11y tests
+- `packages/ui`: stock shadcn/ui (base-nova, neutral) with primitives, atoms, blocks and templates, Storybook with a11y tests
 - `apps/web`: Connections page reading the catalogue through the generated client
 
 ## Slices

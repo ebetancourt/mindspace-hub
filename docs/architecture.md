@@ -28,7 +28,7 @@ The API and the worker never call each other. They meet only in Postgres and the
 | `packages/sdk` | The connector contract. Connectors import only this, so they cannot reach server internals. |
 | `packages/connectors` | One folder per connector, plus `registry.ts`. |
 | `packages/client` | Generated from the server's spec. Also publishable as the public JavaScript SDK. |
-| `packages/ui` | Tokens, atoms, blocks, page templates and Storybook. See [its README](../packages/ui/README.md). |
+| `packages/ui` | shadcn/ui primitives, atoms, blocks, page templates and Storybook. See [its README](../packages/ui/README.md). |
 
 Drizzle has no model classes. A model is a table in `schema.ts` plus the types Drizzle infers from it, and services query through `withTenant` directly, with no repository layer.
 

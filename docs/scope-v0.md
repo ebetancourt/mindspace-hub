@@ -13,7 +13,7 @@ v0 proves one loop end to end. A person signs up and connects Google and Todoist
 
 | Layer | Choice |
 | --- | --- |
-| Front end | React 19 + Vite. React rather than Preact because the design system is built on React Aria Components. |
+| Front end | React 19 + Vite. Tailwind 4 and stock shadcn/ui (Base UI primitives). React rather than Preact because shadcn and Base UI target React. |
 | API | Fastify 5, REST, zod schemas → OpenAPI → generated client |
 | ORM | Drizzle |
 | Database | Postgres, with row-level security |

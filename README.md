@@ -43,7 +43,7 @@ packages/db            The models: Drizzle schema, RLS policies, migrations, wit
 packages/sdk           The connector contract: defineConnector, oauth2(), apiKey(), action(), stream().
 packages/connectors    One folder per connector (google, todoist) plus registry.ts.
 packages/client        Generated: openapi.json, typed fetch client and React Query hooks.
-packages/ui            Design system: tokens, atoms, blocks, page templates, Storybook.
+packages/ui            Design system: shadcn/ui primitives, atoms, blocks, page templates, Storybook.
 docs/                  Scope, architecture, decisions (adr/), how to add a connector, build plan.
 ```
 
@@ -54,7 +54,7 @@ docs/                  Scope, architecture, decisions (adr/), how to add a conne
 - [Adding a connector](docs/adding-a-connector.md): OAuth, API key and MCP connection types
 - [Build plan](docs/build-plan.md): the slices that take this skeleton to v0
 - [Decisions](docs/adr/): why the stack, RLS, the connector contract and the generated client
-- [Design system](packages/ui/README.md): brand, tokens and component tiers
+- [Design system](packages/ui/README.md): shadcn/ui, theme and component tiers
 
 ## Licence
 

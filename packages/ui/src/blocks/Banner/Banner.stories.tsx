@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Button } from '../../atoms/Button/Button.tsx'
+import { Button } from '../../components/ui/button.tsx'
 import { Banner } from './Banner.tsx'
 
 const meta = { title: 'Blocks/Banner', component: Banner } satisfies Meta<typeof Banner>
@@ -15,7 +15,7 @@ export const Warning: Story = {
     tone: 'warning',
     title: 'Google needs reconnecting',
     children: 'Access was revoked on 12 Nov. Sync is paused until you reconnect.',
-    actions: <Button size="sm">Reconnect Google</Button>,
+    actions: <Button size="sm" variant="outline">Reconnect Google</Button>,
   },
 }
 export const Error: Story = {

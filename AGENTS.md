@@ -14,7 +14,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing anything acros
 - Node 24+ runs TypeScript directly; the server has no build step. Imports use `.ts` extensions, and only erasable syntax is allowed (no `enum`, `namespace` or parameter properties).
 - `packages/client/openapi.json` and `src/schema.ts` are generated. After changing a route or a connector, run `pnpm gen` and commit the result. CI fails if they are stale.
 - Typechecking uses TypeScript 7. `packages/client` pins TypeScript 5 because `openapi-typescript` needs the JavaScript compiler API.
-- UI tiers: atoms → blocks → templates, and imports only point downward. Templates take data through props and never fetch. Every component has stories, and the accessibility check must pass.
+- UI tiers: shadcn primitives (`components/ui`) → atoms → blocks → templates, and imports only point downward. Keep primitives stock; add them with the shadcn CLI. Templates take data through props and never fetch. Every component has stories, and the accessibility check must pass.
 - Adding a connector: follow [docs/adding-a-connector.md](docs/adding-a-connector.md). It needs no migration and no web code.
 - Prefer the smallest change that works. Add an abstraction when the second caller arrives, not before.
 
