@@ -1,0 +1,21 @@
+meta {
+  name: Me with the signed-out session
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/v1/me
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{session}}
+}
+
+tests {
+  test("the old session cookie no longer works: 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

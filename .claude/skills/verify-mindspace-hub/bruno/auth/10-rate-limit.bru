@@ -1,0 +1,48 @@
+meta {
+  name: Sign-in rate limit
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/sign-in
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "email": "{{rateEmail}}", "password": "not the password" }
+}
+
+docs {
+  The pre-request script makes 10 failed sign-ins for a fresh email; this,
+  the 11th within a minute, must get 429. Afterwards 127.0.0.1 cannot sign
+  in for 60 seconds (sign-up is a separate budget).
+}
+
+script:pre-request {
+  const axios = require('axios');
+  const email = `bruno-rate-${Date.now()}@example.com`;
+  bru.setVar('rateEmail', email);
+  const csrf = bru.getVar('csrf');
+  for (let i = 0; i < 10; i++) {
+    try {
+      await axios.post(`${bru.getEnvVar('baseUrl')}/v1/auth/sign-in`, { email, password: 'not the password' }, {
+        headers: { Cookie: `msh_csrf=${csrf}`, 'X-CSRF-Token': csrf },
+      });
+    } catch (e) {} // 401, or 429 once 127.0.0.1's budget runs out
+  }
+}
+
+tests {
+  test("429 rate_limited with Retry-After", function () {
+    expect(res.getStatus()).to.equal(429);
+    expect(res.getBody()).to.eql({ error: "rate_limited" });
+    expect(String(res.getHeader('retry-after'))).to.equal("60");
+  });
+}

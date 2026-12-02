@@ -2,7 +2,10 @@ import '@mindspace-hub/ui/styles.css'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { Route, Switch } from 'wouter'
 import { ConnectionsRoute } from './routes/connections.tsx'
+import { SignInRoute } from './routes/sign-in.tsx'
+import { RequireSession } from './session.tsx'
 
 // shadcn themes with a .dark class; follow the OS setting.
 const dark = matchMedia('(prefers-color-scheme: dark)')
@@ -10,11 +13,24 @@ const applyTheme = () => document.documentElement.classList.toggle('dark', dark.
 applyTheme()
 dark.addEventListener('change', applyTheme)
 
-// ponytail: one page, no router yet. Add one with the second page.
+// Every route except sign-in needs a session. Pages not built yet
+// (/activity, /tokens, /account) still show Connections.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={new QueryClient()}>
-      <ConnectionsRoute />
+      <Switch>
+        <Route path="/sign-in">
+          <SignInRoute mode="sign-in" />
+        </Route>
+        <Route path="/sign-up">
+          <SignInRoute mode="sign-up" />
+        </Route>
+        <Route>
+          <RequireSession>
+            <ConnectionsRoute />
+          </RequireSession>
+        </Route>
+      </Switch>
     </QueryClientProvider>
   </StrictMode>,
 )

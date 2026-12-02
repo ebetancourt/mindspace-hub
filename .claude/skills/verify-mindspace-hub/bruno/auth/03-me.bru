@@ -1,0 +1,23 @@
+meta {
+  name: Me (signed in)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/v1/me
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{session}}
+}
+
+tests {
+  test("200 with the signed-in user and workspace", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().user.email).to.equal(bru.getVar('email'));
+    expect(res.getBody().workspace.id).to.equal(bru.getVar('workspaceId'));
+  });
+}

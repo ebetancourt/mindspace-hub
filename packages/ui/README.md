@@ -31,14 +31,14 @@ Imports only point downward.
 
 | Tier | What it is | Built |
 | --- | --- | --- |
-| **Primitives** (`src/components/ui`) | Stock shadcn components, written by the CLI. Leave them unedited so `shadcn diff` stays clean. | Alert, Badge, Button, Card, Empty |
+| **Primitives** (`src/components/ui`) | Stock shadcn components, written by the CLI. Leave them unedited so `shadcn diff` stays clean. | Alert, Badge, Button, Card, Empty, Field, Input, Label, Separator |
 | **Atoms** | Small product-specific pieces built on primitives. | StatusBadge |
 | **Blocks** | Primitives and atoms combined into a reusable unit with its own layout. | Banner, PageHeader |
-| **Templates** | Whole pages and the frame around them. They take data through props and fetch nothing. | AppShell, ConnectionsPage |
+| **Templates** | Whole pages and the frame around them. They take data through props and fetch nothing. | AppShell, ConnectionsPage, SignInPage |
 
 Use a primitive directly when it already does the job. Add an atom or block only when the same product meaning, such as connection status, would otherwise be repeated.
 
-Still to build: SignInPage, SyncActivityPage, ApiTokensPage, AccountPage, and the browser sign-in view ([ADR 0005](../../docs/adr/0005-browser-sessions.md)). Add the primitives they need from the shadcn registry: input, field, dialog, table, sonner, tooltip and sidebar.
+Still to build: SyncActivityPage, ApiTokensPage, AccountPage, and the browser sign-in view ([ADR 0005](../../docs/adr/0005-browser-sessions.md)). Add the primitives they need from the shadcn registry: dialog, table, sonner, tooltip and sidebar.
 
 ## Adding a shadcn component
 

@@ -82,7 +82,7 @@ Write a new request for every new route: `meta`, the request block, and a `tests
 
 ```sh
 $V browse <<'PY'
-open_app("/")
+sign_in()                      # every page but /sign-in needs a session
 until("document.querySelector('h1')?.textContent", "Connections", 15)
 click_button("Connect Google")
 print(page_info())
@@ -101,7 +101,8 @@ browser-use runs the script against this instance's Chromium (`BU_CDP_URL`, daem
 - `shot(name)`: saves `<name>.png` to the evidence directory.
 - `open_storybook(story_id, theme)`: opens one story in this instance's Storybook (:6106 plus the offset), first starting it in a `storybook` tmux window (log `storybook.log`) if it isn't up. Its theme comes from the toolbar global, not `color_scheme()`.
 - `dismiss_dialog()`
-- the constants `WEB`, `API` and `EVIDENCE`.
+- `sign_in(email=None, password=PASSWORD)`: signs up a fresh account through the form and waits for Connections. Every route except `/sign-in` and `/sign-up` needs a session, so drives start with it. It returns the email.
+- the constants `WEB`, `API`, `EVIDENCE` and `PASSWORD` (what `sign_in()` signs up with).
 
 The daemon keeps the tab between calls. A script that raises exits non-zero.
 

@@ -1,6 +1,6 @@
 # Connections page
 
-This is the web app's home page. It shows the accounts the workspace has connected, and buttons to connect more.
+This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It shows the accounts the workspace has connected, and buttons to connect more.
 
 ## Sub-features
 
@@ -8,7 +8,8 @@ This is the web app's home page. It shows the accounts the workspace has connect
   - the "Mindspace Hub" brand
   - links: Connections `/`, Sync activity `/activity`, API tokens `/tokens`, Account `/account`
   - the current page has `aria-current="page"`
-  - there is **no router yet** (#4 adds one), so every path renders this page, with Connections still current
+  - the pages behind the other links aren't built yet, so `/activity`, `/tokens`, `/account` and any unknown path still render this page, with Connections current
+  - at the bottom: the signed-in email and a **Sign out** button
 - **Page header:**
   - an `h1` reading "Connections"
   - the description "Accounts Mindspace Hub syncs for you. Connect as many accounts of each type as you need."
@@ -19,11 +20,11 @@ This is the web app's home page. It shows the accounts the workspace has connect
   - **Sync now** / **Reconnect {name}** / **Disconnect** buttons
   - a `role="status"` warning banner per connection that needs reconnecting: "… needs reconnecting" / "Sync is paused until you reconnect."
 - **Theme** follows the OS: the `.dark` class on `<html>` tracks `prefers-color-scheme`, at load and on every change.
-- Today every button runs `alert("<Handler>: not built yet (docs/build-plan.md)")`. The prefix is the handler's name, not the button label: Connect, Reconnect, Disconnect or Sync.
+- Today every button in `main` runs `alert("<Handler>: not built yet (docs/build-plan.md)")`. The prefix is the handler's name, not the button label: Connect, Reconnect, Disconnect or Sync.
 
 ## How to get to it (user POV)
 
-Open the web app's root URL. There is no sign-in yet (#4).
+Open the web app's root URL and sign in. Signed out, it redirects to `/sign-in`.
 
 ## Driving it with verify.sh
 
@@ -31,7 +32,7 @@ Open the web app's root URL. There is no sign-in yet (#4).
 .claude/skills/verify-mindspace-hub/verify.sh drive connections-page
 ```
 
-The drive is [drives/connections-page.py](drives/connections-page.py). It checks the heading, description, sidebar links and current page, the Connect buttons from the catalogue, the empty state, both themes, the Connect button's alert, and that `/activity` still renders this page.
+The drive is [drives/connections-page.py](drives/connections-page.py). It signs up a fresh account, then checks the signed-in email in the sidebar, the heading, description, sidebar links and current page, the Connect buttons from the catalogue, the empty state, both themes, the Connect button's alert, and that `/activity` still renders this page.
 
 The proof is the PASS line, `connections-light.png`, `connections-dark.png`, and `web.log` showing no errors. The button list comes from the API, so the run also proves the Vite `/v1` proxy and the catalogue.
 
@@ -39,7 +40,7 @@ The card states can only be reached through Storybook until #7 wires `GET /v1/co
 
 ## Gotchas
 
-- Drive with `open_app()`, not `new_tab`/`goto_url` alone. A background tab never receives `matchMedia` change events, so the theme won't switch.
+- Drive with `open_app()`, not `new_tab`/`goto_url` alone. A background tab never receives `matchMedia` change events, so the theme won't switch. browser-use's `fill_input` also sends the tab to the background (`document.visibilityState` becomes `hidden`), so call `activate_tab(current_tab())` after filling a form. `sign_in()` already does.
 - `click_button` on any button today opens a native alert that freezes the page until `dismiss_dialog()` runs. If a drive dies mid-way, run `dismiss_dialog()` first.
 - Headless Chromium starts with the host OS colour scheme. Set it explicitly with `color_scheme()` before taking screenshots.
 - The page has no loading or error state. If `/v1/connectors` fails or is slow, it shows the empty state with **no Connect buttons** and no message, and the first `until(...)` times out. Check `doctor` and `api.log`, not the page.

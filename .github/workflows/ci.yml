@@ -22,9 +22,16 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U mindspace -d mindspace"
           --health-interval 2s --health-retries 30
+      redis:
+        image: redis:8
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-retries 30
     env:
       MIGRATION_DATABASE_URL: postgres://mindspace:mindspace@localhost:5432/mindspace
       DATABASE_URL: postgres://mindspace_app:mindspace_app@localhost:5432/mindspace
+      REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -64,9 +71,9 @@ jobs:
         run: $V up
       - run: $V doctor
       - if: ${{ !cancelled() && steps.up.outcome == 'success' }}
-        run: $V bru
-      - if: ${{ !cancelled() && steps.up.outcome == 'success' }}
         run: $V drive --all
+      - if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        run: $V bru   # after the drives: bruno/auth spends the sign-in rate limit for 60s
       - if: always()
         run: $V down
       - if: always()

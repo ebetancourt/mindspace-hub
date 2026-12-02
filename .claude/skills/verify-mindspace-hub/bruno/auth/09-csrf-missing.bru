@@ -1,0 +1,26 @@
+meta {
+  name: Sign in without the CSRF header
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/sign-in
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}
+}
+
+body:json {
+  { "email": "{{email}}", "password": "{{password}}" }
+}
+
+tests {
+  test("403 csrf, even with the right password", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody()).to.eql({ error: "csrf" });
+  });
+}

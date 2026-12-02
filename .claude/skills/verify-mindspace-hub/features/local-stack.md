@@ -8,6 +8,7 @@ A developer gets Postgres and Redis from Docker, migrates the schema, and runs t
 - `pnpm db:migrate`: drizzle-kit applies `packages/db/migrations` as the owner role (`MIGRATION_DATABASE_URL`). `docker/postgres/init.sql` creates the app role `mindspace_app` on first start.
 - `pnpm dev`: API and worker run under `node --env-file-if-exists=../../.env --watch`. The API listens on :`PORT` (3060); the worker uses BullMQ queue `sync`. Vite runs on :5173, proxying `/v1` and `/health` to the API.
 - Both API and worker check their env with zod at startup. A missing or short `SECRETS_KEY` (32 bytes, base64), a malformed `SECRETS_KEYS_PREVIOUS` (optional, `version:base64,…`, no repeat of `SECRETS_KEY_VERSION`) or a missing `PUBLIC_URL` makes both throw a ZodError naming the variable, while Vite keeps running.
+- The API uses Postgres (as `mindspace_app`) and Redis (the auth rate limits). `/health` does not check either, so a down Redis shows up as slow 500s on the auth routes (after ioredis retries), not as a failed health check. Empty `MINDSPACE_GOOGLE_SIGNIN_CLIENT_*` values count as unset, which hides Google sign-in.
 - `GET /health` → `{"ok":true}`.
 
 ## How to get to it (user POV)

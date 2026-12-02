@@ -1,0 +1,34 @@
+meta {
+  name: Sign in
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/sign-in
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "email": "{{email}}", "password": "{{password}}" }
+}
+
+script:post-response {
+  const c = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith('msh_session='));
+  bru.setVar('session', c?.split(';')[0].slice('msh_session='.length));
+}
+
+tests {
+  test("200 with the same user and workspace, and a new session cookie", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().user.email).to.equal(bru.getVar('email'));
+    expect(res.getBody().workspace.id).to.equal(bru.getVar('workspaceId'));
+    expect(bru.getVar('session')).to.match(/^[A-Za-z0-9_-]{43}$/);
+  });
+}

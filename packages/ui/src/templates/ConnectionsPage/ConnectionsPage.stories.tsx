@@ -25,6 +25,7 @@ const meta = {
     onReconnect: fn(),
     onDisconnect: fn(),
     onSync: fn(),
+    user: { email: 'ada@example.com', onSignOut: fn() },
   },
 } satisfies Meta<typeof ConnectionsPage>
 export default meta

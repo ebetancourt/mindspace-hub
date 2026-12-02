@@ -8,8 +8,9 @@ One file per user-facing feature. Each file covers what the feature is, how a us
 | Codegen and checks: `pnpm gen`, typecheck, tests, Storybook | Terminal, Storybook | `cli`, `drive` | [codegen-and-checks.md](codegen-and-checks.md) |
 | Connector catalogue `GET /v1/connectors` | HTTP | `bru` | [connector-catalogue.md](connector-catalogue.md) |
 | Gateway action routes `/v1/{connector}/{connection}/…` | HTTP | `bru` | [gateway-actions.md](gateway-actions.md) |
+| Sign-up, sign-in and web sessions `/v1/auth/*`, `/v1/me`, `/sign-in` | HTTP, Web | `bru`, `drive` | [sign-in.md](sign-in.md) |
 | Connections page | Web | `drive` | [connections-page.md](connections-page.md) |
 
-A feature with a web surface keeps its browse recipe in `drives/<feature>.py`, linked from its file, so `verify.sh drive --all` and CI run it.
+A feature with a web surface keeps its browse recipe in `drives/<feature>.py`, linked from its file, so `verify.sh drive --all` and CI run it. Every web route except `/sign-in` and `/sign-up` needs a session, so drives start with `sign_in()`.
 
-Not built yet, so not mapped: sign-in, connect flows, API tokens, sync, the raw and MCP proxies, and browser sessions. Add a file here in the same PR that ships each one ([docs/build-plan.md](../../../../docs/build-plan.md)).
+Not built yet, so not mapped: connect flows, API tokens, sync, the raw and MCP proxies, and browser sessions. Add a file here in the same PR that ships each one ([docs/build-plan.md](../../../../docs/build-plan.md)).

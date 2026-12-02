@@ -87,3 +87,22 @@ def open_storybook(story, theme="light"):
     goto_url(f"{sb}/iframe.html?id={story}&globals=theme:{theme}&viewMode=story")
     wait_for_load()
     activate_tab(current_tab())
+
+PASSWORD = "correct horse battery"
+
+
+def sign_in(email=None, password=PASSWORD):
+    """Sign up a fresh account through the form and wait for Connections. Every
+    web route except /sign-in and /sign-up needs a session, so drives start here.
+    It uses sign-up, not sign-in, because `bru auth` spends 127.0.0.1's sign-in
+    budget for 60 seconds. Clears cookies first. Returns the email."""
+    email = email or f"drive-{int(time.time() * 1000)}@example.com"
+    cdp("Network.clearBrowserCookies")  # signed in, /sign-up would redirect away mid-fill
+    open_app("/sign-up")
+    wait_for_element("#email", 15)
+    fill_input("#email", email)
+    fill_input("#password", password)
+    click_button("Create account")
+    until("location.pathname + '|' + document.querySelector('h1')?.textContent", "/|Connections", 15)
+    activate_tab(current_tab())  # fill_input leaves the tab in the background
+    return email

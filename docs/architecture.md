@@ -39,12 +39,16 @@ Drizzle has no model classes. A model is a table in `schema.ts` plus the types D
 
 The workspace is the tenant. Tables in two groups:
 
-- **Not tenant-scoped:** `users`, `workspaces`, `memberships`. They are read before a workspace is chosen. Queries on them must filter by the signed-in user.
+- **Not tenant-scoped:** `users`, `workspaces`, `memberships`, `sessions`. They are read before a workspace is chosen. Queries on them must filter by the signed-in user.
 - **Tenant-scoped:** `connections`, `credentials`, `api_tokens`, `sync_state`, `sync_runs`, `records`. Each has `workspace_id` and the policy `workspace_id = current_setting('app.workspace_id')`.
 
 The app connects as `mindspace_app` (`docker/postgres/init.sql`), which is not a superuser, does not own the tables and lacks `BYPASSRLS`. Migrations run as the owner. `withTenant(db, workspaceId, fn)` opens a transaction and sets `app.workspace_id` locally, so the setting cannot leak to the next request that reuses the connection. With no workspace set, tenant tables return no rows.
 
 Child tables reference a connection by the composite key `(connection_id, workspace_id)`, so the database rejects a row that points at another workspace's connection even if RLS were bypassed.
+
+## Sign-in and web sessions
+
+The web app signs in with an email and password or with Google, and holds a session cookie (`HttpOnly`, `SameSite=Lax`, `Secure` over https). The session row stores the SHA-256 of the cookie and the active workspace, which is checked against `memberships` on every request. State-changing cookie requests carry a double-submit CSRF token, and the auth routes are rate-limited in Redis. API clients never use the cookie; they send `Authorization: Bearer` (#9). See [ADR 0006](adr/0006-auth.md) and `apps/server/src/routes/auth.ts`.
 
 ## Connections and multiple accounts
 
