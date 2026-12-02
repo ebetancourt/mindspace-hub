@@ -1,0 +1,41 @@
+meta {
+  name: List connectors
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/connectors
+  body: none
+  auth: none
+}
+
+tests {
+  const list = res.getBody().connectors;
+  const byId = Object.fromEntries(list.map((c) => [c.id, c]));
+  const scopeIds = (c) => c.scopes.map((s) => s.id);
+
+  test("is 200 JSON", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader("content-type")).to.contain("application/json");
+  });
+
+  // Pinned on purpose: adding or changing a connector must update this request and features/connector-catalogue.md.
+  test("lists exactly google then todoist", function () {
+    expect(list.map((c) => c.id)).to.eql(["google", "todoist"]);
+    expect(list.map((c) => c.name)).to.eql(["Google", "Todoist"]);
+  });
+
+  test("both are OAuth connectors exposing typed actions only", function () {
+    list.forEach((c) => {
+      expect(c.auth).to.eql({ kind: "oauth2" });
+      expect(c.surfaces).to.eql(["actions"]);
+    });
+  });
+
+  test("declares the expected scopes, each described", function () {
+    expect(scopeIds(byId.google)).to.have.members(["gmail:read", "gmail:write", "calendar:read", "calendar:write", "drive:read", "drive:write"]);
+    expect(scopeIds(byId.todoist)).to.have.members(["todoist:read", "todoist:write", "todoist:delete"]);
+    list.flatMap((c) => c.scopes).forEach((s) => expect(s.description).to.be.a("string").and.not.empty);
+  });
+}

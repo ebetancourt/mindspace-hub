@@ -1,0 +1,13 @@
+# Mindspace Hub feature map
+
+One file per user-facing feature. Each file covers what the feature is, how a user reaches it, how to drive it with `verify.sh`, and what end state proves it. Users here are both people (the web app) and developers or agents (the CLI and HTTP API).
+
+| Feature | Surface | Harness | File |
+| --- | --- | --- | --- |
+| Local stack: install, database, migrate, run | Terminal | `cli`, tmux | [local-stack.md](local-stack.md) |
+| Codegen and checks: `pnpm gen`, typecheck, tests, Storybook | Terminal | `cli` | [codegen-and-checks.md](codegen-and-checks.md) |
+| Connector catalogue `GET /v1/connectors` | HTTP | `bru` | [connector-catalogue.md](connector-catalogue.md) |
+| Gateway action routes `/v1/{connector}/{connection}/…` | HTTP | `bru` | [gateway-actions.md](gateway-actions.md) |
+| Connections page | Web | `browse` | [connections-page.md](connections-page.md) |
+
+Not built yet, so not mapped: sign-in, connect flows, API tokens, sync, the raw and MCP proxies, and browser sessions. Add a file here in the same PR that ships each one ([docs/build-plan.md](../../../../docs/build-plan.md)).

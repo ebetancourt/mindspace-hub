@@ -1,0 +1,17 @@
+meta {
+  name: Connector action with a malformed connection id
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/google/not-a-uuid/gmail/messages
+  body: none
+  auth: none
+}
+
+tests {
+  test("is rejected by validation with 400", function () {
+    expect(res.getStatus()).to.equal(400);
+  });
+}

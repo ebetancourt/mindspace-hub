@@ -18,10 +18,18 @@ Read [docs/architecture.md](docs/architecture.md) before changing anything acros
 - Adding a connector: follow [docs/adding-a-connector.md](docs/adding-a-connector.md). It needs no migration and no web code.
 - Prefer the smallest change that works. Add an abstraction when the second caller arrives, not before.
 
+## How work ships
+
+Work comes from the GitHub issues, in the order and lanes set by [docs/build-plan.md](docs/build-plan.md). Follow [docs/delivery.md](docs/delivery.md) for every issue:
+- one stacked PR per issue
+- verification with the `verify-mindspace-hub` skill: terminal, Bruno for HTTP, browser-use for the web
+- **`/maintain-verification-skill` on every PR**, shipping its fixes in that PR
+- an independent review by a Claude Fable 5.2 subagent before merge
+
 ## Before you push
 
 ```sh
 pnpm typecheck && pnpm test
 ```
 
-`pnpm test` needs `docker compose up -d` (for the RLS test) and Chromium (for the story tests).
+`pnpm test` needs `docker compose up -d` (for the RLS test) and Chromium (for the story tests). In a worktree with no `.env`, it silently skips the RLS suite, so run it as `verify.sh cli test pnpm test --reporter=verbose` there. Then verify the surfaces you changed with `.claude/skills/verify-mindspace-hub/verify.sh` (see its SKILL.md).

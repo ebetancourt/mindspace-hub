@@ -1,6 +1,6 @@
 # 0005. Browser sessions for cookie-based services
 
-Status: accepted, 2026-12-01. The contract is in `packages/sdk`; the runtime is [build-plan](../build-plan.md) slice 12.
+Status: accepted, 2026-12-01. The contract is in `packages/sdk`; the runtime is #16 and #17 ([build plan](../build-plan.md)).
 
 ## Context
 

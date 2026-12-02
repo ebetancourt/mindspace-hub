@@ -1,0 +1,22 @@
+meta {
+  name: Todoist action (not built yet)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{googleConnectionId}}/tasks?project_id=x
+  body: none
+  auth: none
+}
+
+params:query {
+  project_id: x
+}
+
+tests {
+  test("is mounted and answers 501 not_implemented", function () {
+    expect(res.getStatus()).to.equal(501);
+    expect(res.getBody()).to.eql({ error: "not_implemented" });
+  });
+}

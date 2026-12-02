@@ -53,7 +53,8 @@ docs/                  Scope, architecture, decisions (adr/), how to add a conne
 - [Architecture](docs/architecture.md): runtime, tenancy, the gateway, multiple accounts and codegen
 - [Connectivity](docs/connectivity.md): every way Mindspace Hub connects, in and out, and what is not supported yet
 - [Adding a connector](docs/adding-a-connector.md): OAuth, API key, MCP and browser-session connection types
-- [Build plan](docs/build-plan.md): the slices that take this skeleton to v0
+- [Delivery protocol](docs/delivery.md): stacked PRs, verification and Fable 5.2 review for every issue
+- [Build plan](docs/build-plan.md): the issues, waves and lanes that take this skeleton to v0
 - [Decisions](docs/adr/): why the stack, RLS, the connector contract and the generated client
 - [Design system](packages/ui/README.md): shadcn/ui, theme and component tiers
 
