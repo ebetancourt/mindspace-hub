@@ -29,6 +29,8 @@ def click_button(name):
     """Click the button whose accessible name is `name`, the way a user would.
     A click that opens a native alert/confirm returns normally; read it with
     page_info()["dialog"] and close it with cdp("Page.handleJavaScriptDialog", accept=True)."""
+    activate_tab(current_tab())  # fill_input can leave it hidden; measure and click a visible, rendered page
+    until("document.visibilityState", "visible")
     node = next(
         (n for n in cdp("Accessibility.getFullAXTree")["nodes"]
          if n.get("role", {}).get("value") == "button" and n.get("name", {}).get("value") == name),
@@ -104,5 +106,4 @@ def sign_in(email=None, password=PASSWORD):
     fill_input("#password", password)
     click_button("Create account")
     until("location.pathname + '|' + document.querySelector('h1')?.textContent", "/|Connections", 15)
-    activate_tab(current_tab())  # fill_input leaves the tab in the background
     return email

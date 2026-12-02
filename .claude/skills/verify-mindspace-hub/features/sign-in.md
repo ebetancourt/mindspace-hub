@@ -28,7 +28,9 @@ A person creates an account with an email and password, or with Google. The acco
     - "That email and password don't match." (401)
     - "An account with this email already exists. Sign in instead." (409)
     - "Too many attempts. Try again in a minute." (429)
-    - the Google `?error=` messages
+    - "Too many people are signing in right now. Try again in a moment." (503)
+    - the Google `?error=` messages, which you can open directly, e.g. `/sign-in?error=email_taken`
+    - anything else, a 400 included, shows "Mindspace Hub could not be reached. Try again." That is a bug (#35): `me@localhost` passes the form's `type=email` check, then the API rejects it.
 - **Passwords:** scrypt, stored as `scrypt$131072$8$1$<salt>$<key>`. At most 4 hash at once per process; beyond that the answer is **503**.
 
 ## How to get to it (user POV)
@@ -76,7 +78,7 @@ Google sign-in is **verified-unreachable** on the verify instance. It needs the 
 
 ## Gotchas
 
-- **`bru auth` uses up 127.0.0.1's sign-in budget for 60 seconds** (request 10). Run browse drives that sign *in* first, or wait a minute; until then sign-in shows "Too many attempts". `sign_in()` uses the sign-up form, which has its own budget, so other drives are unaffected.
+- **`bru auth` uses up 127.0.0.1's sign-in budget for 60 seconds** (request 10). Its 429 comes from the per-IP limit, which is checked first; the per-email limit is proven only by `auth.test.ts`. Run browse drives that sign *in* first, or wait a minute; until then sign-in shows "Too many attempts". `sign_in()` uses the sign-up form, which has its own budget, so other drives are unaffected. That budget is also 10 a minute: a debug loop that signs up repeatedly spends it, and `sign_in()` then times out on the sign-up page.
 - The Vite proxy connects from 127.0.0.1, so every browser on the verify instance shares one IP budget. `trustProxy` comes with #18.
 - Each sign-in or sign-up takes about 0.3 s for scrypt. That is expected.
 - `cdp("Network.clearBrowserCookies")` starts a drive signed out. The browser-use daemon keeps cookies between calls.

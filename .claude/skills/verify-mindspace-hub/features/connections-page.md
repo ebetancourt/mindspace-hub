@@ -40,7 +40,7 @@ The card states can only be reached through Storybook until #7 wires `GET /v1/co
 
 ## Gotchas
 
-- Drive with `open_app()`, not `new_tab`/`goto_url` alone. A background tab never receives `matchMedia` change events, so the theme won't switch. browser-use's `fill_input` also sends the tab to the background (`document.visibilityState` becomes `hidden`), so call `activate_tab(current_tab())` after filling a form. `sign_in()` already does.
+- Drive with `open_app()`, not `new_tab`/`goto_url` alone. A background tab never receives `matchMedia` change events, so the theme won't switch. browser-use's `fill_input` also sends the tab to the background (`document.visibilityState` becomes `hidden`). `click_button` brings it back before it measures and clicks. A hidden tab measures the wrong box, so the click lands on a `div` and the form never submits. If you click some other way after filling a form, call `activate_tab(current_tab())` first.
 - `click_button` on any button today opens a native alert that freezes the page until `dismiss_dialog()` runs. If a drive dies mid-way, run `dismiss_dialog()` first.
 - Headless Chromium starts with the host OS colour scheme. Set it explicitly with `color_scheme()` before taking screenshots.
-- The page has no loading or error state. If `/v1/connectors` fails or is slow, it shows the empty state with **no Connect buttons** and no message, and the first `until(...)` times out. Check `doctor` and `api.log`, not the page.
+- The page has no loading or error state. If `/v1/connectors` fails or is slow, it shows the empty state with **no Connect buttons** and no message, and the first `until(...)` times out. If the API itself is down or slow, `GET /v1/me` fails first: the page stays blank, then redirects to `/sign-in` on any error, not only a 401 (`apps/web/src/session.tsx`), so `sign_in()` times out instead. Either way, check `doctor` and `api.log`, not the page.
