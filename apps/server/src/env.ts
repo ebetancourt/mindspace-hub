@@ -1,6 +1,8 @@
 import { z } from 'zod'
 
 const key = z.base64().refine((k) => Buffer.from(k, 'base64').length === 32, '32 bytes, base64')
+/** credentials.key_version is a Postgres integer. */
+const keyVersion = z.number().int().min(1).max(2 ** 31 - 1)
 
 /** `version:base64,…`: retired keys that still decrypt rows written under them. */
 const previousKeys = z
@@ -8,11 +10,12 @@ const previousKeys = z
   .default('')
   .transform((s, ctx) => {
     const keys = new Map<number, Buffer>()
-    for (const entry of s.split(',').filter((e) => e.trim())) {
-      const [v, k = ''] = entry.trim().split(':')
+    for (const [i, entry] of s.split(',').filter((e) => e.trim()).entries()) {
+      const [, v = '', k = ''] = /^\s*(\d+):(\S*)\s*$/.exec(entry) ?? []
       const version = Number(v)
-      if (!Number.isInteger(version) || version < 1 || !key.safeParse(k).success || keys.has(version)) {
-        ctx.addIssue({ code: 'custom', message: `bad entry "${v}:…": want version:base64 with a unique positive version and a 32-byte key` })
+      if (!keyVersion.safeParse(version).success || !key.safeParse(k).success || keys.has(version)) {
+        // Never echo the entry: a malformed one may be a bare key.
+        ctx.addIssue({ code: 'custom', message: `entry ${i + 1} is bad: want version:base64 with a unique version and a 32-byte key` })
         return z.NEVER
       }
       keys.set(version, Buffer.from(k, 'base64'))
@@ -31,7 +34,7 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env) =>
       HOST: z.string().default('127.0.0.1'),
       PUBLIC_URL: z.url(),
       SECRETS_KEY: key,
-      SECRETS_KEY_VERSION: z.coerce.number().int().positive(),
+      SECRETS_KEY_VERSION: z.coerce.number().pipe(keyVersion),
       SECRETS_KEYS_PREVIOUS: previousKeys,
     })
     .refine((e) => !e.SECRETS_KEYS_PREVIOUS.has(e.SECRETS_KEY_VERSION), {

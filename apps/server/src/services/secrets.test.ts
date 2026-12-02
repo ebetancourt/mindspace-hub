@@ -76,5 +76,15 @@ describe('env', () => {
     fails({ ...base, SECRETS_KEYS_PREVIOUS: k2 }, 'SECRETS_KEYS_PREVIOUS')
     fails({ ...base, SECRETS_KEYS_PREVIOUS: `2:${k2},2:${k2}` }, 'SECRETS_KEYS_PREVIOUS')
     fails({ ...base, SECRETS_KEYS_PREVIOUS: `1:${k2}` }, 'SECRETS_KEYS_PREVIOUS') // repeats the current version
+    fails({ ...base, SECRETS_KEYS_PREVIOUS: `0x2:${k2}` }, 'SECRETS_KEYS_PREVIOUS')
+    fails({ ...base, SECRETS_KEYS_PREVIOUS: `2:${k2}:junk` }, 'SECRETS_KEYS_PREVIOUS')
+    fails({ ...base, SECRETS_KEYS_PREVIOUS: `${2 ** 31}:${k2}` }, 'SECRETS_KEYS_PREVIOUS')
+    fails({ ...base, SECRETS_KEY_VERSION: String(2 ** 31) }, 'SECRETS_KEY_VERSION')
+  })
+
+  test('a malformed keyring never echoes key material', () => {
+    for (const bad of [k2, `${k2}:2`, `2=${k2}`, `2:${k2}:junk`]) {
+      expect(() => loadEnv({ ...base, SECRETS_KEYS_PREVIOUS: bad })).toThrow(expect.objectContaining({ message: expect.not.stringContaining(k2.slice(0, 16)) }))
+    }
   })
 })
