@@ -11,6 +11,7 @@ A developer gets Postgres, Redis and the browser service from Docker, migrates t
   - `SECRETS_KEY` empty (as copied from `.env.example`) or not 32 bytes: `32 bytes, base64`. Unset: `Invalid input: expected string, received undefined`. Not base64: `Invalid base64-encoded string`.
   - `SECRETS_KEY_VERSION=0`: `Too small: expected number to be >=1`.
   - `SECRETS_KEYS_PREVIOUS` (optional, `version:base64,…`): `entry N is bad: want version:base64 with a unique version and a 32-byte key`, which never echoes the entry, or `must not repeat SECRETS_KEY_VERSION`.
+  - `BROWSER_WS_URL` (optional; `.env.example` sets the compose browser service) that isn't a URL: `Invalid URL`. Empty counts as unset.
   - `PUBLIC_URL` unset: `Invalid input: expected string, received undefined`. An `https` `PUBLIC_URL` also makes the auth cookies `Secure` with the `__Host-` prefix, so it breaks sign-in on plain-http localhost.
 - The secrets service (#2) and signed ctx (#6) have no runtime caller yet, so today `SECRETS_KEY` is only checked at boot. The connector OAuth clients (`MINDSPACE_GOOGLE_CLIENT_*`, `MINDSPACE_TODOIST_CLIENT_*`) are not checked at boot.
 - The API uses Postgres (as `mindspace_app`) and Redis (the auth rate limits). `/health` does not check either, so a down Redis shows up as slow 500s on the auth routes (after ioredis retries), not as a failed health check. Empty `MINDSPACE_GOOGLE_SIGNIN_CLIENT_*` values count as unset, which hides Google sign-in.

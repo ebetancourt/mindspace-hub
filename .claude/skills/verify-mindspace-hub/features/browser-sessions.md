@@ -4,7 +4,7 @@ The runtime half of [ADR 0005](../../../../docs/adr/0005-browser-sessions.md) (#
 
 ## Sub-features
 
-- **Browser service:** `browser` in `docker-compose.yml`, built from `docker/browser/` (the Playwright 1.65.0 image running `playwright run-server`). It must match `playwright-core` in `apps/server/package.json`. The API and worker reach it at `BROWSER_WS_URL` (dev `ws://127.0.0.1:3470/`; verify instance :3570 plus the offset). It sits on its own compose network, and `docker/browser/entrypoint.sh` refuses its egress to private, loopback-range, link-local (cloud metadata) and CGNAT addresses before dropping root. It reaches the internet, and never Postgres, Redis, the API or the Docker host.
+- **Browser service:** `browser` in `docker-compose.yml`, built from `docker/browser/` (the Playwright 1.65.0 image running `playwright run-server`). It must match `playwright-core` in `apps/server/package.json`. It listens at `BROWSER_WS_URL` (dev `ws://127.0.0.1:3470/`; verify instance :3570 plus the offset). `env.ts` parses the variable, but nothing passes it to `buildCtx` yet: the API and worker start using it when #12 runs actions. It sits on its own compose network, and `docker/browser/entrypoint.sh` refuses its egress to private, loopback-range, link-local (cloud metadata) and CGNAT addresses before dropping root. It reaches the internet, and never Postgres, Redis, the API or the Docker host.
 - **`ctx.fetch` for sessions:** sends the stored cookies, only to URLs on `domains` (anything else throws `not on the session's domains`). It never follows a redirect: a 3xx comes back to the connector. `Set-Cookie` is stripped from the response the connector sees, and any cookies set are merged back into the credential under `SELECT … FOR UPDATE`.
 - **`ctx.browser(fn)`:** one fresh context per call, from the stored state, closed afterwards. `fn` gets a `BrowserPage` with only `goto`, `url`, `click`, `fill`, `text` and `json(urlPrefix, trigger)`. Top-level navigations off `domains` are aborted. When `fn` returns, the updated state is saved the same way. Calls for one connection run one at a time per process.
 - **Saving:** a three-way merge (what this call changed, applied to the row as it is now), so concurrent calls keep each other's cookies and an identical change writes once. Cookies and localStorage off `domains` (CDNs, trackers) are never kept.
@@ -37,7 +37,7 @@ $V cli session pnpm exec vitest run --project unit apps/server/src/services/sess
   - `BrowserPage` exposes no cookie, storage or evaluate access
   - liveness by cookie and by URL, and `needs_reconnect`
 
-**Negative control** (proves the egress rules, not just the separate network, do the blocking): run the image without its entrypoint and point the test at it. It must **fail** on `host.docker.internal` with `ERR_EMPTY_RESPONSE`, which means the browser reached the host's Postgres:
+**Negative control** (proves the egress rules, not just the separate network, do the blocking): run the image without its entrypoint and point the test at it. On Docker Desktop it must **fail** on `host.docker.internal` with `ERR_EMPTY_RESPONSE`, which means the browser reached the host's Postgres. On Linux that name doesn't resolve, so the control fails on `169.254.169.254` instead, but only on a cloud runner that has a metadata service:
 
 ```sh
 docker run -d --rm --name msv-nofw -p 127.0.0.1:3699:3000 --init --user pwuser --entrypoint playwright mindspace-hub-browser:1.65.0 run-server --port 3000 --host 0.0.0.0
@@ -51,7 +51,7 @@ docker stop msv-nofw
 
 ## Gotchas
 
-- **Redirect hops can't be stopped in flight.** Playwright doesn't route the hops of a server redirect, so an on-domain 302 to another host does reach that host, without the session's cookies. The page is then refused on arrival: `goto`, `click`, `text` and `json` throw `the page left the session's domains`, and the state isn't saved. A direct off-domain link or `goto` is aborted before it leaves, and the page shows Chromium's error page.
+- **Redirect hops can't be stopped in flight.** Playwright doesn't route the hops of a server redirect, so an on-domain 302 to another host does reach that host, without the session's cookies. The page is then refused on arrival: `goto`, `click`, `text` and `json` throw `the page left the session's domains`, and the state isn't saved. An off-domain `goto` throws `not on the session's domains` before Chromium sees it. Clicking a direct off-domain link is aborted before the request leaves, and the page shows Chromium's error page, so the next `text` throws `left the session's domains`.
 - The session tests run with loopback `http://127.0.0.1`. Plain http is allowed only to loopback, and `validateConnector` rejects loopback domains, so a registered connector always gets https.
 - `ctx.fetch` returns the decoded body, without `content-encoding` and `content-length`.
 - The browser service downloads nothing at start, but the first `up` on a machine builds the image. `compose up --wait` blocks on it.
