@@ -4,8 +4,8 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
 
 - `GET /v1/connections`: `{connections: [{id, connectorId, displayName, label, status, lastSyncAt, lastError, createdAt}]}`, oldest first. No credential fields.
 - `PATCH /v1/connections/{id}` `{label}`: sets the label, trimmed, at most 100 characters; `null` or blank clears it. Returns the connection.
-- `DELETE /v1/connections/{id}` with the header `Confirm: true`: 204. It deletes the credential, sync state, sync runs and records with it (`ON DELETE CASCADE`). Without the header: 400 `confirmation_required`.
-- All three need a session cookie (401 `unauthenticated` otherwise; bearer tokens arrive with #9) and run under `withTenant` with the session's workspace. Another workspace's id is 404 `not_found`, never 403. PATCH and DELETE also need the CSRF header (403 `csrf`).
+- `DELETE /v1/connections/{id}` with the header `Confirm: true`: 204. It deletes the credential, sync state, sync runs and records with it (`ON DELETE CASCADE`). Without the header: 400 `confirmation_required`, checked before the lookup, so any id gets it. Any other `Confirm` value is a schema 400.
+- All three need a session cookie and run under `withTenant` with the session's workspace. Another workspace's id is 404 `not_found`, never 403. PATCH and DELETE first pass the double-submit CSRF check (`X-CSRF-Token` equal to the `msh_csrf` cookie), so a signed-out write without it gets 403 `csrf`; with it, 401 `unauthenticated`. A request with any `Authorization` header gets 401: the cookie is ignored then, and bearer tokens arrive with #9.
 
 ## Sub-features
 
@@ -52,7 +52,7 @@ The drive is [drives/connections-page.py](drives/connections-page.py). It signs 
 
 The proof is the PASS line, `connections-light.png`, `connections-dark.png`, `connections-rows-light.png`, `connections-rows-dark.png`, `rename-dialog.png`, `disconnect-dialog.png`, `after-disconnect.png`, `connections-load-failed.png`, and `web.log` showing no errors. The button list comes from the API, so the run also proves the Vite `/v1` proxy and the catalogue.
 
-`bruno/connections/` signs up, seeds two connections (the second with a credential and sync rows) plus a connection in **another workspace**, then lists, renames, disconnects without and with `Confirm`, checks the cascade in the database, and gets 404 for the other workspace's connection on PATCH and DELETE. `apps/server/src/routes/connections.test.ts` proves the same against the app role, plus label validation and CSRF. The loading state and the rename and disconnect dialogs also have story tests (`pnpm test`).
+`bruno/connections/` signs up, seeds two connections (the second with a credential and sync rows) plus a connection in **another workspace**, then lists, renames, disconnects without and with `Confirm`, checks the cascade in the database, gets 404 for the other workspace's connection on PATCH and DELETE, and 401 signed out (07). `apps/server/src/routes/connections.test.ts` proves the same against the app role, plus label validation, CSRF and the cascade to `records` (Bruno doesn't seed records). The rename and disconnect dialogs have story tests with play functions (`pnpm test`); the `Loading` and `LoadFailed` stories only render.
 
 ## Gotchas
 
