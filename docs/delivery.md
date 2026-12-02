@@ -21,7 +21,7 @@ Every PR runs the verification skill and ships its updates. This is not optional
 1. Run `verify.sh up`, then `doctor`. Drive every feature the change touches through all the surfaces it has:
    - terminal: `verify.sh cli`
    - HTTP: `verify.sh bru`, with new or changed Bruno requests
-   - web: `verify.sh browse`, a full integration drive with browser-use
+   - web: `verify.sh drive <feature>`, a full integration drive with browser-use, kept in `features/drives/<feature>.py` so CI runs it too
 2. Run **`/maintain-verification-skill`** on the branch. It is a user-level skill (in `~/.claude/skills`), not part of this repo. Without it, follow its steps by hand. It reconciles `features/` with the source, re-drives every feature live, and fixes drift in the map, the Bruno collection or the harness. A new user-facing feature gets a new feature file and Bruno requests in this PR.
 3. Run `verify.sh down`. Summarise the evidence in the PR:
    - the run directory name
