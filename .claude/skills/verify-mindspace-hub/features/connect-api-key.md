@@ -5,8 +5,8 @@ Connectors whose auth is `apiKey(...)` connect with a form instead of a redirect
 ## Sub-features
 
 - **API:** `POST /v1/connections {connectorId, fields}` (session cookie + CSRF), for an `api_key` connector:
-  - `fields` is checked against the connector's zod schema (unknown keys dropped, Karakeep's key trimmed). Bad fields: **400** `{error: 'invalid_fields', fields: {<name>: <message>}}`, e.g. `{apiKey: 'Enter your API key'}`. Nothing is sent upstream.
-  - Then `identify()` runs with the fields through a signed ctx. If the service rejects them (or can't be reached): **400** `identify_failed`, logged as `identify failed` in `api.log`. Nothing is stored.
+  - `fields` is checked against the connector's zod schema (unknown keys dropped, Karakeep's key trimmed). Bad fields: **400** `{error: 'invalid_fields', fields: {<name>: <message>}}`, e.g. `{apiKey: 'Enter your API key'}` (blank) or `{apiKey: 'That key is too long'}` (over 512 characters). Nothing is sent upstream.
+  - Then `identify()` runs with the fields through a signed ctx. If the service rejects them, can't be reached, or answers with no account id: **400** `identify_failed`, logged as `identify failed` in `api.log`. Nothing is stored.
   - Then the same upsert as OAuth (on `(workspace, connector, external_account_id)`) and the fields stored encrypted as the credential (no expiry): **201** `{connection}`. The same account again, even with another key, updates its row and its key; another account adds a row.
   - The 20-a-minute per-user connect limit (429 `rate_limited`) counts these too, after the field check.
 - **Catalogue:** `GET /v1/connectors` gives the form as JSON Schema in `auth.fields`; Karakeep's `apiKey` has `title` "API key" and `description` "In Karakeep: Settings → API Keys".
@@ -18,7 +18,7 @@ Sign in, click **Connect Karakeep**, paste a key from Karakeep's Settings → AP
 
 ## Driving it with verify.sh
 
-`verify.sh up` points Karakeep at the fake upstream (`fake-upstream.ts`, `MINDSPACE_KARAKEEP_BASE_URL=$MSV_UPSTREAM/karakeep/api/v1`). There a key `kk-<account>` is valid and anything else gets 401; whatever follows a dot is ignored, so `kk-ada.2` is a second key for ada. The account becomes `<account>@karakeep.example`.
+`verify.sh up` points Karakeep at the fake upstream (`fake-upstream.ts`, `MINDSPACE_KARAKEEP_BASE_URL=$MSV_UPSTREAM/karakeep/api/v1`). There a key `kk-<account>` is valid and anything else gets 401; whatever follows a dot is ignored, so `kk-ada.2` is a second key for ada. `kk-noid` answers 200 with no `id`. The account becomes `<account>@karakeep.example`.
 
 ```sh
 .claude/skills/verify-mindspace-hub/verify.sh drive connect-api-key

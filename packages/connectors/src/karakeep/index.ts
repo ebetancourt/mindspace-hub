@@ -8,7 +8,7 @@ export default defineConnector({
   name: 'Karakeep',
   auth: apiKey({
     fields: z.object({
-      apiKey: z.string({ error: 'Enter your API key' }).trim().min(1, 'Enter your API key').meta({ title: 'API key', description: 'In Karakeep: Settings → API Keys' }),
+      apiKey: z.string({ error: 'Enter your API key' }).trim().min(1, 'Enter your API key').max(512, 'That key is too long').meta({ title: 'API key', description: 'In Karakeep: Settings → API Keys' }),
     }),
     header: 'Authorization',
     format: 'Bearer {apiKey}',

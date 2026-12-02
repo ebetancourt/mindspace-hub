@@ -10,7 +10,7 @@
 // account whose name starts with "norefresh". Todoist tokens never expire.
 // Client ids are fake-<provider>-client, secrets fake-<provider>-secret.
 //   GET  /karakeep/api/v1/users/me   identify() for an API key: a key "kk-<account>" (anything
-//        after a dot is ignored, so kk-ada.2 is another key for ada) is valid; any other is 401.
+//        after a dot is ignored, so kk-ada.2 is another key for ada) is valid (kk-noid answers 200 with no id); any other is 401.
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -33,6 +33,7 @@ export function startFakeUpstream(port = 0) {
     if (provider === 'karakeep' && path === '/api/v1/users/me') {
       const account = /^Bearer kk-([^.]+)/.exec(req.headers.authorization ?? '')?.[1]
       if (!account) return res.writeHead(401, { 'content-type': 'text/plain' }).end('Unauthorized')
+      if (account === 'noid') return json(200, { name: 'noid', email: null, localUser: true }) // a 200 with no account id
       return json(200, { id: fakeAccountId(account), name: account, email: `${account}@karakeep.example`, image: null, localUser: true })
     }
     if (provider !== 'google' && provider !== 'todoist') return json(404, { error: 'not_found' })

@@ -11,7 +11,7 @@
   - `denied`: the provider sent `error` (the person clicked Deny) or no code
   - `exchange`: the token endpoint failed
   - `no_refresh_token`: the token expires but came with no refresh token, so it would die within the hour. Nothing is stored.
-  - `identify`: `identify()` failed (logged in `api.log`)
+  - `identify`: `identify()` failed or returned no account id (logged in `api.log`)
   - `not_configured`
   - `server`: anything unexpected, such as a database error or a deadlock with a concurrent token refresh (logged as `oauth callback failed`). Connecting again retries.
 - **Web:** For an OAuth connector, Connect and Reconnect POST and then send the browser to `authorizeUrl` (an API-key connector opens a dialog instead). Back on `/`, a toast (sonner, bottom right, `[data-sonner-toast]`) says "Google connected." or the error: "The connection was cancelled." (`denied`), "That connect link expired or was already used. Try again." (`state`), "The provider did not allow offline access. Try again and approve every permission." (`no_refresh_token`), else "The account could not be connected. Try again.". The query is then dropped from the URL. A start that fails shows a `role=alert` banner instead ("This server has no OAuth client for that service yet." for `not_configured`).

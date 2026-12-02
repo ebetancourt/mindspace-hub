@@ -192,10 +192,13 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connect', { timeout: 30_000 }, 
       expect(await karakeep()).toEqual([])
     })
 
-    test('a key the service rejects is identify_failed, and stores nothing', async () => {
-      const res = await connectKey({ apiKey: 'wrong' })
-      expect(res.statusCode).toBe(400)
-      expect(res.json()).toEqual({ error: 'identify_failed' })
+    test('a key the service rejects, or an answer with no account id, is identify_failed, and stores nothing', async () => {
+      for (const apiKey of ['wrong', 'kk-noid']) {
+        const res = await connectKey({ apiKey })
+        expect(res.statusCode).toBe(400)
+        expect(res.json()).toEqual({ error: 'identify_failed' })
+      }
+      expect((await connectKey({ apiKey: `kk-${'x'.repeat(600)}` })).json()).toEqual({ error: 'invalid_fields', fields: { apiKey: 'That key is too long' } })
       expect(await karakeep()).toEqual([])
     })
 

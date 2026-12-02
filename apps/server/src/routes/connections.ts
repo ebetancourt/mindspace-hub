@@ -1,4 +1,4 @@
-// The workspace's connections: connect (OAuth), list, label, disconnect. Every
+// The workspace's connections: connect (OAuth or API key), list, label, disconnect. Every
 // query runs under withTenant with the session's workspace, so another
 // workspace's row is a 404.
 import { createHash, randomBytes } from 'node:crypto'
@@ -123,7 +123,7 @@ export async function connectionRoutes(app: App, deps: Deps) {
         if (await limited()) return reply
         let identity
         try {
-          identity = await connector.identify(buildCtxFromToken(connector, parsed.data))
+          identity = await identifyWith(connector, parsed.data)
         } catch (e) {
           req.log.warn({ err: e, connector: connector.id }, 'identify failed')
           return reply.code(400).send({ error: 'identify_failed' })
@@ -190,7 +190,7 @@ export async function connectionRoutes(app: App, deps: Deps) {
         const secret: OAuthSecret = { accessToken: token.access_token, ...(token.refresh_token && { refreshToken: token.refresh_token }) }
         let identity
         try {
-          identity = await connector.identify(buildCtxFromToken(connector, secret))
+          identity = await identifyWith(connector, secret)
         } catch (e) {
           req.log.warn({ err: e, connector: connector.id }, 'identify failed')
           return fail('identify')
@@ -261,6 +261,14 @@ export async function connectionRoutes(app: App, deps: Deps) {
       return row ? reply.code(204).send(null) : reply.code(404).send({ error: 'not_found' })
     },
   )
+}
+
+/** Runs the connector's identify() with a fresh credential, and refuses an answer
+ * with no account id (say, a 200 from a proxy page) before it reaches the upsert. */
+async function identifyWith(connector: Connector, secret: OAuthSecret | ApiKeySecret): Promise<Identity> {
+  const id = await connector.identify(buildCtxFromToken(connector, secret))
+  if (typeof id?.externalId !== 'string' || !id.externalId || typeof id.name !== 'string') throw new Error(`${connector.id}: identify() returned no account id`)
+  return id
 }
 
 function authorizeUrl(auth: OAuth2Static, clientId: string, redirectUri: string, state: string, verifier: string) {
