@@ -3,7 +3,7 @@
 import type { Db } from '@mindspace-hub/db'
 import { schema, withTenant } from '@mindspace-hub/db'
 import type { Connector, Ctx } from '@mindspace-hub/sdk'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { Secrets } from './secrets.ts'
 
 /** What `credentials.ciphertext` decrypts to. OAuth: tokens. API key: the connect form's fields. */
@@ -40,10 +40,18 @@ async function loadSecret({ db, secrets }: CtxDeps, connector: Connector, conn: 
     if (!expired(row)) return { secret: secrets.decrypt(row) }
 
     // Serialize refreshes: the first caller exchanges, the rest wait here and then see a fresh row.
+    // Waiters give up rather than pin a pool connection behind a slow token endpoint.
+    await tx.execute(sql`set local lock_timeout = '15s'`)
     const [locked] = await tx.select().from(schema.credentials).where(where).for('update')
     if (!locked) throw new Error(`no credential for connection ${conn.id}`)
     const current = secrets.decrypt(locked) as OAuthSecret
     if (!expired(locked)) return { secret: current }
+    // A caller queued behind a rejected refresh must not exchange the dead token again.
+    const [{ status, lastError } = { status: 'active', lastError: null }] = await tx
+      .select({ status: schema.connections.status, lastError: schema.connections.lastError })
+      .from(schema.connections)
+      .where(eq(schema.connections.id, conn.id))
+    if (status === 'needs_reconnect' || status === 'disabled') return { error: lastError ?? `connection is ${status}` }
 
     const refreshed = await refresh(connector, current)
     if ('error' in refreshed) {
@@ -79,7 +87,14 @@ async function refresh(connector: Connector, current: OAuthSecret): Promise<Refr
   const clientSecret = process.env[`${prefix}SECRET`]
   if (clientSecret) body.set('client_secret', clientSecret)
 
-  const res = await fetch(auth.tokenUrl, { method: 'POST', body, headers: { accept: 'application/json' } })
+  // The row lock is held across this call, so it is bounded and never redirected.
+  const res = await fetch(credentialSafe(connector, new URL(auth.tokenUrl)), {
+    method: 'POST',
+    body,
+    headers: { accept: 'application/json' },
+    redirect: 'error',
+    signal: AbortSignal.timeout(10_000),
+  })
   const json = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string }
   if (json.error === 'invalid_grant') return { error: 'refresh token rejected (invalid_grant): connect the account again' }
   if (!res.ok || !json.access_token) throw new Error(`${connector.id}: token refresh failed with ${res.status} ${json.error ?? ''}`.trim())
@@ -100,15 +115,20 @@ function signedCtx(connector: Connector, secret: unknown, conn: ConnectionRef): 
         if (typeof fields[f] !== 'string') throw new Error(`${connector.id}: credential has no "${f}" field`)
         return fields[f]
       })
-      headers.set(auth.header, value)
+      try {
+        headers.set(auth.header, value)
+      } catch {
+        throw new Error(`${connector.id}: credential is not a valid header value`) // the TypeError would quote the key
+      }
     } else throw new Error(`${connector.id}: session fetch is not built yet (#16)`)
   }
 
   const fetchSigned = async (url: string, init?: RequestInit) => {
-    const target = resolve(connector, url)
     const headers = new Headers(init?.headers)
     sign(headers)
-    return fetch(target, { ...init, headers })
+    // ponytail: a redirect fails rather than carry the credential to another origin (undici keeps
+    // custom headers like an API key across origins). Follow same-origin hops by hand when a connector needs it.
+    return fetch(resolve(connector, url), { ...init, headers, redirect: 'error' })
   }
 
   return {
@@ -130,6 +150,10 @@ function resolve(connector: Connector, url: string): URL {
   if (/^[a-z][a-z0-9+.-]*:/i.test(url)) target = new URL(url)
   else if (connector.baseUrl) target = new URL(connector.baseUrl.replace(/\/$/, '') + (url.startsWith('/') ? url : `/${url}`))
   else throw new Error(`${connector.id}: relative URL ${url} but no baseUrl`)
+  return credentialSafe(connector, target)
+}
+
+function credentialSafe(connector: Connector, target: URL): URL {
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)
   if (target.protocol !== 'https:' && !(target.protocol === 'http:' && loopback)) {
     throw new Error(`${connector.id}: refusing to send credentials to ${target.protocol}//${target.host}`)

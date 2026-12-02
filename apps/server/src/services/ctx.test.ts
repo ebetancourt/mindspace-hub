@@ -13,6 +13,7 @@ let exchanges = 0
 let tokenReply: { status: number; body: object } = { status: 200, body: {} }
 let base = ''
 let lastTokenRequest = new URLSearchParams()
+let redirectFollowed = false
 const upstream: Server = createServer((req, res) => {
   if (req.url === '/token') {
     exchanges++
@@ -27,6 +28,8 @@ const upstream: Server = createServer((req, res) => {
     )
     return
   }
+  if (req.url === '/api/redirect') return void res.writeHead(302, { location: `${base}/api/elsewhere` }).end()
+  if (req.url === '/api/elsewhere') redirectFollowed = true
   res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ url: req.url, headers: req.headers }))
 })
 
@@ -85,6 +88,18 @@ describe('signed ctx (no database)', () => {
     const ctx = buildCtxFromToken(oauthConnector(), { accessToken: 'at-1' })
     await expect(ctx.fetch('http://example.com/x')).rejects.toThrow('refusing to send credentials')
     await expect(ctx.browser(async () => 1)).rejects.toThrow('#16')
+  })
+
+  test('signed requests never follow a redirect', async () => {
+    const ctx = buildCtxFromToken(keyConnector(), { key: 'k-1' })
+    await expect(ctx.fetch('/redirect')).rejects.toThrow()
+    expect(redirectFollowed).toBe(false)
+  })
+
+  test('an invalid key is not echoed in the error', async () => {
+    const ctx = buildCtxFromToken(keyConnector(), { key: 'abc\ndef-secret' })
+    await expect(ctx.fetch('/x')).rejects.toThrow(expect.objectContaining({ message: expect.not.stringContaining('def-secret') }))
+    await expect(ctx.fetch('/x')).rejects.toThrow('not a valid header value')
   })
 })
 
@@ -153,11 +168,13 @@ describe.skipIf(!ownerUrl || !appUrl)('buildCtx and refresh (database)', () => {
     expect(row[0]!.expiresAt!.getTime()).toBeGreaterThan(Date.now() + 3000_000)
   })
 
-  test('invalid_grant moves the connection to needs_reconnect', async () => {
+  test('invalid_grant moves the connection to needs_reconnect, and queued callers do not retry it', async () => {
     await setCredential({ accessToken: 'at-old', refreshToken: 'rt-revoked' }, expired())
     tokenReply = { status: 400, body: { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' } }
 
-    await expect(buildCtx({ db, secrets }, oauthConnector(), connection())).rejects.toBeInstanceOf(NeedsReconnect)
+    const results = await Promise.allSettled(Array.from({ length: 4 }, () => buildCtx({ db, secrets }, oauthConnector(), connection())))
+    expect(results.map((r) => r.status === 'rejected' && r.reason instanceof NeedsReconnect)).toEqual([true, true, true, true])
+    expect(exchanges).toBe(1)
 
     const [conn] = await owner.select().from(schema.connections).where(eq(schema.connections.id, connectionId))
     expect(conn!.status).toBe('needs_reconnect')
@@ -172,6 +189,25 @@ describe.skipIf(!ownerUrl || !appUrl)('buildCtx and refresh (database)', () => {
     await expect(buildCtx({ db, secrets }, oauthConnector(), connection())).rejects.toThrow('503')
     const [conn] = await owner.select().from(schema.connections).where(eq(schema.connections.id, connectionId))
     expect(conn!.status).toBe('active')
+    const [cred] = await owner.select().from(schema.credentials).where(eq(schema.credentials.connectionId, connectionId))
+    expect(secrets.decrypt(cred!)).toEqual({ accessToken: 'at-old', refreshToken: 'rt-old' })
+    expect(cred!.expiresAt!.getTime()).toBeLessThan(Date.now())
+  })
+
+  test('an expired token with no refresh token needs a reconnect, without an exchange', async () => {
+    await setCredential({ accessToken: 'at-old' }, expired())
+    await expect(buildCtx({ db, secrets }, oauthConnector(), connection())).rejects.toBeInstanceOf(NeedsReconnect)
+    expect(exchanges).toBe(0)
+    const [conn] = await owner.select().from(schema.connections).where(eq(schema.connections.id, connectionId))
+    expect(conn!.status).toBe('needs_reconnect')
+  })
+
+  test('a provider that does not rotate keeps the old refresh token', async () => {
+    await setCredential({ accessToken: 'at-old', refreshToken: 'rt-keep' }, expired())
+    tokenReply = { status: 200, body: { access_token: 'at-2', expires_in: 3600 } }
+    await buildCtx({ db, secrets }, oauthConnector(), connection())
+    const [cred] = await owner.select().from(schema.credentials).where(eq(schema.credentials.connectionId, connectionId))
+    expect(secrets.decrypt(cred!)).toEqual({ accessToken: 'at-2', refreshToken: 'rt-keep' })
   })
 
   test("another workspace can't load the credential", async () => {
