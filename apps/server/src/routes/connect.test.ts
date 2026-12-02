@@ -1,12 +1,12 @@
-// OAuth connect and reconnect against the verify skill's fake authorization
-// server, the real database (app role) and Redis. Needs DATABASE_URL,
+// OAuth and API-key connect against the verify skill's fake upstream
+// (authorization server and API), the real database (app role) and Redis. Needs DATABASE_URL,
 // MIGRATION_DATABASE_URL and REDIS_URL.
 import { randomBytes } from 'node:crypto'
 import { createDb, schema } from '@mindspace-hub/db'
 import { and, eq } from 'drizzle-orm'
 import { Redis } from 'ioredis'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
-import { fakeAccountId, startFakeOAuth } from '../../../../.claude/skills/verify-mindspace-hub/fake-oauth.ts'
+import { fakeAccountId, startFakeUpstream } from '../../../../.claude/skills/verify-mindspace-hub/fake-upstream.ts'
 import type { App } from '../app.ts'
 import { createSecrets } from '../services/secrets.ts'
 import { signedInAccount } from '../testing.ts'
@@ -16,12 +16,12 @@ const ownerUrl = process.env.MIGRATION_DATABASE_URL
 const redisUrl = process.env.REDIS_URL
 const PUBLIC_URL = 'http://localhost:5173'
 
-describe.skipIf(!url || !ownerUrl || !redisUrl)('OAuth connect', { timeout: 30_000 }, () => {
+describe.skipIf(!url || !ownerUrl || !redisUrl)('connect', { timeout: 30_000 }, () => {
   const db = createDb(url!)
   const owner = createDb(ownerUrl!)
   const redis = new Redis(redisUrl!)
   const secrets = createSecrets({ SECRETS_KEY: randomBytes(32).toString('base64'), SECRETS_KEY_VERSION: 1, SECRETS_KEYS_PREVIOUS: new Map() })
-  let fake: Awaited<ReturnType<typeof startFakeOAuth>>
+  let fake: Awaited<ReturnType<typeof startFakeUpstream>>
   let app: App
   let me: Awaited<ReturnType<typeof signedInAccount>>
   const csrf = 'csrf-token'
@@ -62,7 +62,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('OAuth connect', { timeout: 30_0
   const rows = () => owner.select().from(schema.connections).where(eq(schema.connections.workspaceId, me.workspaceId))
 
   beforeAll(async () => {
-    fake = await startFakeOAuth()
+    fake = await startFakeUpstream()
     for (const p of ['google', 'todoist']) {
       const P = p.toUpperCase()
       process.env[`MINDSPACE_${P}_CLIENT_ID`] = `fake-${p}-client`
@@ -71,6 +71,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('OAuth connect', { timeout: 30_0
       process.env[`MINDSPACE_${P}_TOKEN_URL`] = `${fake.url}/${p}/token`
       process.env[`MINDSPACE_${P}_BASE_URL`] = `${fake.url}/${p}`
     }
+    process.env.MINDSPACE_KARAKEEP_BASE_URL = `${fake.url}/karakeep/api/v1`
     // The registry reads the URL overrides at import, so import after setting them.
     const { buildApp } = await import('../app.ts')
     app = await buildApp({}, { db, redis, secrets, env: { PUBLIC_URL, MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } })
@@ -176,6 +177,43 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('OAuth connect', { timeout: 30_0
     })
     expect(await connect('google', 'faye@example.com')).toBe('/?connect_error=server')
     expect((await rows()).length).toBe(before)
+  })
+
+  describe('API key (Karakeep)', () => {
+    const connectKey = (fields: object) => inject({ method: 'POST', url: '/v1/connections', payload: { connectorId: 'karakeep', fields } })
+    const karakeep = () => owner.select().from(schema.connections).where(and(eq(schema.connections.workspaceId, me.workspaceId), eq(schema.connections.connectorId, 'karakeep')))
+
+    test('invalid fields get 400 with field errors, and call nothing upstream', async () => {
+      for (const fields of [{}, { apiKey: '   ' }, { apiKey: 42 }]) {
+        const res = await connectKey(fields)
+        expect(res.statusCode).toBe(400)
+        expect(res.json()).toEqual({ error: 'invalid_fields', fields: { apiKey: 'Enter your API key' } })
+      }
+      expect(await karakeep()).toEqual([])
+    })
+
+    test('a key the service rejects is identify_failed, and stores nothing', async () => {
+      const res = await connectKey({ apiKey: 'wrong' })
+      expect(res.statusCode).toBe(400)
+      expect(res.json()).toEqual({ error: 'identify_failed' })
+      expect(await karakeep()).toEqual([])
+    })
+
+    test('the same key twice updates rather than duplicates; a key for another account adds a row', async () => {
+      const first = await connectKey({ apiKey: ' kk-ada ', extra: 'dropped' })
+      expect(first.statusCode).toBe(201)
+      expect(first.json().connection).toMatchObject({ connectorId: 'karakeep', displayName: 'ada@karakeep.example', status: 'active' })
+      const again = await connectKey({ apiKey: 'kk-ada.2' }) // a new key for the same account
+      expect(again.json().connection.id).toBe(first.json().connection.id)
+      expect(await karakeep()).toHaveLength(1)
+      const [cred] = await owner.select().from(schema.credentials).where(eq(schema.credentials.connectionId, first.json().connection.id))
+      expect(secrets.decrypt(cred!)).toEqual({ apiKey: 'kk-ada.2' }) // trimmed, unknown fields dropped, the newest key kept
+      expect(cred!.ciphertext).not.toMatch(/kk-ada/)
+      expect(cred!.expiresAt).toBeNull()
+
+      expect((await connectKey({ apiKey: 'kk-bob' })).statusCode).toBe(201)
+      expect((await karakeep()).map((r) => r.displayName).sort()).toEqual(['ada@karakeep.example', 'bob@karakeep.example'])
+    })
   })
 
   test('a denied consent comes back as denied', async () => {

@@ -6,6 +6,7 @@ Every connector action is mounted as a typed REST route, `{METHOD} /v1/{connecto
 
 - Google: `GET /gmail/messages` (`q`, `pageToken`), `GET /calendar/events` (`timeMin`, `pageToken`) and `GET /drive/files` (`q`, `pageToken`).
 - Todoist: `GET /tasks` (`project_id`, `cursor`).
+- Karakeep: `GET /bookmarks` (`cursor`).
 - `connectionId` must be a UUID (400 otherwise). Unknown connectors and paths return 404.
 - **Bearer auth (#9)** runs first, before validation: no token, a malformed, unknown, revoked or expired one gets **401** `unauthenticated` with `WWW-Authenticate: Bearer`; a token without the action's scope gets **403** `insufficient_scope`. After validation, the connection must be in the token's allowlist, in its workspace (RLS) and of this connector, or the answer is **404** `not_found`. Failed lookups are limited to 10 a minute per IP (**429**). See [api-tokens.md](api-tokens.md).
 - Past all that, every mounted action answers **501 `{"error":"not_implemented"}`**. Idempotency and the real upstream call arrive with #12. #6 (signed ctx and serialized token refresh) has merged; only OAuth connect uses it so far (`buildCtxFromToken` for `identify()`, [connect-oauth.md](connect-oauth.md)). Refresh has no HTTP or web surface, so `apps/server/src/services/ctx.test.ts` is its proof (see below). `buildCtx`'s branch for `session` connectors (#16) is proved by `session.test.ts` instead: see [browser-sessions.md](browser-sessions.md).
@@ -20,9 +21,10 @@ An app or agent calls the route with `Authorization: Bearer <token>`, a token ma
 .claude/skills/verify-mindspace-hub/verify.sh bru gateway
 ```
 
-The folder is self-contained. `01`–`03` sign up a fresh account and create a token with `gmail:read`, `calendar:read` and `drive:read` (no Todoist) into the `token` var. Every request after that sends `Authorization: Bearer {{token}}`, except `missing-token.bru`:
+The folder is self-contained. `01`–`03` sign up a fresh account and create a token with `gmail:read`, `calendar:read`, `drive:read` and `karakeep:read` (no Todoist) into the `token` var. Every request after that sends `Authorization: Bearer {{token}}`, except `missing-token.bru`:
 - `gmail-authenticated.bru`, `calendar-authenticated.bru` and `drive-authenticated.bru`: valid input, expect **404** `not_found`. That proves the route is mounted, the token authenticated and holds the scope, and the lookup ran: no connection exists on the verify instance.
 - `todoist-missing-scope.bru`: expects **403** `insufficient_scope`
+- `karakeep-authenticated.bru`: the token also holds `karakeep:read`, expects **404** `not_found`
 - `invalid-connection-id.bru`: expects 400
 - `invalid-query.bru`: a non-ISO `timeMin`, expects 400 from zod before the handler runs
 - `unknown-route.bru`: expects 404

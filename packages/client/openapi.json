@@ -1363,11 +1363,11 @@
     "/v1/connections": {
       "post": {
         "operationId": "connect",
-        "summary": "Start connecting an account: returns the URL to send the person to",
+        "summary": "Connect an account",
         "tags": [
           "Connections"
         ],
-        "description": "OAuth connectors only. The provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`.",
+        "description": "OAuth connectors: returns 200 `{authorizeUrl}` to send the person to; the provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`. API-key connectors: send `fields` (the catalogue's JSON Schema); the server checks them, runs identify() and returns 201 `{connection}`.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1377,6 +1377,10 @@
                 "properties": {
                   "connectorId": {
                     "type": "string"
+                  },
+                  "fields": {
+                    "type": "object",
+                    "additionalProperties": {}
                   }
                 },
                 "required": [
@@ -1407,6 +1411,77 @@
               }
             }
           },
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connection": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "connectorId": {
+                          "type": "string"
+                        },
+                        "displayName": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active",
+                            "needs_reconnect",
+                            "disabled",
+                            "error"
+                          ]
+                        },
+                        "lastSyncAt": {
+                          "nullable": true,
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "lastError": {
+                          "nullable": true,
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "connectorId",
+                        "displayName",
+                        "label",
+                        "status",
+                        "lastSyncAt",
+                        "lastError",
+                        "createdAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "connection"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
           "400": {
             "description": "Default Response",
             "content": {
@@ -1416,6 +1491,12 @@
                   "properties": {
                     "error": {
                       "type": "string"
+                    },
+                    "fields": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
@@ -2433,6 +2514,46 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/v1/karakeep/{connectionId}/bookmarks": {
+      "get": {
+        "operationId": "karakeep.listBookmarks",
+        "summary": "List bookmarks, newest first",
+        "tags": [
+          "Karakeep"
+        ],
+        "description": "Requires the `karakeep:read` scope.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "query",
+            "name": "cursor",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "in": "path",
+            "name": "connectionId",
+            "required": true
+          }
+        ],
+        "security": [
+          {
+            "token": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
           }
         }
       }

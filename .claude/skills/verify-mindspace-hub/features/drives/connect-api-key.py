@@ -1,0 +1,56 @@
+# API-key connect (features/connect-api-key.md), Karakeep against fake-upstream.ts. Run: verify.sh drive connect-api-key
+TOASTS = "[...document.querySelectorAll('[data-sonner-toast]')].map(t => t.textContent).join('|')"
+CARDS = "[...document.querySelectorAll('[data-slot=card]')].map(c => c.querySelector('h2').textContent + ' ' + c.querySelector('[data-slot=card-description]').textContent + ' ' + c.querySelector('[data-slot=badge]').textContent)"
+
+email = sign_in()
+color_scheme("light")
+ws = psql(f"select m.workspace_id from memberships m join users u on u.id = m.user_id where u.email = '{email}'")
+until("[...document.querySelectorAll('main button')].map(b => b.textContent).join('|')", "Connect Google|Connect Todoist|Connect Karakeep", 15)
+
+# The dialog renders the catalogue's fields.
+click_button("Connect Karakeep")
+until("document.querySelector('[role=dialog] h2')?.textContent", "Connect Karakeep", 5)
+assert js("document.querySelector('label[for=connect-apiKey]').textContent") == "API key"
+assert js("document.querySelector('#connect-apiKey-help').textContent") == "In Karakeep: Settings → API Keys"
+assert js("document.querySelector('#connect-apiKey').type") == "password"
+
+# Empty: the server's field error, on the field.
+click_button("Connect")
+until("document.querySelector('#connect-apiKey-error')?.textContent", "Enter your API key", 10)
+assert js("document.querySelector('#connect-apiKey').getAttribute('aria-invalid')") == "true"
+time.sleep(0.3); shot("api-key-field-error")
+
+# A key Karakeep rejects: a message for the form, nothing stored.
+fill_input("#connect-apiKey", "not-a-karakeep-key")
+click_button("Connect")
+until("document.querySelector('[role=dialog] [role=alert]')?.textContent", "Karakeep didn't accept these details. Check them and try again.", 10)
+shot("api-key-rejected")
+assert psql(f"select count(*) from connections where workspace_id = '{ws}'") == "0"
+
+# A good key: the dialog closes, a toast, a card, and an encrypted credential.
+fill_input("#connect-apiKey", "kk-ada")
+click_button("Connect")
+until("document.querySelectorAll('[role=dialog]').length", 0, 10)
+until(f"{TOASTS}.includes('Karakeep connected.')", True, 10)
+until(CARDS, ["Karakeep ada@karakeep.example Healthy"], 10)
+shot("api-key-connected")
+
+# The same account again with a new key: still one card. Another account: a second card.
+click_button("Connect Karakeep"); until("!!document.querySelector('#connect-apiKey')", True, 5)
+fill_input("#connect-apiKey", "kk-ada.2"); click_button("Connect")
+until("document.querySelectorAll('[role=dialog]').length", 0, 10)
+click_button("Connect Karakeep"); until("!!document.querySelector('#connect-apiKey')", True, 5)
+fill_input("#connect-apiKey", "kk-bob"); click_button("Connect")
+until(CARDS, ["Karakeep ada@karakeep.example Healthy", "Karakeep bob@karakeep.example Healthy"], 10)
+assert psql(f"""select count(*), bool_and(position('kk-' in cr.ciphertext) = 0), bool_and(cr.expires_at is null)
+  from connections c join credentials cr on cr.connection_id = c.id where c.workspace_id = '{ws}'""") == "2|t|t"
+
+# Reconnect on an API-key card opens the same form; the same account's key fixes that row.
+psql(f"update connections set status = 'needs_reconnect' where workspace_id = '{ws}' and display_name = 'bob@karakeep.example'")
+open_app("/")
+until("!!document.querySelector('[role=status]')", True, 15)
+click_button("Reconnect Karakeep")
+until("document.querySelector('[role=dialog] h2')?.textContent", "Connect Karakeep", 5)
+fill_input("#connect-apiKey", "kk-bob.2"); click_button("Connect")
+until(CARDS, ["Karakeep ada@karakeep.example Healthy", "Karakeep bob@karakeep.example Healthy"], 10)
+print("connect-api-key: PASS")

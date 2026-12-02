@@ -23,7 +23,7 @@ Sign in, then click **Connect Google** or **Connect Todoist**. On a card that ne
 
 ## Driving it with verify.sh
 
-`verify.sh up` starts **`fake-oauth.ts`** (tmux window `fake-oauth`, log `fake-oauth.log`, port 7160 + offset, `$MSV_OAUTH`) and writes the instance env so both connectors use it: clients `fake-<id>-client` / `fake-<id>-secret`, and every URL at `$MSV_OAUTH/<id>/…`. Its consent page has an **Account** field (`#account`, default `ada@example.com`), **Allow** and **Deny**. The account name becomes the upstream identity (`sub`/`id` is a hash of it, the email is the name). Google tokens expire in an hour and come with a refresh token, except for an account whose name starts with `norefresh`; Todoist tokens never expire. `doctor` checks it.
+`verify.sh up` starts **`fake-upstream.ts`** (which also fakes Karakeep for [connect-api-key.md](connect-api-key.md)) (tmux window `fake-upstream`, log `fake-upstream.log`, port 7160 + offset, `$MSV_UPSTREAM`) and writes the instance env so both connectors use it: clients `fake-<id>-client` / `fake-<id>-secret`, and every URL at `$MSV_UPSTREAM/<id>/…`. Its consent page has an **Account** field (`#account`, default `ada@example.com`), **Allow** and **Deny**. The account name becomes the upstream identity (`sub`/`id` is a hash of it, the email is the name). Google tokens expire in an hour and come with a refresh token, except for an account whose name starts with `norefresh`; Todoist tokens never expire. `doctor` checks it.
 
 ```sh
 .claude/skills/verify-mindspace-hub/verify.sh drive connect-oauth

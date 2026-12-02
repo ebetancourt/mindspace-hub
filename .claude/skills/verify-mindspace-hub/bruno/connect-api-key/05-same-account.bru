@@ -1,0 +1,31 @@
+meta {
+  name: A new key for the same account updates its row
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/v1/connections
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "connectorId": "karakeep", "fields": { "apiKey": "kk-bruno.2" } }
+}
+
+tests {
+  test("201, the same connection id", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().connection.id).to.equal(bru.getVar('karakeepConn'));
+  });
+  test("still one row", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    expect(sql(`select count(*) from connections where workspace_id = '${bru.getVar('workspaceId')}'`)).to.equal('1');
+  });
+}

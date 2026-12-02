@@ -1,5 +1,5 @@
 // A route only fetches and wires handlers; the page itself is a ui template.
-import { ConnectionsPage, type ConnectionView, toast } from '@mindspace-hub/ui'
+import { type ConnectField, ConnectionsPage, type ConnectProblem, type ConnectionView, toast } from '@mindspace-hub/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api } from '../api.ts'
@@ -33,17 +33,28 @@ export function ConnectionsRoute() {
     history.replaceState(null, '', '/')
   }, [catalogueData])
 
-  /** Connect and reconnect are one flow: the provider sends the person back to /v1/oauth/callback. */
-  async function connect(connectorId: string) {
+  /** OAuth (no fields): go to the provider, which sends the person back to /v1/oauth/callback;
+   * connect and reconnect are one flow. API key: the dialog's fields, checked by the server. */
+  async function connect(connectorId: string, fields?: Record<string, string>): Promise<ConnectProblem | undefined> {
     setActionError(undefined)
-    const res = await api.fetch.POST('/v1/connections', { body: { connectorId } }).catch(() => undefined)
-    if (res?.data) location.assign(res.data.authorizeUrl)
-    else setActionError(res?.response.status === 404 && res.error?.error === 'not_configured' ? 'This server has no OAuth client for that service yet.' : CONNECT_FAILED)
+    const name = names.get(connectorId) ?? connectorId
+    const res = await api.fetch.POST('/v1/connections', { body: { connectorId, fields } }).catch(() => undefined)
+    if (res?.data && 'authorizeUrl' in res.data) return void location.assign(res.data.authorizeUrl)
+    if (res?.data) {
+      toast.success(`${name} connected.`)
+      await queryClient.invalidateQueries({ queryKey: ['get', '/v1/connections'] })
+      return
+    }
+    const error = res?.error?.error
+    if (!fields) return void setActionError(error === 'not_configured' ? 'This server has no OAuth client for that service yet.' : CONNECT_FAILED)
+    if (error === 'invalid_fields' && res?.error && 'fields' in res.error) return { fields: res.error.fields }
+    return { message: error === 'identify_failed' ? `${name} didn't accept these details. Check them and try again.` : CONNECT_FAILED }
   }
 
   const names = new Map(catalogue.data?.connectors.map((c) => [c.id, c.name]))
   const connections: ConnectionView[] = (list.data?.connections ?? []).map((c) => ({
     id: c.id,
+    connectorId: c.connectorId,
     connectorName: names.get(c.connectorId) ?? c.connectorId,
     account: c.displayName,
     label: c.label ?? undefined,
@@ -61,7 +72,7 @@ export function ConnectionsRoute() {
 
   return (
     <ConnectionsPage
-      connectors={catalogue.data?.connectors ?? []}
+      connectors={(catalogue.data?.connectors ?? []).map((c) => ({ id: c.id, name: c.name, fields: c.auth.kind === 'api_key' ? formFields(c.auth.fields) : undefined }))}
       connections={connections}
       loading={list.isPending || catalogue.isPending}
       error={list.isError || catalogue.isError ? LOAD_FAILED : actionError}
@@ -82,4 +93,10 @@ export function ConnectionsRoute() {
       user={useShellUser()}
     />
   )
+}
+
+/** The connect form's fields from the catalogue's JSON Schema (an object of strings). */
+function formFields(schema: Record<string, unknown>): ConnectField[] {
+  const props = (schema.properties ?? {}) as Record<string, { title?: string; description?: string }>
+  return Object.entries(props).map(([name, p]) => ({ name, label: p.title ?? name, description: p.description }))
 }

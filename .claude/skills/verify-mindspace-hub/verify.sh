@@ -10,7 +10,7 @@ OFF=${MSV_OFFSET:-0}
 [[ $OFF =~ ^[0-9]{1,3}$ ]] || { echo "MSV_OFFSET must be an integer from 0 to 999" >&2; exit 2; }
 OFF=$((10#$OFF))                    # "010" is 10, not octal 8
 API_PORT=$((3160 + OFF)) WEB_PORT=$((5273 + OFF)) CDP_PORT=$((9333 + OFF)) PG_PORT=$((5560 + OFF)) REDIS_PORT=$((6490 + OFF))
-STORYBOOK_PORT=$((6106 + OFF)) BROWSER_PORT=$((3570 + OFF)) OAUTH_PORT=$((7160 + OFF))   # OAUTH: fake-oauth.ts, the fake Google and Todoist
+STORYBOOK_PORT=$((6106 + OFF)) BROWSER_PORT=$((3570 + OFF)) UPSTREAM_PORT=$((7160 + OFF))   # UPSTREAM: fake-upstream.ts, the fake Google, Todoist and Karakeep
 NAME=mshub-verify$([[ $OFF == 0 ]] || echo "-$OFF")   # tmux session and browser-use daemon
 PROJECT=mindspace-hub-verify$([[ $OFF == 0 ]] || echo "-$OFF")
 T="=$NAME"                          # exact tmux target: a bare name would prefix-match another lane's session
@@ -34,10 +34,10 @@ wait_for() { for _ in $(seq 1 90); do curl -fsS -o /dev/null "$2" 2>/dev/null &&
 # What drives and snippets need to address this instance. `eval "$(verify.sh env)"` in your shell; cli exports it too.
 env_vars() {
   local k v
-  for k in NAME PROJECT API WEB CDP PG_PORT REDIS_PORT OAUTH STORYBOOK_PORT BROWSER_WS RUN; do
+  for k in NAME PROJECT API WEB CDP PG_PORT REDIS_PORT UPSTREAM STORYBOOK_PORT BROWSER_WS RUN; do
     case $k in
       NAME) v=$NAME ;; PROJECT) v=$PROJECT ;; API) v=http://127.0.0.1:$API_PORT ;; WEB) v=http://127.0.0.1:$WEB_PORT ;;
-      CDP) v=http://127.0.0.1:$CDP_PORT ;; OAUTH) v=http://127.0.0.1:$OAUTH_PORT ;; PG_PORT) v=$PG_PORT ;; REDIS_PORT) v=$REDIS_PORT ;;
+      CDP) v=http://127.0.0.1:$CDP_PORT ;; UPSTREAM) v=http://127.0.0.1:$UPSTREAM_PORT ;; PG_PORT) v=$PG_PORT ;; REDIS_PORT) v=$REDIS_PORT ;;
       STORYBOOK_PORT) v=$STORYBOOK_PORT ;; BROWSER_WS) v=ws://127.0.0.1:$BROWSER_PORT/ ;; RUN) v=$(cat "$STATE/run") ;;
     esac
     printf 'export MSV_%s=%q\n' "$k" "$v"
@@ -64,23 +64,24 @@ SECRETS_KEY=$(openssl rand -base64 32)
 SECRETS_KEY_VERSION=1
 BROWSER_WS_URL=ws://127.0.0.1:$BROWSER_PORT/
 EOF
-  # Google and Todoist connect against fake-oauth.ts: fake clients, and every upstream URL pointed at it.
+  # Google and Todoist connect against fake-upstream.ts: fake clients, and every upstream URL pointed at it.
   local p P
   for p in google todoist; do
     P=$(echo "$p" | tr a-z A-Z)
     cat >>"$STATE/env" <<EOF
 MINDSPACE_${P}_CLIENT_ID=fake-$p-client
 MINDSPACE_${P}_CLIENT_SECRET=fake-$p-secret
-MINDSPACE_${P}_AUTHORIZE_URL=http://127.0.0.1:$OAUTH_PORT/$p/authorize
-MINDSPACE_${P}_TOKEN_URL=http://127.0.0.1:$OAUTH_PORT/$p/token
-MINDSPACE_${P}_BASE_URL=http://127.0.0.1:$OAUTH_PORT/$p
+MINDSPACE_${P}_AUTHORIZE_URL=http://127.0.0.1:$UPSTREAM_PORT/$p/authorize
+MINDSPACE_${P}_TOKEN_URL=http://127.0.0.1:$UPSTREAM_PORT/$p/token
+MINDSPACE_${P}_BASE_URL=http://127.0.0.1:$UPSTREAM_PORT/$p
 EOF
   done
+  echo "MINDSPACE_KARAKEEP_BASE_URL=http://127.0.0.1:$UPSTREAM_PORT/karakeep/api/v1" >>"$STATE/env"
   compose up -d --wait   # postgres, redis and the browser service (built on first use)
   (set -a; . "$STATE/env"; cd "$ROOT" && pnpm db:migrate) >"$run/migrate.log" 2>&1
   tmux new-session -d -s "$NAME" -n shell -c "$ROOT"
   window api "cd '$ROOT/apps/server' && node --env-file='$STATE/env' src/server.ts 2>&1 | tee '$run/api.log'"
-  window fake-oauth "node '$SKILL/fake-oauth.ts' $OAUTH_PORT 2>&1 | tee '$run/fake-oauth.log'"
+  window fake-upstream "node '$SKILL/fake-upstream.ts' $UPSTREAM_PORT 2>&1 | tee '$run/fake-upstream.log'"
   window worker "cd '$ROOT/apps/server' && node --env-file='$STATE/env' src/worker.ts 2>&1 | tee '$run/worker.log'"
   window web "cd '$ROOT/apps/web' && PORT=$API_PORT pnpm exec vite --host 127.0.0.1 --port $WEB_PORT --strictPort 2>&1 | tee '$run/web.log'"
   # Linux (CI and dev machines): Ubuntu's AppArmor blocks Chromium's user-namespace sandbox, so run unsandboxed as Playwright does. It only loads this instance's loopback pages.
@@ -89,8 +90,8 @@ EOF
   wait_for api "http://127.0.0.1:$API_PORT/health"
   wait_for web "http://127.0.0.1:$WEB_PORT/"
   wait_for chromium "http://127.0.0.1:$CDP_PORT/json/version"
-  wait_for fake-oauth "http://127.0.0.1:$OAUTH_PORT/health"
-  echo "up: $NAME. api :$API_PORT, web :$WEB_PORT, chromium CDP :$CDP_PORT, postgres :$PG_PORT, redis :$REDIS_PORT, browser service :$BROWSER_PORT, fake oauth :$OAUTH_PORT"
+  wait_for fake-upstream "http://127.0.0.1:$UPSTREAM_PORT/health"
+  echo "up: $NAME. api :$API_PORT, web :$WEB_PORT, chromium CDP :$CDP_PORT, postgres :$PG_PORT, redis :$REDIS_PORT, browser service :$BROWSER_PORT, fake upstream :$UPSTREAM_PORT"
   echo "evidence: $run"
 }
 
@@ -112,13 +113,14 @@ doctor() {
   for c in postgres redis browser; do
     check "$c container healthy" "[[ \$(docker inspect -f '{{.State.Health.Status}}' \$(compose ps -q $c)) == healthy ]]"
   done
+  echo "MINDSPACE_KARAKEEP_BASE_URL=http://127.0.0.1:$UPSTREAM_PORT/karakeep/api/v1" >>"$STATE/env"
   check "api :$API_PORT owned by this instance" "owned $API_PORT"
   check "api /health is {ok:true}" "curl -fsS http://127.0.0.1:$API_PORT/health | grep -q '\"ok\":true'"
   check "web :$WEB_PORT owned by this instance" "owned $WEB_PORT"
   check "web serves Mindspace Hub" "curl -fsS http://127.0.0.1:$WEB_PORT/ | grep -q '<title>Mindspace Hub</title>'"
   check "web proxies /v1 to this api" "curl -fsS http://127.0.0.1:$WEB_PORT/v1/connectors | grep -q connectors"
   check "chromium CDP :$CDP_PORT owned by this instance" "owned $CDP_PORT"
-  check "fake oauth :$OAUTH_PORT owned by this instance" "owned $OAUTH_PORT && curl -fsS http://127.0.0.1:$OAUTH_PORT/health"
+  check "fake upstream :$UPSTREAM_PORT owned by this instance" "owned $UPSTREAM_PORT && curl -fsS http://127.0.0.1:$UPSTREAM_PORT/health"
   # A window closes when its process exits (tmux's default remain-on-exit off), so the window existing means the worker is alive.
   check "worker running and listening" "tmux list-windows -t '$T' -F '#{window_name}' | grep -qx worker && grep -q 'worker listening' \"\$(run_dir)/worker.log\""
   local built; built=$(cat "$STATE/build" 2>/dev/null || echo none)
@@ -183,6 +185,7 @@ drive() {
     echo "== drive $name"
     if ! browse <"$f" 2>&1 | tee "$run/drive-$name.log"; then echo "FAIL drive $name -> $run/drive-$name.log"; bad=1; fi
   done
+  echo "MINDSPACE_KARAKEEP_BASE_URL=http://127.0.0.1:$UPSTREAM_PORT/karakeep/api/v1" >>"$STATE/env"
   return $bad
 }
 

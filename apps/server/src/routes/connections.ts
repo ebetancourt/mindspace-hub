@@ -4,12 +4,12 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { connectorById } from '@mindspace-hub/connectors'
 import { schema, withTenant } from '@mindspace-hub/db'
-import type { OAuth2Static } from '@mindspace-hub/sdk'
+import type { Connector, Identity, OAuth2Static } from '@mindspace-hub/sdk'
 import { asc, eq } from 'drizzle-orm'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { App, Deps } from '../app.ts'
-import { buildCtxFromToken, credentialSafe, oauthClient, type OAuthSecret } from '../services/ctx.ts'
+import { type ApiKeySecret, buildCtxFromToken, credentialSafe, oauthClient, type OAuthSecret } from '../services/ctx.ts'
 import { limiter, sessionOf } from './auth.ts'
 
 const { connections, credentials } = schema
@@ -62,18 +62,46 @@ export async function connectionRoutes(app: App, deps: Deps) {
     return me?.workspace.id
   }
 
-  // Connect and reconnect are one flow: the callback upserts on
-  // (workspace, connector, external_account_id), so the same account updates its row.
+  /** Upsert on (workspace, connector, external_account_id), so the same account
+   * updates its row (connect again, or reconnect) and another account adds one. */
+  async function saveConnection(workspaceId: string, connector: Connector, identity: Identity, secret: OAuthSecret | ApiKeySecret, expiresAt: Date | null, grantedScopes: string[]) {
+    const sealed = deps.secrets.encrypt(secret)
+    return withTenant(db, workspaceId, async (tx) => {
+      const [row] = await tx
+        .insert(connections)
+        .values({ workspaceId, connectorId: connector.id, externalAccountId: identity.externalId, displayName: identity.name, grantedScopes })
+        .onConflictDoUpdate({
+          target: [connections.workspaceId, connections.connectorId, connections.externalAccountId],
+          set: { displayName: identity.name, grantedScopes, status: 'active', lastError: null },
+        })
+        .returning(columns)
+      await tx
+        .insert(credentials)
+        .values({ connectionId: row!.id, workspaceId, ...sealed, expiresAt })
+        .onConflictDoUpdate({ target: credentials.connectionId, set: { ...sealed, expiresAt } })
+      return row!
+    })
+  }
+
   app.post(
     '/v1/connections',
     {
       schema: {
         operationId: 'connect',
         tags,
-        summary: 'Start connecting an account: returns the URL to send the person to',
-        description: "OAuth connectors only. The provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`.",
-        body: z.object({ connectorId: z.string() }),
-        response: { 200: z.object({ authorizeUrl: z.url() }), 400: Err, 401: Err, 403: Err, 404: Err, 429: Err },
+        summary: 'Connect an account',
+        description:
+          'OAuth connectors: returns 200 `{authorizeUrl}` to send the person to; the provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`. API-key connectors: send `fields` (the catalogue\'s JSON Schema); the server checks them, runs identify() and returns 201 `{connection}`.',
+        body: z.object({ connectorId: z.string(), fields: z.record(z.string(), z.unknown()).optional() }),
+        response: {
+          200: z.object({ authorizeUrl: z.url() }),
+          201: z.object({ connection: Connection }),
+          400: Err.extend({ fields: z.record(z.string(), z.string()).optional() }),
+          401: Err,
+          403: Err,
+          404: Err,
+          429: Err,
+        },
       },
     },
     async (req, reply) => {
@@ -82,11 +110,32 @@ export async function connectionRoutes(app: App, deps: Deps) {
       const connector = connectorById(req.body.connectorId)
       if (!connector) return reply.code(404).send({ error: 'unknown_connector' })
       const auth = connector.auth
+      // Each OAuth start parks a key in Redis (noeviction) and each API-key connect calls the
+      // upstream, so a signed-in user gets 20 a minute.
+      const limited = async () => !(await allow(`connect:user:${me.user.id}`, 20)) && reply.code(429).header('retry-after', 60).send({ error: 'rate_limited' })
+
+      if (auth.kind === 'api_key') {
+        const parsed = auth.fields.safeParse(req.body.fields ?? {})
+        if (!parsed.success) {
+          const fields = Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0] ?? ''), i.message]))
+          return reply.code(400).send({ error: 'invalid_fields', fields })
+        }
+        if (await limited()) return reply
+        let identity
+        try {
+          identity = await connector.identify(buildCtxFromToken(connector, parsed.data))
+        } catch (e) {
+          req.log.warn({ err: e, connector: connector.id }, 'identify failed')
+          return reply.code(400).send({ error: 'identify_failed' })
+        }
+        const row = await saveConnection(me.workspace.id, connector, identity, parsed.data, null, [])
+        return reply.code(201).send({ connection: view(row) })
+      }
+
       if (auth.kind !== 'oauth2' || !('tokenUrl' in auth)) return reply.code(400).send({ error: 'unsupported_auth' })
       const client = oauthClient(connector)
       if (!client) return reply.code(404).send({ error: 'not_configured' })
-      // Each start parks a key in Redis (noeviction), so a signed-in user can't flood it.
-      if (!(await allow(`connect:user:${me.user.id}`, 20))) return reply.code(429).header('retry-after', 60).send({ error: 'rate_limited' })
+      if (await limited()) return reply
 
       const state = randomBytes(32).toString('base64url')
       const verifier = randomBytes(32).toString('base64url')
@@ -148,21 +197,7 @@ export async function connectionRoutes(app: App, deps: Deps) {
         }
         const granted = token.scope ? token.scope.split(/[ ,]+/).filter(Boolean) : auth.scopes
         const expiresAt = token.expires_in ? new Date(Date.now() + token.expires_in * 1000) : null
-        const sealed = deps.secrets.encrypt(secret)
-        await withTenant(db, pending.workspaceId, async (tx) => {
-          const [row] = await tx
-            .insert(connections)
-            .values({ workspaceId: pending.workspaceId, connectorId: connector.id, externalAccountId: identity.externalId, displayName: identity.name, grantedScopes: granted })
-            .onConflictDoUpdate({
-              target: [connections.workspaceId, connections.connectorId, connections.externalAccountId],
-              set: { displayName: identity.name, grantedScopes: granted, status: 'active', lastError: null },
-            })
-            .returning({ id: connections.id })
-          await tx
-            .insert(credentials)
-            .values({ connectionId: row!.id, workspaceId: pending.workspaceId, ...sealed, expiresAt })
-            .onConflictDoUpdate({ target: credentials.connectionId, set: { ...sealed, expiresAt } })
-        })
+        await saveConnection(pending.workspaceId, connector, identity, secret, expiresAt, granted)
         return reply.redirect(`/?connected=${connector.id}`)
       } catch (e) {
         req.log.error({ err: e }, 'oauth callback failed') // e.g. a deadlock with a concurrent refresh; a new connect retries

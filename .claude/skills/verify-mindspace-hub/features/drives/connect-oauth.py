@@ -1,4 +1,4 @@
-# OAuth connect and reconnect (features/connect-oauth.md), against fake-oauth.ts. Run: verify.sh drive connect-oauth
+# OAuth connect and reconnect (features/connect-oauth.md), against fake-upstream.ts. Run: verify.sh drive connect-oauth
 TOASTS = "[...document.querySelectorAll('[data-sonner-toast]')].map(t => t.textContent).join('|')"
 CARDS = "[...document.querySelectorAll('[data-slot=card]')].map(c => c.querySelector('h2').textContent + ' ' + c.querySelector('[data-slot=card-description]').textContent + ' ' + c.querySelector('[data-slot=badge]').textContent)"
 
@@ -6,7 +6,7 @@ CARDS = "[...document.querySelectorAll('[data-slot=card]')].map(c => c.querySele
 def consent(button, account, decision="Allow"):
     """Click a Connect/Reconnect button, pick the account on the fake provider's page, and answer."""
     click_button(button)
-    until("document.querySelector('#account') ? location.port : ''", os.environ["MSV_OAUTH"].rsplit(":", 1)[1], 15)
+    until("document.querySelector('#account') ? location.port : ''", os.environ["MSV_UPSTREAM"].rsplit(":", 1)[1], 15)
     fill_input("#account", account)
     click_button(decision)
     until("location.origin + location.pathname + location.search", WEB + "/", 15)   # back home, query dropped
@@ -15,7 +15,7 @@ def consent(button, account, decision="Allow"):
 email = sign_in()
 color_scheme("light")
 ws = psql(f"select m.workspace_id from memberships m join users u on u.id = m.user_id where u.email = '{email}'")
-until("document.querySelectorAll('main button').length", 2, 15)
+until("document.querySelectorAll('main button').length", 3, 15)
 
 click_button("Connect Google")
 until("document.querySelector('h1')?.textContent", "Sign in to fake google", 15)

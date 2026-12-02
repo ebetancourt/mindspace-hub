@@ -1,9 +1,10 @@
 import type { Connector } from '@mindspace-hub/sdk'
 import google from './google/index.ts'
+import karakeep from './karakeep/index.ts'
 import todoist from './todoist/index.ts'
 
 /** Points a connector at another provider: MINDSPACE_<ID>_AUTHORIZE_URL, _TOKEN_URL
- * and _BASE_URL. For development and the verify skill's fake OAuth provider; leave
+ * and _BASE_URL. For development and the verify skill's fake upstream; leave
  * them unset in production. */
 function withEnvOverrides(c: Connector): Connector {
   const env = (name: string) => process.env[`MINDSPACE_${c.id.toUpperCase().replaceAll('-', '_')}_${name}_URL`] || undefined
@@ -15,6 +16,6 @@ function withEnvOverrides(c: Connector): Connector {
 }
 
 /** Every connector the server mounts. Adding one is one import and one entry. */
-export const connectors: Connector[] = [google, todoist].map(withEnvOverrides)
+export const connectors: Connector[] = [google, todoist, karakeep].map(withEnvOverrides)
 
 export const connectorById = (id: string) => connectors.find((c) => c.id === id)

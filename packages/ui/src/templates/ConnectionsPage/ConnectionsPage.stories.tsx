@@ -100,3 +100,38 @@ export const Disconnect: Story = {
     await expect(args.onDisconnect).toHaveBeenCalledWith('1')
   },
 }
+
+const karakeep = { id: 'karakeep', name: 'Karakeep', fields: [{ name: 'apiKey', label: 'API key', description: 'In Karakeep: Settings → API Keys' }] }
+
+/** API-key connect: the dialog renders the fields, shows the server's field error, then closes on success. */
+export const ConnectApiKey: Story = {
+  args: {
+    connectors: [{ id: 'google', name: 'Google' }, karakeep],
+    onConnect: fn(async (_id: string, fields?: Record<string, string>) => (fields?.apiKey ? undefined : { fields: { apiKey: 'Enter your API key' } })),
+  },
+  play: async ({ args }) => {
+    await userEvent.click(screen.getByRole('button', { name: 'Connect Karakeep' }))
+    const input = await screen.findByLabelText('API key')
+    await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    await expect(await screen.findByText('Enter your API key')).toBeInTheDocument()
+    await expect(input).toHaveAttribute('aria-invalid', 'true')
+    await userEvent.type(input, 'kk-ada')
+    await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    await expect(args.onConnect).toHaveBeenLastCalledWith('karakeep', { apiKey: 'kk-ada' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  },
+}
+
+/** The service rejected the key: a message for the whole form. */
+export const ConnectApiKeyRejected: Story = {
+  args: {
+    connectors: [karakeep],
+    onConnect: fn(async () => ({ message: "Karakeep didn't accept these details. Check them and try again." })),
+  },
+  play: async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Connect Karakeep' }))
+    await userEvent.type(await screen.findByLabelText('API key'), 'wrong')
+    await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    await expect(await screen.findByRole('alert')).toHaveTextContent("Karakeep didn't accept these details.")
+  },
+}

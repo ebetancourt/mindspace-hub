@@ -188,8 +188,8 @@ export interface paths {
         get: operations["listConnections"];
         put?: never;
         /**
-         * Start connecting an account: returns the URL to send the person to
-         * @description OAuth connectors only. The provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`.
+         * Connect an account
+         * @description OAuth connectors: returns 200 `{authorizeUrl}` to send the person to; the provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`. API-key connectors: send `fields` (the catalogue's JSON Schema); the server checks them, runs identify() and returns 201 `{connection}`.
          */
         post: operations["connect"];
         delete?: never;
@@ -308,6 +308,26 @@ export interface paths {
          * @description Requires the `todoist:read` scope.
          */
         get: operations["todoist.listTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/karakeep/{connectionId}/bookmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List bookmarks, newest first
+         * @description Requires the `karakeep:read` scope.
+         */
+        get: operations["karakeep.listBookmarks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1035,6 +1055,9 @@ export interface operations {
             content: {
                 "application/json": {
                     connectorId: string;
+                    fields?: {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -1052,6 +1075,30 @@ export interface operations {
                 };
             };
             /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        connection: {
+                            /** Format: uuid */
+                            id: string;
+                            connectorId: string;
+                            displayName: string;
+                            label: string | null;
+                            /** @enum {string} */
+                            status: "active" | "needs_reconnect" | "disabled" | "error";
+                            /** Format: date-time */
+                            lastSyncAt: string | null;
+                            lastError: string | null;
+                            /** Format: date-time */
+                            createdAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1059,6 +1106,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        fields?: {
+                            [key: string]: string;
+                        };
                     };
                 };
             };
@@ -1520,6 +1570,28 @@ export interface operations {
                         error: string;
                     };
                 };
+            };
+        };
+    };
+    "karakeep.listBookmarks": {
+        parameters: {
+            query?: {
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

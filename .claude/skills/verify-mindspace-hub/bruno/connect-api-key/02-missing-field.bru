@@ -1,0 +1,27 @@
+meta {
+  name: Missing API key is a field error
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/connections
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "connectorId": "karakeep", "fields": { "apiKey": "  " } }
+}
+
+tests {
+  test("400 invalid_fields naming the field", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody()).to.eql({ error: "invalid_fields", fields: { apiKey: "Enter your API key" } });
+  });
+}
