@@ -69,7 +69,7 @@ EOF
   window api "cd '$ROOT/apps/server' && node --env-file='$STATE/env' src/server.ts 2>&1 | tee '$run/api.log'"
   window worker "cd '$ROOT/apps/server' && node --env-file='$STATE/env' src/worker.ts 2>&1 | tee '$run/worker.log'"
   window web "cd '$ROOT/apps/web' && PORT=$API_PORT pnpm exec vite --host 127.0.0.1 --port $WEB_PORT --strictPort 2>&1 | tee '$run/web.log'"
-  # Linux (CI): Ubuntu's AppArmor blocks Chromium's user-namespace sandbox, so run unsandboxed as Playwright does. It only loads this instance.
+  # Linux (CI and dev machines): Ubuntu's AppArmor blocks Chromium's user-namespace sandbox, so run unsandboxed as Playwright does. It only loads this instance's loopback pages.
   local nosandbox=; [[ $(uname) == Linux ]] && nosandbox=--no-sandbox
   window chrome "'$chrome' $nosandbox --headless=new --remote-debugging-port=$CDP_PORT --user-data-dir='$STATE/chrome' --window-size=1280,900 --no-first-run --no-default-browser-check about:blank 2>'$run/chrome.log'"
   wait_for api "http://127.0.0.1:$API_PORT/health"
