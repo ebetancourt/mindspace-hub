@@ -11,7 +11,7 @@ This page lists every way Mindspace Hub connects: how people, apps and agents re
 | Caller | Endpoint | Auth | Status |
 | --- | --- | --- | --- |
 | A person in the web app | Same-origin SPA calling `/v1/*` | Session cookie and CSRF token | Planned (#4) |
-| Apps and agents: typed actions | `{METHOD} /v1/{connectorId}/{connectionId}{path}`, one route per connector action, in OpenAPI | Bearer API token with `area:read\|write\|delete` scopes, optionally limited to some connections. Writes need `Idempotency-Key`; deletes need confirmation. | Routes mounted, returning 501 until #12 |
+| Apps and agents: typed actions | `{METHOD} /v1/{connectorId}/{connectionId}{path}`, one route per connector action, in OpenAPI | Bearer API token with `area:read\|write\|delete` scopes, optionally limited to some connections. Writes need `Idempotency-Key`; deletes need confirmation. | Routes mounted behind the bearer middleware (#9), returning 501 until #12 |
 | TypeScript apps | `packages/client`: typed fetch client and React Query hooks generated from OpenAPI | As above | Built |
 | Other languages | `packages/client/openapi.json` (OpenAPI 3) | As above | Built |
 | Apps that need an endpoint with no typed action | Raw proxy `/v1/{connectorId}/{connectionId}/proxy/*`, limited to the connector's `proxy.allow` | `<id>:proxy` scope | v0.1 (#20) |

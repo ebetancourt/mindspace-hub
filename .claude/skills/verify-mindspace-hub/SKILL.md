@@ -74,7 +74,7 @@ $V bru gateway/unknown-route.bru
 
 The harness passes this instance's `baseUrl` over the `verify` environment. Results go to `bruno-<path>.json`, `bruno-<path>.xml` (JUnit) and `bruno-<path>.log` (`bruno-all.*` for the whole collection), so separate runs don't overwrite each other. A failing `tests {}` block exits 1, and a mistyped path exits non-zero (5).
 
-To check a deployed HTTPS instance, add `bruno/environments/<name>.bru` with its `baseUrl`, plus a `token` var once API tokens exist. Then run `cd bruno && pnpm dlx @usebruno/cli@4.4.0 run -r --env <name>`. Use `--cacert` for a private CA.
+To check a deployed HTTPS instance, add `bruno/environments/<name>.bru` with its `baseUrl`, plus a `token` var holding an API token from that instance (the `gateway` and `tokens` folders make their own on the verify instance). Then run `cd bruno && pnpm dlx @usebruno/cli@4.4.0 run -r --env <name>`. Use `--cacert` for a private CA.
 
 Write a new request for every new route: `meta`, the request block, and a `tests {}` block that asserts status and body shape with `res.getStatus()` and `res.getBody()`.
 

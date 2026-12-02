@@ -35,3 +35,20 @@ export const Default: Story = {
     await waitFor(() => expect(el).toBeVisible())
   },
 }
+
+export const Open: Story = {
+  render: () => (
+    <Dialog defaultOpen>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Create token</DialogTitle>
+          <DialogDescription>Choose what this token may do.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+          <Button>Create token</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+}

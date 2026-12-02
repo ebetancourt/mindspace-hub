@@ -11,7 +11,8 @@ One file per user-facing feature. Each file covers what the feature is, how a us
 | Sign-up, sign-in and web sessions `/v1/auth/*`, `/v1/me`, `/sign-in` | HTTP, Web | `bru`, `drive` | [sign-in.md](sign-in.md) |
 | Connections page | Web | `drive` | [connections-page.md](connections-page.md) |
 | Account page and account routes `PATCH`/`DELETE /v1/me`, `/account` | HTTP, Web | `bru`, `drive` | [account-page.md](account-page.md) |
+| API tokens `/v1/tokens`, the bearer middleware, `/tokens` | HTTP, Web | `bru`, `drive` | [api-tokens.md](api-tokens.md) |
 
 A feature with a web surface keeps its browse recipe in `drives/<feature>.py`, linked from its file, so `verify.sh drive --all` and CI run it. Every web route except `/sign-in` and `/sign-up` needs a session, so drives start with `sign_in()`.
 
-Not built yet, so not mapped: connect flows, API tokens, sync, the raw and MCP proxies, and browser sessions. Secrets encryption (#2) and signed ctx with token refresh (#6) are built but have no user-facing surface yet. Their boot-time env checks are in [local-stack.md](local-stack.md), and their unit-test proofs are in [local-stack.md](local-stack.md) and [gateway-actions.md](gateway-actions.md). Add a file here in the same PR that ships each one ([docs/build-plan.md](../../../../docs/build-plan.md)).
+Not built yet, so not mapped: connect flows, sync, the raw and MCP proxies, and browser sessions. Secrets encryption (#2) and signed ctx with token refresh (#6) are built but have no user-facing surface yet. Their boot-time env checks are in [local-stack.md](local-stack.md), and their unit-test proofs are in [local-stack.md](local-stack.md) and [gateway-actions.md](gateway-actions.md). Add a file here in the same PR that ships each one ([docs/build-plan.md](../../../../docs/build-plan.md)).

@@ -1,0 +1,12 @@
+meta {
+  name: tokens
+}
+
+docs {
+  API tokens (#9). Run the folder in order: 1 gets the csrf cookie, 2 signs up
+  (a fresh account, so this folder does not depend on auth/), 3 creates a token
+  and keeps its secret in the `token` var, 4 lists it, 5 and 6 use it on a
+  gateway route, 7 revokes it, 8 uses it again (401), 9 lists it as revoked.
+  The gateway routes need a real connection to answer more than 404, and none
+  exists here: 404 not_found (not 401) proves the token authenticated.
+}

@@ -39,3 +39,20 @@ export const Default: Story = {
     await waitFor(() => expect(el).toBeVisible())
   },
 }
+
+export const Open: Story = {
+  render: () => (
+    <AlertDialog defaultOpen>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Revoke CI bot?</AlertDialogTitle>
+          <AlertDialogDescription>Apps and agents using this token stop working at once.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant="destructive">Revoke token</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  ),
+}

@@ -11,6 +11,7 @@ import { authRoutes, csrfProtection } from './routes/auth.ts'
 import { connectorRoutes } from './routes/connectors.ts'
 import { gatewayRoutes } from './routes/gateway.ts'
 import { healthRoutes } from './routes/health.ts'
+import { tokenRoutes } from './routes/tokens.ts'
 
 export type Deps = {
   db: Db
@@ -42,7 +43,8 @@ export async function buildApp(opts: FastifyServerOptions, deps: Deps) {
   await app.register(healthRoutes)
   await app.register(authRoutes, deps)
   await app.register(connectorRoutes)
-  await app.register(gatewayRoutes)
+  await app.register(tokenRoutes, deps)
+  await app.register(gatewayRoutes, deps)
   return app
 }
 

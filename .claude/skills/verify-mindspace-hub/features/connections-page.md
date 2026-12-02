@@ -8,7 +8,7 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
   - the "Mindspace Hub" brand
   - links: Connections `/`, Sync activity `/activity`, API tokens `/tokens`, Account `/account`
   - the current page has `aria-current="page"`
-  - `/account` is the Account page ([account-page.md](account-page.md)); the pages behind the other links aren't built yet, so `/activity`, `/tokens` and any unknown path still render this page, with Connections current
+  - `/account` is the Account page ([account-page.md](account-page.md)) and `/tokens` is the API tokens page ([api-tokens.md](api-tokens.md)). The Sync activity page isn't built yet, so `/activity` and any unknown path still render this page, with Connections current
   - at the bottom: the workspace name, the signed-in email and a **Sign out** button
 - **Page header:**
   - an `h1` reading "Connections"

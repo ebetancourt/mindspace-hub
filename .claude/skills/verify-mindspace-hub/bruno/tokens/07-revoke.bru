@@ -1,0 +1,22 @@
+meta {
+  name: Revoke the token
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/v1/tokens/{{tokenId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+tests {
+  test("204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

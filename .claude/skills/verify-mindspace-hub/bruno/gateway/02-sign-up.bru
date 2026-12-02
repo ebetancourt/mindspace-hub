@@ -1,0 +1,32 @@
+meta {
+  name: Sign up
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/sign-up
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "email": "{{email}}", "password": "{{password}}" }
+}
+
+script:post-response {
+  const c = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith('msh_session='));
+  bru.setVar('session', c?.split(';')[0].slice('msh_session='.length));
+}
+
+tests {
+  test("201", function () {
+    expect(res.getStatus()).to.equal(201);
+    bru.setVar('workspaceId', res.getBody().workspace.id);
+  });
+}

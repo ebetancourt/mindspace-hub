@@ -1,0 +1,22 @@
+meta {
+  name: Use the token on a gateway route
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConnectionId}}/gmail/messages
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("authenticated: 404 not_found for a connection this workspace lacks, not 401", function () {
+    expect(res.getStatus()).to.equal(404);
+    expect(res.getBody()).to.eql({ error: "not_found" });
+  });
+}

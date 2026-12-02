@@ -1,0 +1,26 @@
+meta {
+  name: Todoist action without the todoist:read scope
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{googleConnectionId}}/tasks?project_id=x
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+params:query {
+  project_id: x
+}
+
+tests {
+  test("403 insufficient_scope before the connection lookup", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody()).to.eql({ error: "insufficient_scope" });
+  });
+}
