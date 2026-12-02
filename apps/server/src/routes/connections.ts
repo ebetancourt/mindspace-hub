@@ -108,60 +108,66 @@ export async function connectionRoutes(app: App, deps: Deps) {
     },
     async (req, reply) => {
       const fail = (why: string) => reply.redirect(`/?connect_error=${why}`)
-      // Single use: a replayed or expired state finds nothing.
-      const raw = req.query.state ? await deps.redis.getdel(`oauth:${req.query.state}`) : null
-      const pending = raw ? (JSON.parse(raw) as Pending) : undefined
-      // The flow must finish in the session that started it, or someone could
-      // land their own account in another person's workspace (or the reverse).
-      const me = await sessionOf(deps, req)
-      if (!pending || !me || me.user.id !== pending.userId || me.workspace.id !== pending.workspaceId) return fail('state')
-      if (req.query.error || !req.query.code) return fail('denied')
-      const connector = connectorById(pending.connectorId)!
-      const auth = connector.auth as OAuth2Static
-      const client = oauthClient(connector)
-      if (!client) return fail('not_configured')
-
-      const body = new URLSearchParams({ grant_type: 'authorization_code', code: req.query.code, redirect_uri: redirectUri, client_id: client.id })
-      if (client.secret) body.set('client_secret', client.secret)
-      if (auth.pkce !== false) body.set('code_verifier', pending.verifier)
-      const res = await fetch(credentialSafe(connector, new URL(auth.tokenUrl)), {
-        method: 'POST',
-        body,
-        headers: { accept: 'application/json' },
-        redirect: 'error',
-        signal: AbortSignal.timeout(10_000),
-      }).catch(() => undefined)
-      const token = (await res?.json().catch(() => null)) as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string } | null
-      if (!res?.ok || typeof token?.access_token !== 'string') return fail('exchange')
-      // An expiring token with no refresh token would die within the hour.
-      if (token.expires_in && !token.refresh_token) return fail('no_refresh_token')
-
-      const secret: OAuthSecret = { accessToken: token.access_token, ...(token.refresh_token && { refreshToken: token.refresh_token }) }
-      let identity
+      // Every outcome is a redirect: this is a top-level navigation, so a raw 500 would strand the person.
       try {
-        identity = await connector.identify(buildCtxFromToken(connector, secret))
+        // Single use: a replayed or expired state finds nothing.
+        const raw = req.query.state ? await deps.redis.getdel(`oauth:${req.query.state}`) : null
+        const pending = raw ? (JSON.parse(raw) as Pending) : undefined
+        // The flow must finish in the session that started it, or someone could
+        // land their own account in another person's workspace (or the reverse).
+        const me = await sessionOf(deps, req)
+        if (!pending || !me || me.user.id !== pending.userId || me.workspace.id !== pending.workspaceId) return fail('state')
+        if (req.query.error || !req.query.code) return fail('denied')
+        const connector = connectorById(pending.connectorId)!
+        const auth = connector.auth as OAuth2Static
+        const client = oauthClient(connector)
+        if (!client) return fail('not_configured')
+
+        const body = new URLSearchParams({ grant_type: 'authorization_code', code: req.query.code, redirect_uri: redirectUri, client_id: client.id })
+        if (client.secret) body.set('client_secret', client.secret)
+        if (auth.pkce !== false) body.set('code_verifier', pending.verifier)
+        const res = await fetch(credentialSafe(connector, new URL(auth.tokenUrl)), {
+          method: 'POST',
+          body,
+          headers: { accept: 'application/json' },
+          redirect: 'error',
+          signal: AbortSignal.timeout(10_000),
+        }).catch(() => undefined)
+        const token = (await res?.json().catch(() => null)) as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string } | null
+        if (!res?.ok || typeof token?.access_token !== 'string') return fail('exchange')
+        // An expiring token with no refresh token would die within the hour.
+        if (token.expires_in && !token.refresh_token) return fail('no_refresh_token')
+
+        const secret: OAuthSecret = { accessToken: token.access_token, ...(token.refresh_token && { refreshToken: token.refresh_token }) }
+        let identity
+        try {
+          identity = await connector.identify(buildCtxFromToken(connector, secret))
+        } catch (e) {
+          req.log.warn({ err: e, connector: connector.id }, 'identify failed')
+          return fail('identify')
+        }
+        const granted = token.scope ? token.scope.split(/[ ,]+/).filter(Boolean) : auth.scopes
+        const expiresAt = token.expires_in ? new Date(Date.now() + token.expires_in * 1000) : null
+        const sealed = deps.secrets.encrypt(secret)
+        await withTenant(db, pending.workspaceId, async (tx) => {
+          const [row] = await tx
+            .insert(connections)
+            .values({ workspaceId: pending.workspaceId, connectorId: connector.id, externalAccountId: identity.externalId, displayName: identity.name, grantedScopes: granted })
+            .onConflictDoUpdate({
+              target: [connections.workspaceId, connections.connectorId, connections.externalAccountId],
+              set: { displayName: identity.name, grantedScopes: granted, status: 'active', lastError: null },
+            })
+            .returning({ id: connections.id })
+          await tx
+            .insert(credentials)
+            .values({ connectionId: row!.id, workspaceId: pending.workspaceId, ...sealed, expiresAt })
+            .onConflictDoUpdate({ target: credentials.connectionId, set: { ...sealed, expiresAt } })
+        })
+        return reply.redirect(`/?connected=${connector.id}`)
       } catch (e) {
-        req.log.warn({ err: e, connector: connector.id }, 'identify failed')
-        return fail('identify')
+        req.log.error({ err: e }, 'oauth callback failed') // e.g. a deadlock with a concurrent refresh; a new connect retries
+        return fail('server')
       }
-      const granted = token.scope ? token.scope.split(/[ ,]+/).filter(Boolean) : auth.scopes
-      const expiresAt = token.expires_in ? new Date(Date.now() + token.expires_in * 1000) : null
-      const sealed = deps.secrets.encrypt(secret)
-      await withTenant(db, pending.workspaceId, async (tx) => {
-        const [row] = await tx
-          .insert(connections)
-          .values({ workspaceId: pending.workspaceId, connectorId: connector.id, externalAccountId: identity.externalId, displayName: identity.name, grantedScopes: granted })
-          .onConflictDoUpdate({
-            target: [connections.workspaceId, connections.connectorId, connections.externalAccountId],
-            set: { displayName: identity.name, grantedScopes: granted, status: 'active', lastError: null },
-          })
-          .returning({ id: connections.id })
-        await tx
-          .insert(credentials)
-          .values({ connectionId: row!.id, workspaceId: pending.workspaceId, ...sealed, expiresAt })
-          .onConflictDoUpdate({ target: credentials.connectionId, set: { ...sealed, expiresAt } })
-      })
-      return reply.redirect(`/?connected=${connector.id}`)
     },
   )
 

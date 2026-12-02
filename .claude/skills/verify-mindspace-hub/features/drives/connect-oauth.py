@@ -56,4 +56,11 @@ shot("connected-three")
 assert psql(f"""select c.connector_id || ':' || c.display_name || ':' || (cr.expires_at is not null) || ':' || (position('at-' in cr.ciphertext) = 0)
   from connections c join credentials cr on cr.connection_id = c.id where c.workspace_id = '{ws}' order by c.created_at""").split("\n") == [
     "google:ada@example.com:true:true", "google:bob@example.com:true:true", "todoist:ada@todoist.example:false:true"]
+# The callback's other outcomes map to toasts too (the server side is in connect.test.ts).
+for reason, text in [("state", "That connect link expired or was already used. Try again."),
+                     ("no_refresh_token", "The provider did not allow offline access. Try again and approve every permission."),
+                     ("server", "The account could not be connected. Try again.")]:
+    open_app(f"/?connect_error={reason}")
+    until(f"{TOASTS}.includes({json.dumps(text)})", True, 15)
+    until("location.search", "", 5)
 print("connect-oauth: PASS")

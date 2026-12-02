@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { createDb, schema } from '@mindspace-hub/db'
 import { and, eq } from 'drizzle-orm'
 import { Redis } from 'ioredis'
-import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { fakeAccountId, startFakeOAuth } from '../../../../.claude/skills/verify-mindspace-hub/fake-oauth.ts'
 import type { App } from '../app.ts'
 import { createSecrets } from '../services/secrets.ts'
@@ -166,6 +166,15 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('OAuth connect', { timeout: 30_0
   test('an expiring token with no refresh token is an error, and stores nothing', async () => {
     const before = (await rows()).length
     expect(await connect('google', 'norefresh@example.com')).toBe('/?connect_error=no_refresh_token')
+    expect((await rows()).length).toBe(before)
+  })
+
+  test('an unexpected failure still redirects, and stores nothing', async () => {
+    const before = (await rows()).length
+    vi.spyOn(secrets, 'encrypt').mockImplementationOnce(() => {
+      throw new Error('boom')
+    })
+    expect(await connect('google', 'faye@example.com')).toBe('/?connect_error=server')
     expect((await rows()).length).toBe(before)
   })
 
