@@ -29,8 +29,10 @@ A person creates an account with an email and password, or with Google. The acco
     - "An account with this email already exists. Sign in instead." (409)
     - "Too many attempts. Try again in a minute." (429)
     - "Too many people are signing in right now. Try again in a moment." (503)
+    - "Enter a full email address, like name@example.com, and a password of 8 to 256 characters." (400). The form's `type=email` accepts addresses the API refuses, such as `me@localhost`; the password field has `maxLength=256`.
     - the Google `?error=` messages, which you can open directly, e.g. `/sign-in?error=email_taken`
-    - anything else, a 400 included, shows "Mindspace Hub could not be reached. Try again." That is a bug (#35): `me@localhost` passes the form's `type=email` check, then the API rejects it.
+    - any other status: "Mindspace Hub couldn't finish that (error <status>). Try again."
+    - no answer at all (a network error): "Mindspace Hub could not be reached. Try again."
 - **Passwords:** scrypt, stored as `scrypt$131072$8$1$<salt>$<key>`. At most 4 hash at once per process; beyond that the answer is **503**.
 
 ## How to get to it (user POV)
@@ -53,10 +55,11 @@ HTTP: `verify.sh bru auth` runs `bruno/auth/` in order:
 11. `GET /v1/auth/methods` (`google: false`)
 12. `GET /v1/auth/google` without a client (404)
 13. a percent-encoded path (`/%761/…`) without CSRF (403)
+14. sign up with `me@localhost`, which the browser's `type=email` accepts (400)
 
-It should report 13 requests and 15 tests passing.
+It should report 14 requests and 16 tests passing.
 
-Web: the full drive. It signs up through the form, reloads, signs out, sees the wrong-password error, and signs back in.
+Web: the full drive. It submits `me@localhost` on the sign-up form and sees the 400 message, signs up through the form, reloads, signs out, sees the wrong-password error, and signs back in.
 
 ```sh
 .claude/skills/verify-mindspace-hub/verify.sh drive sign-in

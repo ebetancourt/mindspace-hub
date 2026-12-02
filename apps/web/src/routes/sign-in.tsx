@@ -6,12 +6,15 @@ import { api } from '../api.ts'
 import { useMe } from '../session.tsx'
 
 const byStatus: Record<number, string> = {
+  400: 'Enter a full email address, like name@example.com, and a password of 8 to 256 characters.',
   401: "That email and password don't match.",
   409: 'An account with this email already exists. Sign in instead.',
   429: 'Too many attempts. Try again in a minute.',
   503: 'Too many people are signing in right now. Try again in a moment.',
 }
-const fallback = 'Mindspace Hub could not be reached. Try again.'
+const unreachable = 'Mindspace Hub could not be reached. Try again.'
+/** The API answered, but with a status we have no message for. */
+const failed = (status: number) => `Mindspace Hub couldn't finish that (error ${status}). Try again.`
 /** Set by the Google callback's redirect. */
 const byQuery: Record<string, string> = {
   google: "Google sign-in didn't finish. Try again.",
@@ -32,10 +35,10 @@ export function SignInRoute({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     setState({ pending: true })
     try {
       const { response } = await api.fetch.POST(mode === 'sign-in' ? '/v1/auth/sign-in' : '/v1/auth/sign-up', { body })
-      if (!response.ok) return setState({ error: byStatus[response.status] ?? fallback })
+      if (!response.ok) return setState({ error: byStatus[response.status] ?? failed(response.status) })
       await queryClient.invalidateQueries({ queryKey: ['get', '/v1/me'] }) // signed in: the redirect above takes over
     } catch {
-      setState({ error: fallback }) // network error
+      setState({ error: unreachable }) // network error
     }
   }
 
