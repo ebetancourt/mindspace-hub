@@ -59,31 +59,22 @@ async function verifyPassword(password: string, stored: string | null | undefine
 // ---- Rate limits: a fixed window per key, in Redis so API instances share it
 
 /** ponytail: fixed window; switch to a sliding window if bursts at the boundary matter. */
-function limiter(redis: Deps['redis']) {
-  const local = new Map<string, { n: number; until: number }>() // no Redis: tests only
-  return async (key: string, max = 10, windowMs = 60_000) => {
-    if (redis) {
-      const [[, n]] = (await redis.multi().incr(`ratelimit:${key}`).pexpire(`ratelimit:${key}`, windowMs, 'NX').exec()) as [[unknown, number]]
-      return n <= max
-    }
-    const now = Date.now()
-    const w = local.get(key)
-    const hit = w && w.until > now ? { n: w.n + 1, until: w.until } : { n: 1, until: now + windowMs }
-    local.set(key, hit)
-    return hit.n <= max
-  }
+const limiter = (redis: Deps['redis']) => async (key: string, max = 10, windowMs = 60_000) => {
+  const [[, n]] = (await redis.multi().incr(`ratelimit:${key}`).pexpire(`ratelimit:${key}`, windowMs, 'NX').exec()) as [[unknown, number]]
+  return n <= max
 }
 
 // ---- CSRF: double-submit token on every state-changing cookie request ------
 
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS'])
 
-/** Root-level hook (not encapsulated): every /v1 request without an Authorization
- * header gets a csrf cookie, and a state-changing one must echo it in X-CSRF-Token. */
+/** Root-level hook (not encapsulated): every request without an Authorization
+ * header gets a csrf cookie, and a state-changing one must echo it in X-CSRF-Token.
+ * No path test: the router decodes paths, so `/%761/…` would dodge one. */
 export function csrfProtection(app: App, env: Deps['env']) {
   const c = cookies(env)
   app.addHook('onRequest', async (req, reply) => {
-    if (req.headers.authorization || !req.url.startsWith('/v1/')) return
+    if (req.headers.authorization) return
     const have = req.cookies[c.csrf]
     if (!have) reply.setCookie(c.csrf, newToken(), { path: '/', sameSite: 'lax', secure: c.secure })
     if (SAFE.has(req.method)) return
@@ -167,9 +158,12 @@ export async function authRoutes(app: App, deps: Deps) {
     }
   }
 
-  async function startSession(reply: FastifyReply, me: Me) {
+  /** Replaces the browser's current session, if any, and drops the user's expired ones. */
+  async function startSession(req: FastifyRequest, reply: FastifyReply, me: Me) {
     const token = newToken()
     const expiresAt = new Date(Date.now() + SESSION_MS)
+    const old = req.cookies[c.session]
+    if (old) await db.delete(sessions).where(eq(sessions.idHash, sha256(old)))
     await db.delete(sessions).where(and(eq(sessions.userId, me.user.id), lt(sessions.expiresAt, new Date())))
     await db.insert(sessions).values({ idHash: sha256(token), userId: me.user.id, activeWorkspaceId: me.workspace.id, expiresAt })
     reply.setCookie(c.session, token, { path: '/', httpOnly: true, sameSite: 'lax', secure: c.secure, expires: expiresAt })
@@ -187,7 +181,7 @@ export async function authRoutes(app: App, deps: Deps) {
     async (req, reply) => {
       const me = await createAccount(db, { email: req.body.email, passwordHash: await hashPassword(req.body.password) })
       if (!me) return reply.code(409).send({ error: 'email_taken' })
-      await startSession(reply, me)
+      await startSession(req, reply, me)
       return reply.code(201).send(me)
     },
   )
@@ -203,16 +197,16 @@ export async function authRoutes(app: App, deps: Deps) {
       if (!(await verifyPassword(req.body.password, user?.passwordHash))) return reply.code(401).send({ error: 'invalid_credentials' })
       const me = await accountOf(db, eq(users.id, user!.id))
       if (!me) throw new Error(`user ${user!.id} has no workspace`)
-      await startSession(reply, me)
+      await startSession(req, reply, me)
       return me
     },
   )
 
   app.post(
     '/v1/auth/sign-out',
-    { schema: { operationId: 'signOut', tags, summary: 'End this session', response: { 204: z.null(), 403: Err } } },
+    { schema: { operationId: 'signOut', tags, summary: 'End this session', response: { 204: z.null(), ...postErrors } }, preHandler: limit() },
     async (req, reply) => {
-      const token = req.cookies[c.session]
+      const token = !req.headers.authorization && req.cookies[c.session]
       if (token) await db.delete(sessions).where(eq(sessions.idHash, sha256(token)))
       reply.clearCookie(c.session, { path: '/', secure: c.secure })
       return reply.code(204).send(null)
@@ -275,6 +269,7 @@ export async function authRoutes(app: App, deps: Deps) {
 
       const res = await fetch(GOOGLE_TOKEN, {
         method: 'POST',
+        signal: AbortSignal.timeout(10_000),
         body: new URLSearchParams({
           code: req.query.code,
           client_id: google.id,
@@ -283,11 +278,11 @@ export async function authRoutes(app: App, deps: Deps) {
           grant_type: 'authorization_code',
           code_verifier: verifier,
         }),
-      })
-      if (!res.ok) return fail('google')
+      }).catch(() => undefined)
+      if (!res?.ok) return fail('google')
       // Straight from Google's token endpoint over TLS, so the signature check
       // may be skipped (OIDC Core 3.1.3.7); the claims are still checked.
-      const idToken = String(((await res.json()) as { id_token?: unknown }).id_token ?? '')
+      const idToken = String(((await res.json().catch(() => ({}))) as { id_token?: unknown }).id_token ?? '')
       const claims = z
         .object({
           iss: z.enum(['https://accounts.google.com', 'accounts.google.com']),
@@ -306,7 +301,7 @@ export async function authRoutes(app: App, deps: Deps) {
       const { sub, email, name } = claims.data
       const me = (await accountOf(db, eq(users.googleSub, sub))) ?? (await createAccount(db, { email, googleSub: sub, name }))
       if (!me) return fail('email_taken')
-      await startSession(reply, me)
+      await startSession(req, reply, me)
       return reply.redirect('/')
     },
   )

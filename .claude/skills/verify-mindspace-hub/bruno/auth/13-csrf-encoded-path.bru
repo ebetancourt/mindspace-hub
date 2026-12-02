@@ -1,0 +1,27 @@
+meta {
+  name: Sign up through a percent-encoded path, without CSRF
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/%761/auth/sign-up
+  body: json
+  auth: none
+}
+
+body:json {
+  { "email": "bruno-encoded-{{csrf}}@example.com", "password": "correct horse battery" }
+}
+
+docs {
+  The router decodes /%761/ to /v1/, so the CSRF check must not depend on
+  the raw path.
+}
+
+tests {
+  test("403 csrf", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody()).to.eql({ error: "csrf" });
+  });
+}

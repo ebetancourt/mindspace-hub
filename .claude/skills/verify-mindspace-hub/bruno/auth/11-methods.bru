@@ -1,0 +1,18 @@
+meta {
+  name: Sign-in methods
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/v1/auth/methods
+  body: none
+  auth: none
+}
+
+tests {
+  test("no Google sign-in client on the verify instance", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.eql({ google: false });
+  });
+}

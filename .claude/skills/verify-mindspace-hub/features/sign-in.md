@@ -48,8 +48,11 @@ HTTP: `verify.sh bru auth` runs `bruno/auth/` in order:
 8. a wrong password (401)
 9. a missing CSRF header (403)
 10. the rate limit (429)
+11. `GET /v1/auth/methods` (`google: false`)
+12. `GET /v1/auth/google` without a client (404)
+13. a percent-encoded path (`/%761/…`) without CSRF (403)
 
-It should report 10 requests and 12 tests passing.
+It should report 13 requests and 15 tests passing.
 
 Web: the full drive. It signs up through the form, reloads, signs out, sees the wrong-password error, and signs back in.
 

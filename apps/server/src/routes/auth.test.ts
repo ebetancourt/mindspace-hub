@@ -1,29 +1,36 @@
 // Sign-up, sign-in, sessions, CSRF and rate limits against the real database,
-// as the app role. Needs DATABASE_URL (docker compose up -d && pnpm db:migrate).
+// as the app role, with Redis for the rate limits. Needs DATABASE_URL and
+// REDIS_URL (docker compose up -d && pnpm db:migrate).
 import { createDb, schema } from '@mindspace-hub/db'
 import { eq, inArray } from 'drizzle-orm'
+import { Redis } from 'ioredis'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
 import { buildApp, type App } from '../app.ts'
 import { GOOGLE_TOKEN } from './auth.ts'
 
 const url = process.env.DATABASE_URL
+const redisUrl = process.env.REDIS_URL
 const run = `${Date.now()}`
+// Rate-limit windows outlive a run, so each run limits its own IPs.
+const ip = (n: number) => `10.${(Date.now() / 1000) & 255}.${n}.${Math.floor(Math.random() * 250)}`
 const email = (who: string) => `${who}-${run}@example.com`
 const password = 'correct horse battery'
 
-describe.skipIf(!url)('auth', { timeout: 60_000 }, () => {
+describe.skipIf(!url || !redisUrl)('auth', { timeout: 60_000 }, () => {
   const db = createDb(url!)
+  const redis = new Redis(redisUrl!)
   let app: App
   let csrf: string
+  const defaultIp = ip(0)
 
   /** A browser: carries the csrf cookie and header, plus a session once signed in. */
-  const post = (path: string, body?: object, session?: string, headers: Record<string, string> = { 'x-csrf-token': csrf }, remoteAddress = '127.0.0.1') =>
+  const post = (path: string, body?: object, session?: string, headers: Record<string, string> = { 'x-csrf-token': csrf }, remoteAddress = defaultIp) =>
     app.inject({ method: 'POST', url: path, remoteAddress, ...(body && { payload: body }), headers, cookies: { msh_csrf: csrf, ...(session && { msh_session: session }) } })
   const me = (session?: string, headers = {}) => app.inject({ url: '/v1/me', headers, cookies: session ? { msh_session: session } : {} })
   const sessionCookie = (res: { cookies: { name: string; value: string }[] }) => res.cookies.find((c) => c.name === 'msh_session')?.value
 
   beforeAll(async () => {
-    app = await buildApp({}, { db, env: { PUBLIC_URL: 'http://localhost:5173', MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: 'test-client', MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: 'test-secret' } })
+    app = await buildApp({}, { db, redis, env: { PUBLIC_URL: 'http://localhost:5173', MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: 'test-client', MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: 'test-secret' } })
     const first = await me()
     csrf = first.cookies.find((c) => c.name === 'msh_csrf')!.value
   })
@@ -35,6 +42,7 @@ describe.skipIf(!url)('auth', { timeout: 60_000 }, () => {
     if (mine.length) await db.delete(schema.users).where(inArray(schema.users.id, mine.map((u) => u.id)))
     await app.close()
     await db.$client.end()
+    redis.disconnect()
   })
 
   test('sign-up creates exactly one user, workspace and owner membership, and signs in', async () => {
@@ -82,6 +90,9 @@ describe.skipIf(!url)('auth', { timeout: 60_000 }, () => {
     expect(none.json()).toEqual({ error: 'csrf' })
     const wrong = await post('/v1/auth/sign-up', { email: email('bob'), password }, undefined, { 'x-csrf-token': 'x'.repeat(csrf.length) })
     expect(wrong.statusCode).toBe(403)
+    // The router decodes paths, so an encoded one must not dodge the check.
+    const encoded = await post('/%761/auth/sign-up', { email: email('bob'), password }, undefined, {})
+    expect(encoded.statusCode).toBe(403)
     expect(await db.select().from(schema.users).where(eq(schema.users.email, email('bob')))).toEqual([])
   })
 
@@ -107,20 +118,30 @@ describe.skipIf(!url)('auth', { timeout: 60_000 }, () => {
     expect((await me(s)).statusCode).toBe(401)
   })
 
+  test('signing in again replaces the browser\'s session; a bearer sign-out leaves the cookie alone', async () => {
+    const first = sessionCookie(await post('/v1/auth/sign-in', { email: email('ada'), password }))
+    const second = sessionCookie(await post('/v1/auth/sign-in', { email: email('ada'), password }, first))
+    expect((await me(first)).statusCode).toBe(401)
+    expect((await me(second)).statusCode).toBe(200)
+    expect((await post('/v1/auth/sign-out', undefined, second, { authorization: 'Bearer x' })).statusCode).toBe(204)
+    expect((await me(second)).statusCode).toBe(200)
+  })
+
   test('sign-in trips the rate limit after 10 attempts a minute, per IP and per email', async () => {
     await post('/v1/auth/sign-up', { email: email('rate'), password })
     const signIn = (who: string, pw: string, ip: string) => post('/v1/auth/sign-in', { email: email(who), password: pw }, undefined, undefined, ip)
     const codes: number[] = []
-    for (let i = 0; i < 11; i++) codes.push((await signIn('rate', 'wrong password', '10.0.0.1')).statusCode)
+    const [a, b, c] = [ip(1), ip(2), ip(3)]
+    for (let i = 0; i < 11; i++) codes.push((await signIn('rate', 'wrong password', a)).statusCode)
     expect(codes).toEqual([...Array(10).fill(401), 429])
     // The email stays limited from another IP, even with the right password.
-    const res = await signIn('rate', password, '10.0.0.2')
+    const res = await signIn('rate', password, b)
     expect(res.statusCode).toBe(429)
     expect(res.json()).toEqual({ error: 'rate_limited' })
     expect(res.headers['retry-after']).toBe('60')
     // The IP stays limited for other emails.
-    expect((await signIn('ada', password, '10.0.0.1')).statusCode).toBe(429)
-    expect((await signIn('ada', password, '10.0.0.3')).statusCode).toBe(200)
+    expect((await signIn('ada', password, a)).statusCode).toBe(429)
+    expect((await signIn('ada', password, c)).statusCode).toBe(200)
   })
 
   describe('Google sign-in', () => {

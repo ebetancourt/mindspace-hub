@@ -14,8 +14,8 @@ import { healthRoutes } from './routes/health.ts'
 
 export type Deps = {
   db: Db
-  /** Shared rate-limit counts. Without it the counts are per process (tests). */
-  redis?: Redis
+  /** Rate-limit counts, shared by every API instance. */
+  redis: Redis
   env: Pick<Env, 'PUBLIC_URL' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET'>
 }
 
