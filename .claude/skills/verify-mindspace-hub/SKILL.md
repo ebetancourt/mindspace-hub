@@ -82,7 +82,7 @@ Write a new request for every new route: `meta`, the request block, and a `tests
 
 ```sh
 $V browse <<'PY'
-sign_in()                      # every page but /sign-in needs a session
+sign_in()                      # every page but /sign-in and /sign-up needs a session
 until("document.querySelector('h1')?.textContent", "Connections", 15)
 click_button("Connect Google")
 print(page_info())

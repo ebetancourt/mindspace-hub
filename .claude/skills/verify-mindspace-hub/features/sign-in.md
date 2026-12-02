@@ -8,7 +8,7 @@ A person creates an account with an email and password, or with Google. The acco
   - `POST /v1/auth/sign-up` `{email, password}`:
     - **201** returns `{user, workspace}` and sets the session cookie. The new workspace is named "My workspace".
     - **409** `email_taken`. The email is lowercased first, so a different case is still taken.
-    - **400** for an invalid email or a password outside 8 to 256 characters.
+    - **400** for an invalid email (or one over 254 characters) or a password outside 8 to 256 characters.
   - `POST /v1/auth/sign-in` `{email, password}`: **200** `{user, workspace}` with a new session cookie, or **401** `invalid_credentials`. An unknown email and a wrong password look the same.
   - `POST /v1/auth/sign-out`: **204**. It deletes the session row and clears the cookie.
   - `GET /v1/me`: **200** `{user: {id, email, name}, workspace: {id, name}}`, or **401** `unauthenticated`. A request with an `Authorization` header is never authenticated by the cookie.
