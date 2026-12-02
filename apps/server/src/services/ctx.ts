@@ -3,7 +3,7 @@
 import type { Db } from '@mindspace-hub/db'
 import { schema, withTenant } from '@mindspace-hub/db'
 import type { Connector, Ctx } from '@mindspace-hub/sdk'
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import type { Secrets } from './secrets.ts'
 
 /** What `credentials.ciphertext` decrypts to. OAuth: tokens. API key: the connect form's fields. */
@@ -40,18 +40,19 @@ async function loadSecret({ db, secrets }: CtxDeps, connector: Connector, conn: 
     if (!expired(row)) return { secret: secrets.decrypt(row) }
 
     // Serialize refreshes: the first caller exchanges, the rest wait here and then see a fresh row.
-    // Waiters give up rather than pin a pool connection behind a slow token endpoint.
+    // Bounds each wait behind a slow token endpoint (per lock attempt, not in total).
     await tx.execute(sql`set local lock_timeout = '15s'`)
     const [locked] = await tx.select().from(schema.credentials).where(where).for('update')
     if (!locked) throw new Error(`no credential for connection ${conn.id}`)
     const current = secrets.decrypt(locked) as OAuthSecret
     if (!expired(locked)) return { secret: current }
     // A caller queued behind a rejected refresh must not exchange the dead token again.
-    const [{ status, lastError } = { status: 'active', lastError: null }] = await tx
+    const [connRow] = await tx
       .select({ status: schema.connections.status, lastError: schema.connections.lastError })
       .from(schema.connections)
       .where(eq(schema.connections.id, conn.id))
-    if (status === 'needs_reconnect' || status === 'disabled') return { error: lastError ?? `connection is ${status}` }
+    if (!connRow) throw new Error(`no connection ${conn.id}`)
+    if (connRow.status === 'needs_reconnect' || connRow.status === 'disabled') return { error: connRow.lastError ?? `connection is ${connRow.status}` }
 
     const refreshed = await refresh(connector, current)
     if ('error' in refreshed) {
@@ -59,7 +60,7 @@ async function loadSecret({ db, secrets }: CtxDeps, connector: Connector, conn: 
       await tx
         .update(schema.connections)
         .set({ status: 'needs_reconnect', lastError: refreshed.error })
-        .where(eq(schema.connections.id, conn.id))
+        .where(and(eq(schema.connections.id, conn.id), eq(schema.connections.status, 'active'))) // never undo a concurrent disable
       return refreshed
     }
     await tx
@@ -95,7 +96,7 @@ async function refresh(connector: Connector, current: OAuthSecret): Promise<Refr
     redirect: 'error',
     signal: AbortSignal.timeout(10_000),
   })
-  const json = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string }
+  const json = ((await res.json().catch(() => null)) ?? {}) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string }
   if (json.error === 'invalid_grant') return { error: 'refresh token rejected (invalid_grant): connect the account again' }
   if (!res.ok || !json.access_token) throw new Error(`${connector.id}: token refresh failed with ${res.status} ${json.error ?? ''}`.trim())
   return {
@@ -147,7 +148,7 @@ function signedCtx(connector: Connector, secret: unknown, conn: ConnectionRef): 
 /** Relative URLs append to baseUrl (keeping its path). Credentials only travel over https, or plain http to loopback. */
 function resolve(connector: Connector, url: string): URL {
   let target: URL
-  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) target = new URL(url)
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) target = new URL(url)
   else if (connector.baseUrl) target = new URL(connector.baseUrl.replace(/\/$/, '') + (url.startsWith('/') ? url : `/${url}`))
   else throw new Error(`${connector.id}: relative URL ${url} but no baseUrl`)
   return credentialSafe(connector, target)
