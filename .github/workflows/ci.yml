@@ -51,7 +51,7 @@ jobs:
         with:
           node-version-file: .node-version
           cache: pnpm
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.3.3  # astral publishes no floating major tag
       - run: pnpm install --frozen-lockfile
       - name: Install tmux and lsof
         run: command -v tmux >/dev/null && command -v lsof >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq tmux lsof; }
