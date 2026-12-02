@@ -70,7 +70,8 @@ export function mergeState(current: StorageState, before: StorageState, after: S
 /** Playwright appends a call log to its errors, and for an HTTP request that log lists the headers, Cookie
  * included. Connector code sees only the first line. */
 function scrub(connectorId: string, e: unknown): Error {
-  return new Error(`${connectorId}: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]}`)
+  const line = (e instanceof Error ? e.message : String(e)).split('\n')[0]!
+  return new Error(line.startsWith(`${connectorId}: `) ? line : `${connectorId}: ${line}`)
 }
 const scrubbed =
   <A extends unknown[], R>(connectorId: string, f: (...a: A) => Promise<R>) =>
@@ -119,7 +120,7 @@ export function sessionCtx(o: SessionOptions): Pick<Ctx, 'fetch' | 'browser'> & 
         .fetch(req.url, { method: req.method, headers: Object.fromEntries(req.headers), data: body, maxRedirects: 0, timeout: TIMEOUT_MS })
         .catch((e: unknown) => Promise.reject(scrub(connectorId, e)))
       const status = res.status()
-      const payload = [101, 204, 205, 304].includes(status) ? null : new Uint8Array(await res.body())
+      const payload = [204, 205, 304].includes(status) ? null : new Uint8Array(await res.body())
       await persist(before, await api.storageState())
       const headers = new Headers()
       // Set-Cookie is the credential. The body is already decoded, so its encoding and length no longer apply.
@@ -138,7 +139,10 @@ export function sessionCtx(o: SessionOptions): Pick<Ctx, 'fetch' | 'browser'> & 
         if (!o.browserWsUrl) throw new Error(`${connectorId}: BROWSER_WS_URL is not set`)
         const browser = await chromium.connect(o.browserWsUrl, { timeout: TIMEOUT_MS })
         let timer: NodeJS.Timeout | undefined
-        try {
+        const timeout = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`${connectorId}: ctx.browser took longer than ${CALL_TIMEOUT_MS / 1000}s`)), CALL_TIMEOUT_MS)
+        })
+        const run = async () => {
           const context = await browser.newContext({ storageState: state })
           context.setDefaultTimeout(TIMEOUT_MS)
           // Top-level navigations stay on the domains. Subresources (CDNs, fonts) may load from anywhere public.
@@ -149,12 +153,12 @@ export function sessionCtx(o: SessionOptions): Pick<Ctx, 'fetch' | 'browser'> & 
             return (off ? route.abort('blockedbyclient') : route.fallback()).catch(() => {}) // the page may be closing
           })
           const before = await context.storageState()
-          const timeout = new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error(`${connectorId}: ctx.browser took longer than ${CALL_TIMEOUT_MS / 1000}s`)), CALL_TIMEOUT_MS)
-          })
-          const result = await Promise.race([fn(narrow(await context.newPage(), target, auth.domains, connectorId)), timeout])
+          const result = await fn(narrow(await context.newPage(), target, auth.domains, connectorId))
           await persist(before, await context.storageState())
           return result
+        }
+        try {
+          return await Promise.race([run(), timeout])
         } finally {
           clearTimeout(timer)
           await browser.close() // also ends whatever fn is still waiting on
@@ -220,7 +224,9 @@ function narrow(page: Page, target: (url: string) => URL, domains: string[], con
     }),
     json: <T>(urlPrefix: string, trigger: () => Promise<void>) =>
       safe(async () => {
-        const [res] = await Promise.all([page.waitForResponse((r) => r.url().startsWith(urlPrefix)), trigger()])
+        // trigger runs in a .then so a synchronous throw can't orphan waitForResponse (an unhandled rejection).
+        const match = (r: { url(): string }) => r.url().startsWith(urlPrefix) && onDomains(r.url(), domains)
+        const [res] = await Promise.all([page.waitForResponse(match), Promise.resolve().then(trigger)])
         stayOnDomains()
         return (await res.json()) as T
       })(),

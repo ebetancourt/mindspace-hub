@@ -177,6 +177,11 @@ describe.skipIf(!ownerUrl || !appUrl)('session ctx against a fake cookie site (d
       return { keys: Object.keys(page).sort(), proto: Object.getPrototypeOf(page) === Object.prototype, data, out: await page.text('#out') }
     })
     expect(seen).toEqual({ keys: ['click', 'fill', 'goto', 'json', 'text', 'url'], proto: true, data: { user: 'alice', cookie: 'sid=sid-alice' }, out: 'alice' })
+    // A connector bug (trigger throws synchronously) fails the call, not the process.
+    const boom = (() => {
+      throw new Error('boom')
+    }) as () => Promise<void>
+    await expect(ctx.browser((page) => page.json(site.origin, boom))).rejects.toThrow('fake-cookies: boom')
   })
 
   test('a transport error never carries the cookie to connector code', async () => {
