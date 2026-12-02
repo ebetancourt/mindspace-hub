@@ -6,7 +6,7 @@ assert js("document.querySelector('header p').textContent") == "Accounts Mindspa
 assert js("[...document.querySelectorAll('nav[aria-label=Main] a')].map(a => [a.textContent, a.getAttribute('href')])") == [["Connections", "/"], ["Sync activity", "/activity"], ["API tokens", "/tokens"], ["Account", "/account"]]
 assert js("document.querySelector('nav[aria-label=Main] a[aria-current=page]').textContent") == "Connections"
 assert js("[...document.querySelectorAll('main button')].map(b => b.textContent)") == ["Connect Google", "Connect Todoist"]
-assert js("document.querySelector('[data-slot=empty-title]').textContent") == "No connections yet"
+assert js("document.querySelector('[data-slot=empty-title]').textContent") == "No connections yet (deliberately broken)"
 assert js("document.querySelectorAll('[data-slot=card], [role=status]').length") == 0
 for scheme in ("light", "dark"):
     color_scheme(scheme); shot(f"connections-{scheme}")
