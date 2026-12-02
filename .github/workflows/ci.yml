@@ -71,9 +71,9 @@ jobs:
         run: $V up
       - run: $V doctor
       - if: ${{ !cancelled() && steps.up.outcome == 'success' }}
-        run: $V bru
-      - if: ${{ !cancelled() && steps.up.outcome == 'success' }}
         run: $V drive --all
+      - if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        run: $V bru   # after the drives: bruno/auth spends the sign-in rate limit for 60s
       - if: always()
         run: $V down
       - if: always()
