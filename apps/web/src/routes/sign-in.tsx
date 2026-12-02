@@ -13,6 +13,7 @@ const byStatus: Record<number, string> = {
   503: 'Too many people are signing in right now. Try again in a moment.',
 }
 const unreachable = 'Mindspace Hub could not be reached. Try again.'
+byStatus[502] = byStatus[504] = unreachable // a proxy in front of a stopped API
 /** The API answered, but with a status we have no message for. */
 const failed = (status: number) => `Mindspace Hub couldn't finish that (error ${status}). Try again.`
 /** Set by the Google callback's redirect. */

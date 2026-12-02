@@ -55,7 +55,7 @@ export function SignInPage({ mode, onSubmit, error, pending, googleHref, switchH
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="email">Email</FieldLabel>
-                <Input id="email" name="email" type="email" autoComplete="email" required />
+                <Input id="email" name="email" type="email" autoComplete="email" required maxLength={254} />
               </Field>
               <Field>
                 <FieldLabel htmlFor="password">Password</FieldLabel>

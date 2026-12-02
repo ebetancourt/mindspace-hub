@@ -29,10 +29,10 @@ A person creates an account with an email and password, or with Google. The acco
     - "An account with this email already exists. Sign in instead." (409)
     - "Too many attempts. Try again in a minute." (429)
     - "Too many people are signing in right now. Try again in a moment." (503)
-    - "Enter a full email address, like name@example.com, and a password of 8 to 256 characters." (400). The form's `type=email` accepts addresses the API refuses, such as `me@localhost`; the password field has `maxLength=256`.
+    - "Enter a full email address, like name@example.com, and a password of 8 to 256 characters." (400). The form's `type=email` accepts addresses the API refuses, such as `me@localhost`; the email field has `maxLength=254` and the password field `maxLength=256`, which truncates a longer typed or pasted value (a script-filled one still gets the 400).
     - the Google `?error=` messages, which you can open directly, e.g. `/sign-in?error=email_taken`
     - any other status: "Mindspace Hub couldn't finish that (error <status>). Try again."
-    - no answer at all (a network error): "Mindspace Hub could not be reached. Try again."
+    - no answer at all (a network error), or 502 or 504 from a proxy in front of a stopped API: "Mindspace Hub could not be reached. Try again."
 - **Passwords:** scrypt, stored as `scrypt$131072$8$1$<salt>$<key>`. At most 4 hash at once per process; beyond that the answer is **503**.
 
 ## How to get to it (user POV)
