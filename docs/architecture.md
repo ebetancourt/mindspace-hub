@@ -101,7 +101,7 @@ Only types are generated; the runtime is two small libraries. Because connector 
 
 ## Secrets
 
-Provider credentials are encrypted with AES-256-GCM under `SECRETS_KEY`. Each row stores `key_version`, so rotation is: add the new key, re-encrypt rows lazily or in a job, then retire the old key. The key comes from the environment locally and from a KMS in production.
+Provider credentials are encrypted with AES-256-GCM under `SECRETS_KEY`. Each row stores `key_version`, so rotation is: make the new key current (`SECRETS_KEY`, `SECRETS_KEY_VERSION`) and move the old one to `SECRETS_KEYS_PREVIOUS` (`version:base64,…`), re-encrypt rows lazily or in a job, then retire the old key. The code is `apps/server/src/services/secrets.ts`. The key comes from the environment locally and from a KMS in production.
 
 ## Local development
 

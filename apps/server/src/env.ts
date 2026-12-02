@@ -1,7 +1,30 @@
 import { z } from 'zod'
 
+const key = z.base64().refine((k) => Buffer.from(k, 'base64').length === 32, '32 bytes, base64')
+/** credentials.key_version is a Postgres integer. */
+const keyVersion = z.number().int().min(1).max(2 ** 31 - 1)
+
+/** `version:base64,…`: retired keys that still decrypt rows written under them. */
+const previousKeys = z
+  .string()
+  .default('')
+  .transform((s, ctx) => {
+    const keys = new Map<number, Buffer>()
+    for (const [i, entry] of s.split(',').filter((e) => e.trim()).entries()) {
+      const [, v = '', k = ''] = /^\s*(\d+):(\S*)\s*$/.exec(entry) ?? []
+      const version = Number(v)
+      if (!keyVersion.safeParse(version).success || !key.safeParse(k).success || keys.has(version)) {
+        // Never echo the entry: a malformed one may be a bare key.
+        ctx.addIssue({ code: 'custom', message: `entry ${i + 1} is bad: want version:base64 with a unique version and a 32-byte key` })
+        return z.NEVER
+      }
+      keys.set(version, Buffer.from(k, 'base64'))
+    }
+    return keys
+  })
+
 /** Parsed once at process start; a missing variable fails fast with its name. */
-export const loadEnv = () =>
+export const loadEnv = (source: NodeJS.ProcessEnv = process.env) =>
   z
     .object({
       DATABASE_URL: z.url(),
@@ -10,9 +33,14 @@ export const loadEnv = () =>
       /** 127.0.0.1 locally; 0.0.0.0 in a container. */
       HOST: z.string().default('127.0.0.1'),
       PUBLIC_URL: z.url(),
-      SECRETS_KEY: z.base64().refine((k) => Buffer.from(k, 'base64').length === 32, '32 bytes, base64'),
-      SECRETS_KEY_VERSION: z.coerce.number().int().positive(),
+      SECRETS_KEY: key,
+      SECRETS_KEY_VERSION: z.coerce.number().pipe(keyVersion),
+      SECRETS_KEYS_PREVIOUS: previousKeys,
     })
-    .parse(process.env)
+    .refine((e) => !e.SECRETS_KEYS_PREVIOUS.has(e.SECRETS_KEY_VERSION), {
+      path: ['SECRETS_KEYS_PREVIOUS'],
+      message: 'must not repeat SECRETS_KEY_VERSION',
+    })
+    .parse(source)
 
 export type Env = ReturnType<typeof loadEnv>
