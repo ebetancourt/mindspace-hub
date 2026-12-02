@@ -14,6 +14,7 @@ export function RequireSession({ children }: { children: ReactNode }) {
 }
 
 export async function signOut() {
-  await api.fetch.POST('/v1/auth/sign-out')
+  const res = await api.fetch.POST('/v1/auth/sign-out').catch(() => undefined)
+  if (!res?.response.ok) return alert('Sign-out did not finish. Try again in a minute.')
   location.assign('/sign-in') // a full load drops every cached query
 }

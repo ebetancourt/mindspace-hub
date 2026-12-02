@@ -90,6 +90,8 @@ describe.skipIf(!url || !redisUrl)('auth', { timeout: 60_000 }, () => {
     expect(none.json()).toEqual({ error: 'csrf' })
     const wrong = await post('/v1/auth/sign-up', { email: email('bob'), password }, undefined, { 'x-csrf-token': 'x'.repeat(csrf.length) })
     expect(wrong.statusCode).toBe(403)
+    const nonAscii = await post('/v1/auth/sign-up', { email: email('bob'), password }, undefined, { 'x-csrf-token': 'é'.repeat(csrf.length) })
+    expect(nonAscii.statusCode).toBe(403) // not a 500 from timingSafeEqual's length check
     // The router decodes paths, so an encoded one must not dodge the check.
     const encoded = await post('/%761/auth/sign-up', { email: email('bob'), password }, undefined, {})
     expect(encoded.statusCode).toBe(403)
@@ -169,7 +171,7 @@ describe.skipIf(!url || !redisUrl)('auth', { timeout: 60_000 }, () => {
       const cookie = start.cookies.find((c) => c.name === 'msh_google')!.value
       const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ id_token: idToken(claims(to.searchParams.get('nonce')!, over)) }))
       try {
-        const back = await app.inject({ url: `/v1/auth/google/callback?code=abc&state=${state ?? to.searchParams.get('state')}`, cookies: { msh_google: cookie } })
+        const back = await app.inject({ url: `/v1/auth/google/callback?code=abc&state=${state ?? to.searchParams.get('state')}`, remoteAddress: defaultIp, cookies: { msh_google: cookie } })
         return { back, calls: [...fetch.mock.calls] } // mockRestore clears them
       } finally {
         fetch.mockRestore()

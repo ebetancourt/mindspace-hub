@@ -3,7 +3,7 @@ import { createApi } from '@mindspace-hub/client'
 export const api = createApi()
 
 // Double-submit CSRF (ADR 0006): every state-changing request echoes the csrf
-// cookie, which the API sets on the first /v1 request.
+// cookie, which the API sets on any request without an Authorization header.
 api.fetch.use({
   onRequest({ request }) {
     if (request.method === 'GET') return

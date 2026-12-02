@@ -16,14 +16,14 @@ A person creates an account with an email and password, or with Google. The acco
   - `GET /v1/auth/google` → Google → `GET /v1/auth/google/callback` → `/`. On failure it redirects to `/sign-in?error=google`, or to `/sign-in?error=email_taken` when the email already has an account. There is no account linking in v0. Both routes answer **404** `not_configured` without a sign-in client.
 - **Cookies:**
   - `msh_session` is `HttpOnly; SameSite=Lax` and expires after an absolute 30 days. The database stores only its SHA-256, in `sessions.id_hash`.
-  - `msh_csrf` is readable by the page and is set on the first `/v1` request that has no `Authorization` header.
+  - `msh_csrf` is readable by the page and is set on the first request of any path that has no `Authorization` header. The check has no path test, so `/%761/…` (which the router decodes to `/v1/`) is covered too.
   - Over https both cookies are `Secure` and carry the `__Host-` prefix.
 - **CSRF:** every `POST`, `PUT`, `PATCH` or `DELETE` without an `Authorization` header must send `X-CSRF-Token` equal to the `msh_csrf` cookie, or it gets **403** `csrf`. The web client adds the header itself (`apps/web/src/api.ts`).
-- **Rate limits:** each auth `POST` allows 10 a minute per IP, and sign-in also allows 10 a minute per email. Beyond that the answer is **429** `rate_limited` with `Retry-After: 60`. The counts live in Redis under `ratelimit:*`, and each window starts at the first hit. The limits are independent, so an IP over its limit is refused for every email.
+- **Rate limits:** each auth `POST`, and the Google callback, allows 10 a minute per IP, and sign-in also allows 10 a minute per email. Beyond that the answer is **429** `rate_limited` with `Retry-After: 60`. The counts live in Redis under `ratelimit:*`, and each window starts at the first hit. The limits are independent, so an IP over its limit is refused for every email.
 - **Web:**
   - `/sign-in` and `/sign-up` render the `SignInPage` template.
   - Every other route needs a session: signed out redirects to `/sign-in`, and signed in, `/sign-in` redirects to `/`.
-  - The AppShell sidebar shows the signed-in email and a **Sign out** button.
+  - The AppShell sidebar shows the signed-in email and a **Sign out** button. If sign-out fails (for example a 429), an alert says "Sign-out did not finish. Try again in a minute." and the person stays signed in.
   - Error banners (`role=alert`):
     - "That email and password don't match." (401)
     - "An account with this email already exists. Sign in instead." (409)

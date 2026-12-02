@@ -15,7 +15,8 @@ export const GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token'
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('base64url')
 const newToken = () => randomBytes(32).toString('base64url')
-const safeEqual = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
+/** Constant-time; hashing first makes the lengths equal whatever bytes come in. */
+const safeEqual = (a: string, b: string) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
 
 /** Over https every cookie takes the __Host- prefix, so a sibling subdomain cannot plant one. */
 export function cookies(env: Deps['env']) {
@@ -61,7 +62,7 @@ async function verifyPassword(password: string, stored: string | null | undefine
 /** ponytail: fixed window; switch to a sliding window if bursts at the boundary matter. */
 const limiter = (redis: Deps['redis']) => async (key: string, max = 10, windowMs = 60_000) => {
   const [[, n]] = (await redis.multi().incr(`ratelimit:${key}`).pexpire(`ratelimit:${key}`, windowMs, 'NX').exec()) as [[unknown, number]]
-  return n <= max
+  return typeof n === 'number' && n <= max // fail closed on a Redis error
 }
 
 // ---- CSRF: double-submit token on every state-changing cookie request ------
@@ -257,8 +258,9 @@ export async function authRoutes(app: App, deps: Deps) {
         tags,
         summary: 'Google redirects here; signs in and redirects to the app',
         querystring: z.object({ code: z.string().optional(), state: z.string().optional(), error: z.string().optional() }),
-        response: { 404: Err },
+        response: { 404: Err, 429: Err },
       },
+      preHandler: limit(), // each call spends a request to Google with our client secret
     },
     async (req, reply) => {
       if (!google) return reply.code(404).send({ error: 'not_configured' })
