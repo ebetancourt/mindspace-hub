@@ -63,7 +63,7 @@ export function AccountPage({ account, onSave, onDelete, pending, notice, user }
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="workspaceName">Workspace name</FieldLabel>
-                  <Input id="workspaceName" name="workspaceName" required maxLength={100} defaultValue={account.workspaceName} />
+                  <Input id="workspaceName" name="workspaceName" required pattern=".*\S.*" maxLength={100} defaultValue={account.workspaceName} />
                 </Field>
               </FieldGroup>
             </CardContent>

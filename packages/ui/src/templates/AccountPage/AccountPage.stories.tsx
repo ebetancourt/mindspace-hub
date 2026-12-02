@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, screen, userEvent, within } from 'storybook/test'
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test'
 import { AccountPage } from './AccountPage.tsx'
 
 const meta = {
@@ -34,6 +34,15 @@ export const Saved: Story = { args: { notice: { tone: 'ok', text: 'Changes saved
 export const SaveFailed: Story = { args: { notice: { tone: 'error', text: "Your changes weren't saved. Try again." } } }
 
 export const Pending: Story = { args: { pending: true } }
+
+/** Stops with the dialog open, so axe checks it in both themes. */
+export const DeleteDialog: Story = {
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Delete account' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete your account?' })
+    await waitFor(() => expect(dialog).toBeVisible())
+  },
+}
 
 export const ConfirmDelete: Story = {
   play: async ({ args, canvasElement }) => {

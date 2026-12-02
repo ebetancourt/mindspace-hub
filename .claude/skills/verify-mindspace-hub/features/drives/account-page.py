@@ -29,6 +29,7 @@ assert js("document.querySelector('#name').value") == "Ada Lovelace"
 # Delete: Keep account closes the dialog; confirming deletes and signs out.
 click_button("Delete account")
 until("document.querySelector('[role=alertdialog]')?.textContent.includes('Delete your account?')", True, 5)
+until("document.querySelector('[role=alertdialog]').getAnimations({subtree: true}).length", 0, 5)   # opened, not mid-fade
 shot("account-confirm-delete")
 click_button("Keep account")
 until("!!document.querySelector('[role=alertdialog]')", False, 5)

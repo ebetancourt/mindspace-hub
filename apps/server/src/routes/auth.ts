@@ -261,6 +261,8 @@ export async function authRoutes(app: App, deps: Deps) {
       const id = me.user.id
       await db.transaction(async (tx) => {
         // Workspaces with no other member go too; their tenant rows cascade.
+        // ponytail: a shared workspace can lose its last owner, and upstream grants aren't revoked;
+        // #27 (roles) and #7/#8 (connections) must handle both.
         const others = tx.select({ w: memberships.workspaceId }).from(memberships).where(ne(memberships.userId, id))
         const solo = tx.select({ w: memberships.workspaceId }).from(memberships).where(and(eq(memberships.userId, id), notInArray(memberships.workspaceId, others)))
         await tx.delete(workspaces).where(inArray(workspaces.id, solo))

@@ -160,6 +160,7 @@ describe.skipIf(!url || !redisUrl)('auth', { timeout: 60_000 }, () => {
     expect((await account('PATCH', s, { name: '' })).json()).toMatchObject({ user: { name: null }, workspace: { name: 'Analytical engine' } })
     expect((await account('PATCH', s, { workspaceName: '   ' })).statusCode).toBe(400)
     expect((await account('PATCH', s, { workspaceName: 'x'.repeat(101) })).statusCode).toBe(400)
+    expect((await account('PATCH', s, { name: 'x'.repeat(101) })).statusCode).toBe(400)
     expect((await account('PATCH', undefined, { name: 'x' })).statusCode).toBe(401)
     expect((await account('PATCH', s, { name: 'x' }, {})).statusCode).toBe(403) // CSRF
   })

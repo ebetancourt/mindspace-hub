@@ -14,7 +14,7 @@ export function AccountRoute() {
     setState({ pending: true })
     const res = await api.fetch.PATCH('/v1/me', { body }).catch(() => undefined)
     if (!res?.data) return setState({ notice: { tone: 'error', text: "Your changes weren't saved. Try again." } })
-    queryClient.setQueryData(['get', '/v1/me', {}], res.data) // the shell shows the new workspace name at once
+    queryClient.setQueryData(api.query.queryOptions('get', '/v1/me', {}).queryKey, res.data) // the shell shows the new workspace name at once
     setState({ notice: { tone: 'ok', text: 'Changes saved.' } })
   }
 
