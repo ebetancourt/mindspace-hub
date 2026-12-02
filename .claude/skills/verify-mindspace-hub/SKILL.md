@@ -74,7 +74,7 @@ $V bru connectors           # one folder
 $V bru gateway/unknown-route.bru
 ```
 
-The harness passes this instance's `baseUrl` over the `verify` environment. Results go to `bruno-<path>.json`, `bruno-<path>.xml` (JUnit) and `bruno-<path>.log` (`bruno-all.*` for the whole collection), so separate runs don't overwrite each other. A failing `tests {}` block exits 1, and a mistyped path exits non-zero (5).
+The harness passes this instance's `baseUrl` and `pgContainer` over the `verify` environment, runs Bruno's **developer sandbox** (so a script may `require('child_process')`, whitelisted in `bruno.json`, to seed rows with `docker exec … psql` as the owner role) and **disables Bruno's cookie jar**: every request sends its cookies in a `Cookie` header, as a browser would. Results go to `bruno-<path>.json`, `bruno-<path>.xml` (JUnit) and `bruno-<path>.log` (`bruno-all.*` for the whole collection), so separate runs don't overwrite each other. A failing `tests {}` block exits 1, and a mistyped path exits non-zero (5).
 
 To check a deployed HTTPS instance, add `bruno/environments/<name>.bru` with its `baseUrl`, plus a `token` var holding an API token from that instance (the `gateway` and `tokens` folders make their own on the verify instance). Then run `cd bruno && pnpm dlx @usebruno/cli@4.4.0 run -r --env <name>`. Use `--cacert` for a private CA.
 
@@ -103,6 +103,7 @@ browser-use runs the script against this instance's Chromium (`BU_CDP_URL`, daem
 - `shot(name)`: saves `<name>.png` to the evidence directory.
 - `open_storybook(story_id, theme)`: opens one story in this instance's Storybook (:6106 plus the offset), first starting it in a `storybook` tmux window (log `storybook.log`) if it isn't up. Its theme comes from the toolbar global, not `color_scheme()`.
 - `dismiss_dialog()`
+- `psql(sql)`: runs SQL in this instance's Postgres as the owner role (it bypasses RLS) and returns the rows as tab-separated lines. Use it to seed fixtures and check side effects, never in place of a user action.
 - `sign_in(email=None, password=PASSWORD)`: signs up a fresh account through the form and waits for Connections. Every route except `/sign-in` and `/sign-up` needs a session, so drives start with it. It returns the email.
 - the constants `WEB`, `API`, `EVIDENCE` and `PASSWORD` (what `sign_in()` signs up with).
 

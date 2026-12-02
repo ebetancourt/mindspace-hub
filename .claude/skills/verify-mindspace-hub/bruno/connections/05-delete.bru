@@ -1,0 +1,31 @@
+meta {
+  name: Disconnect with Confirm, cascading credential and sync rows
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/v1/connections/{{todoistConn}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  X-CSRF-Token: {{csrf}}
+  Confirm: true
+}
+
+tests {
+  test("204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+  test("the connection, its credential and its sync rows are gone", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    const id = bru.getVar('todoistConn');
+    for (const t of ['connections where id', 'credentials where connection_id', 'sync_state where connection_id', 'sync_runs where connection_id']) {
+      expect(sql(`select count(*) from ${t} = '${id}'`), t).to.equal('0');
+    }
+    expect(sql(`select count(*) from connections where id = '${bru.getVar('googleConn')}'`)).to.equal('1');
+  });
+}

@@ -8,6 +8,7 @@ import { validateConnector } from '@mindspace-hub/sdk'
 import type { Redis } from 'ioredis'
 import type { Env } from './env.ts'
 import { authRoutes, csrfProtection } from './routes/auth.ts'
+import { connectionRoutes } from './routes/connections.ts'
 import { connectorRoutes } from './routes/connectors.ts'
 import { gatewayRoutes } from './routes/gateway.ts'
 import { healthRoutes } from './routes/health.ts'
@@ -44,6 +45,7 @@ export async function buildApp(opts: FastifyServerOptions, deps: Deps) {
   await app.register(authRoutes, deps)
   await app.register(connectorRoutes)
   await app.register(tokenRoutes, deps)
+  await app.register(connectionRoutes, deps)
   await app.register(gatewayRoutes, deps)
   return app
 }

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { fn } from 'storybook/test'
+import { expect, fn, screen, userEvent, waitFor } from 'storybook/test'
 import { ConnectionsPage, type ConnectionView } from './ConnectionsPage.tsx'
 
 const google: ConnectionView = {
@@ -24,6 +24,7 @@ const meta = {
     onConnect: fn(),
     onReconnect: fn(),
     onDisconnect: fn(),
+    onRename: fn(),
     onSync: fn(),
     user: { email: 'ada@example.com', workspace: 'My workspace', onSignOut: fn() },
   },
@@ -64,3 +65,42 @@ export const Paused: Story = {
 }
 
 export const Empty: Story = {}
+
+export const Paused: Story = {
+  args: { connections: [{ ...google, status: 'disabled', detail: 'Paused by you.' }] },
+}
+
+export const Loading: Story = { args: { loading: true } }
+
+export const LoadFailed: Story = { args: { error: 'Connections could not be loaded. Reload the page to try again.' } }
+
+/** Rename: the dialog prefills the label; saving a new one calls onRename. */
+export const Rename: Story = {
+  args: Healthy.args,
+  play: async ({ args }) => {
+    await userEvent.click(screen.getByRole('button', { name: 'Rename Google · Personal (ada@example.com)' }))
+    const input = await screen.findByLabelText('Label')
+    await expect(input).toHaveValue('Personal')
+    await userEvent.clear(input)
+    await userEvent.type(input, 'Home')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await expect(args.onRename).toHaveBeenCalledWith('1', 'Home')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  },
+}
+
+/** Disconnect asks first: Cancel does nothing, confirming calls onDisconnect. */
+export const Disconnect: Story = {
+  args: Healthy.args,
+  play: async ({ args }) => {
+    const open = () => userEvent.click(screen.getByRole('button', { name: 'Disconnect Google · Personal (ada@example.com)' }))
+    await open()
+    await screen.findByRole('alertdialog', { name: 'Disconnect Google · Personal (ada@example.com)?' })
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    await expect(args.onDisconnect).not.toHaveBeenCalled()
+    await open()
+    await userEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
+    await expect(args.onDisconnect).toHaveBeenCalledWith('1')
+  },
+}

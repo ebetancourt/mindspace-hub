@@ -1,6 +1,11 @@
-# Connections page
+# Connections page and API
 
-This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It shows the accounts the workspace has connected, and buttons to connect more.
+This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It shows the accounts the workspace has connected, and buttons to connect more. A person can label (rename) and disconnect each one. Behind it is the Connections API (#7):
+
+- `GET /v1/connections`: `{connections: [{id, connectorId, displayName, label, status, lastSyncAt, lastError, createdAt}]}`, oldest first. No credential fields.
+- `PATCH /v1/connections/{id}` `{label}`: sets the label, trimmed, at most 100 characters; `null` or blank clears it. Returns the connection.
+- `DELETE /v1/connections/{id}` with the header `Confirm: true`: 204. It deletes the credential, sync state, sync runs and records with it (`ON DELETE CASCADE`). Without the header: 400 `confirmation_required`.
+- All three need a session cookie (401 `unauthenticated` otherwise; bearer tokens arrive with #9) and run under `withTenant` with the session's workspace. Another workspace's id is 404 `not_found`, never 403. PATCH and DELETE also need the CSRF header (403 `csrf`).
 
 ## Sub-features
 
@@ -14,13 +19,18 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
   - an `h1` reading "Connections"
   - the description "Accounts Mindspace Hub syncs for you. Connect as many accounts of each type as you need."
   - one **Connect {name}** button per catalogue entry from `GET /v1/connectors`, in registry order
+- **Loading:** "Loading connections…" (`role="status"`) until both `GET /v1/connectors` and `GET /v1/connections` answer.
+- **Load error:** if either fails (after react-query's 3 retries, about 7 seconds), a `role="alert"` banner "Connections could not be loaded. Reload the page to try again." and no empty state.
 - **Empty state:** "No connections yet" (`[data-slot=empty-title]`) and "Connect an account to start syncing it."
-- **With connections** (only in Storybook today; the route passes `connections={[]}` until #7):
-  - one card per account: an `h2` title "Name · Label" (just "Name" without a label), the account, and a status badge (Healthy, Reconnect needed, Paused, Sync failed)
-  - **Sync now** / **Reconnect {name}** / **Disconnect** buttons
+- **With connections**, from `GET /v1/connections`:
+  - one card per account: an `h2` title "Name · Label" (just "Name" with no label), the account (`displayName`), a status badge (`active` Healthy, `needs_reconnect` Reconnect needed, `disabled` Paused, `error` Sync failed), and a detail line: `lastError`, else "Last synced <local date and time>.", else "Not synced yet."
+  - **Sync now** (or **Reconnect {name}** when it needs reconnecting), **Rename** and **Disconnect** buttons. Rename and Disconnect have accessible names that say which card: "Rename Google · Personal (ada@example.com)", "Disconnect Todoist (bob@todoist.example)".
   - a `role="status"` warning banner per connection that needs reconnecting: "… needs reconnecting" / "Sync is paused until you reconnect."
+- **Rename** opens a dialog "Rename connection" with a **Label** input (`#connection-label`) prefilled with the current label, **Cancel** and **Save**. Saving an empty label clears it.
+- **Disconnect** opens an alert dialog "Disconnect {title} ({account})?" with **Cancel** and **Disconnect**. Only the confirm sends the DELETE (with `Confirm: true`).
+- A rename or disconnect that fails shows a `role="alert"` banner ("The label was not saved. Try again." / "The account was not disconnected. Try again."). The list refetches either way.
 - **Theme** follows the OS: the `.dark` class on `<html>` tracks `prefers-color-scheme`, at load and on every change.
-- Today every button in `main` runs `alert("<Handler>: not built yet (docs/build-plan.md)")`. The prefix is the handler's name, not the button label: Connect, Reconnect, Disconnect or Sync.
+- **Connect**, **Reconnect** and **Sync now** still run `alert("<Handler>: not built yet (docs/build-plan.md)")`: Connect, Reconnect or Sync.
 
 ## How to get to it (user POV)
 
@@ -32,15 +42,24 @@ Open the web app's root URL and sign in. Signed out, it redirects to `/sign-in`.
 .claude/skills/verify-mindspace-hub/verify.sh drive connections-page
 ```
 
-The drive is [drives/connections-page.py](drives/connections-page.py). It signs up a fresh account, then checks the signed-in email in the sidebar (`span.truncate:last-of-type`; the first is the workspace name), the heading, description, sidebar links and current page, the Connect buttons from the catalogue, the empty state, both themes, the Connect button's alert, and that `/activity` still renders this page.
+```sh
+.claude/skills/verify-mindspace-hub/verify.sh bru connections
+```
 
-The proof is the PASS line, `connections-light.png`, `connections-dark.png`, and `web.log` showing no errors. The button list comes from the API, so the run also proves the Vite `/v1` proxy and the catalogue.
+The drive is [drives/connections-page.py](drives/connections-page.py). It signs up a fresh account, then checks the signed-in email in the sidebar (`span.truncate:last-of-type`; the first is the workspace name), the heading, description, sidebar links and current page, the Connect buttons from the catalogue, the empty state, both themes and the Connect button's alert. Then it **seeds one connection per status** into the workspace and reloads: the four cards, titles, badges, detail lines and the reconnect banner. It renames a card (and checks `connections.label`), clears the label, cancels a disconnect, confirms one (and checks the row is gone), blocks `/v1/connections` with CDP `Network.setBlockedURLs` to show the load error, and checks `/activity` still renders this page.
 
-The card states can only be reached through Storybook until #7 wires `GET /v1/connections`. Prove them with `pnpm test` (story tests): Healthy, MultipleAccounts, NeedsReconnecting, SyncFailed, Paused and Empty, each in both themes.
+**Seeding:** no connect flow builds rows in the verify instance yet, so the drive and `bruno/connections` insert them straight into the verify Postgres **as the owner role**, which bypasses RLS: `docker exec <project>-postgres-1 psql -U mindspace` (`psql()` in `browse_helpers.py`; in Bruno, a `child_process` call, which is why `verify.sh bru` runs the developer sandbox). Seeding is setup only. Every action under test goes through the real route as the signed-in user.
+
+The proof is the PASS line, `connections-light.png`, `connections-dark.png`, `connections-rows-light.png`, `connections-rows-dark.png`, `rename-dialog.png`, `disconnect-dialog.png`, `after-disconnect.png`, `connections-load-failed.png`, and `web.log` showing no errors. The button list comes from the API, so the run also proves the Vite `/v1` proxy and the catalogue.
+
+`bruno/connections/` signs up, seeds two connections (the second with a credential and sync rows) plus a connection in **another workspace**, then lists, renames, disconnects without and with `Confirm`, checks the cascade in the database, and gets 404 for the other workspace's connection on PATCH and DELETE. `apps/server/src/routes/connections.test.ts` proves the same against the app role, plus label validation and CSRF. The loading state and the rename and disconnect dialogs also have story tests (`pnpm test`).
 
 ## Gotchas
 
 - Drive with `open_app()`, not `new_tab`/`goto_url` alone. A background tab never receives `matchMedia` change events, so the theme won't switch. browser-use's `fill_input` also sends the tab to the background (`document.visibilityState` becomes `hidden`). `click_button` brings it back before it measures and clicks. A hidden tab measures the wrong box, so the click lands on a `div` and the form never submits. If you click some other way after filling a form, call `activate_tab(current_tab())` first.
-- `click_button` on any button in `main` today opens a native alert that freezes the page until `dismiss_dialog()` runs. If a drive dies mid-way, run `dismiss_dialog()` first.
+- `click_button` on Connect, Reconnect or Sync now opens a native alert that freezes the page until `dismiss_dialog()` runs. If a drive dies mid-way, run `dismiss_dialog()` first.
+- The dialogs fade in. Wait a moment before a screenshot, or it catches them half-drawn.
+- `click_button` takes the first button with that exact name. Card buttons carry the card in their name, so use the full name ("Disconnect Todoist (bob@todoist.example)"); the dialog's own confirm is plain "Disconnect".
 - Headless Chromium starts with the host OS colour scheme. Set it explicitly with `color_scheme()` before taking screenshots.
-- The page has no loading or error state. If `/v1/connectors` fails or is slow, it shows the empty state with **no Connect buttons** and no message, and the first `until(...)` times out. If the API itself is down or slow, `GET /v1/me` fails first: the page stays blank, then redirects to `/sign-in` on any error, not only a 401 (`apps/web/src/session.tsx`), so `sign_in()` times out instead. Either way, check `doctor` and `api.log`, not the page.
+- If the API itself is down or slow, `GET /v1/me` fails first: the page stays blank, then redirects to `/sign-in` on any error, not only a 401 (`apps/web/src/session.tsx`), so `sign_in()` times out. Check `doctor` and `api.log`, not the page.
+- Bruno's cookie jar would add cookies the requests never asked for (a stale `msh_csrf` makes a PATCH 403), so `verify.sh bru` passes `--disable-cookies`. Every request sends its cookies by hand.

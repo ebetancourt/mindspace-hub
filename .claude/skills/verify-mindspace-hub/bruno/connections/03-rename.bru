@@ -1,0 +1,31 @@
+meta {
+  name: Rename (set the label)
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/v1/connections/{{googleConn}}
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "label": "  Work " }
+}
+
+tests {
+  test("200 with the trimmed label", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.include({ id: bru.getVar('googleConn'), label: 'Work', displayName: 'ada@example.com' });
+  });
+  test("stored in the database", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    expect(sql(`select label from connections where id = '${bru.getVar('googleConn')}'`)).to.equal('Work');
+  });
+}
