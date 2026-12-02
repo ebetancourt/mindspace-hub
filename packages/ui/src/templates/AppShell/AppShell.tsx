@@ -11,8 +11,8 @@ const nav = [
   { id: 'account', label: 'Account', href: '/account', Icon: User },
 ] as const
 
-/** The signed-in person, shown under the nav with a way to sign out. */
-export type ShellUser = { email: string; onSignOut: () => void }
+/** The signed-in person and their workspace, shown under the nav with a way to sign out. */
+export type ShellUser = { email: string; workspace: string; onSignOut: () => void }
 
 /** The frame around every signed-in page. */
 export function AppShell({ current, user, children }: { current: Section; user?: ShellUser; children: ReactNode }) {
@@ -36,6 +36,7 @@ export function AppShell({ current, user, children }: { current: Section; user?:
         ))}
         {user && (
           <div className="mt-auto flex flex-col gap-1 border-t pt-3">
+            <span className="truncate px-2 text-sm font-medium">{user.workspace}</span>
             <span className="truncate px-2 text-sm text-muted-foreground">{user.email}</span>
             <Button variant="ghost" className="justify-start" onClick={user.onSignOut}>
               <LogOut aria-hidden />

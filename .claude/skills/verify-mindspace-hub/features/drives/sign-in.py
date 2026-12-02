@@ -9,10 +9,10 @@ for scheme in ("light", "dark"):
     color_scheme(scheme); shot(f"sign-in-{scheme}")
 color_scheme("light")
 email = sign_in()                           # sign-up form -> Connections
-assert js("document.querySelector('nav[aria-label=Main] span.truncate').textContent") == email
+assert js("document.querySelector('nav[aria-label=Main] span.truncate:last-of-type').textContent") == email
 shot("signed-up-connections")
 open_app("/")                               # reload: still signed in
-until("document.querySelector('nav[aria-label=Main] span.truncate')?.textContent", email, 15)
+until("document.querySelector('nav[aria-label=Main] span.truncate:last-of-type')?.textContent", email, 15)
 click_button("Sign out")
 until("location.pathname", "/sign-in", 15)
 open_app("/"); until("location.pathname", "/sign-in", 15)

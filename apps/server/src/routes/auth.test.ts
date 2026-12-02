@@ -1,7 +1,7 @@
 // Sign-up, sign-in, sessions, CSRF and rate limits against the real database,
 // as the app role, with Redis for the rate limits. Needs DATABASE_URL and
 // REDIS_URL (docker compose up -d && pnpm db:migrate).
-import { createDb, schema } from '@mindspace-hub/db'
+import { createDb, schema, withTenant } from '@mindspace-hub/db'
 import { eq, inArray } from 'drizzle-orm'
 import { Redis } from 'ioredis'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
@@ -36,7 +36,7 @@ describe.skipIf(!url || !redisUrl)('auth', { timeout: 60_000 }, () => {
   })
 
   afterAll(async () => {
-    const mine = await db.select().from(schema.users).where(inArray(schema.users.email, ['ada', 'bob', 'rate', 'g', 'taken'].map(email)))
+    const mine = await db.select().from(schema.users).where(inArray(schema.users.email, ['ada', 'bob', 'rate', 'g', 'taken', 'acct', 'gone', 'bob2'].map(email)))
     const ws = await db.select().from(schema.memberships).where(inArray(schema.memberships.userId, mine.map((u) => u.id)))
     if (ws.length) await db.delete(schema.workspaces).where(inArray(schema.workspaces.id, ws.map((m) => m.workspaceId)))
     if (mine.length) await db.delete(schema.users).where(inArray(schema.users.id, mine.map((u) => u.id)))
@@ -144,6 +144,59 @@ describe.skipIf(!url || !redisUrl)('auth', { timeout: 60_000 }, () => {
     // The IP stays limited for other emails.
     expect((await signIn('ada', password, a)).statusCode).toBe(429)
     expect((await signIn('ada', password, c)).statusCode).toBe(200)
+  })
+
+  /** A signed-in browser's PATCH or DELETE on /v1/me. */
+  const account = (method: 'PATCH' | 'DELETE', session: string | undefined, payload: object, headers: Record<string, string> = { 'x-csrf-token': csrf }) =>
+    app.inject({ method, url: '/v1/me', remoteAddress: defaultIp, payload, headers, cookies: { msh_csrf: csrf, ...(session && { msh_session: session }) } })
+
+  test('PATCH /v1/me renames the user and the workspace; blank fields are refused', async () => {
+    const s = sessionCookie(await post('/v1/auth/sign-up', { email: email('acct'), password }))
+    const res = await account('PATCH', s, { name: '  Ada Lovelace ', workspaceName: 'Analytical engine' })
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toMatchObject({ user: { name: 'Ada Lovelace' }, workspace: { name: 'Analytical engine' } })
+    expect((await me(s)).json()).toEqual(res.json())
+    // Only the fields sent change; an empty name clears it.
+    expect((await account('PATCH', s, { name: '' })).json()).toMatchObject({ user: { name: null }, workspace: { name: 'Analytical engine' } })
+    expect((await account('PATCH', s, { workspaceName: '   ' })).statusCode).toBe(400)
+    expect((await account('PATCH', s, { workspaceName: 'x'.repeat(101) })).statusCode).toBe(400)
+    expect((await account('PATCH', undefined, { name: 'x' })).statusCode).toBe(401)
+    expect((await account('PATCH', s, { name: 'x' }, {})).statusCode).toBe(403) // CSRF
+  })
+
+  test('DELETE /v1/me needs confirm, then removes the user, their workspace and its tenant rows', async () => {
+    const res = await post('/v1/auth/sign-up', { email: email('gone'), password })
+    const s = sessionCookie(res)
+    const { user, workspace } = res.json()
+    await withTenant(db, workspace.id, (tx) =>
+      tx.insert(schema.connections).values({ workspaceId: workspace.id, connectorId: 'todoist', externalAccountId: 'x', displayName: 'x' }),
+    )
+    const other = (await me(sessionCookie(await post('/v1/auth/sign-in', { email: email('acct'), password })))).json()
+
+    expect((await account('DELETE', s, {})).statusCode).toBe(400)
+    expect((await account('DELETE', s, { confirm: false })).statusCode).toBe(400)
+    expect((await account('DELETE', s, { confirm: true }, {})).statusCode).toBe(403) // CSRF
+    expect((await account('DELETE', undefined, { confirm: true })).statusCode).toBe(401)
+    const del = await account('DELETE', s, { confirm: true })
+    expect(del.statusCode).toBe(204)
+    expect(del.headers['set-cookie']!.toString()).toMatch(/msh_session=;/)
+
+    expect((await me(s)).statusCode).toBe(401)
+    expect(await db.select().from(schema.users).where(eq(schema.users.id, user.id))).toEqual([])
+    expect(await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, workspace.id))).toEqual([])
+    expect(await withTenant(db, workspace.id, (tx) => tx.select().from(schema.connections))).toEqual([])
+    expect((await post('/v1/auth/sign-in', { email: email('gone'), password })).statusCode).toBe(401)
+    // Nobody else's account or workspace is touched.
+    expect(await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, other.workspace.id))).toHaveLength(1)
+  })
+
+  test('DELETE /v1/me keeps a workspace that has another member', async () => {
+    const a = (await post('/v1/auth/sign-in', { email: email('acct'), password })).json()
+    const b = await post('/v1/auth/sign-up', { email: email('bob2'), password })
+    await db.insert(schema.memberships).values({ workspaceId: a.workspace.id, userId: b.json().user.id, role: 'member' })
+    expect((await account('DELETE', sessionCookie(b), { confirm: true })).statusCode).toBe(204)
+    expect(await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, b.json().workspace.id))).toEqual([])
+    expect(await db.select().from(schema.memberships).where(eq(schema.memberships.workspaceId, a.workspace.id))).toHaveLength(1)
   })
 
   describe('Google sign-in', () => {

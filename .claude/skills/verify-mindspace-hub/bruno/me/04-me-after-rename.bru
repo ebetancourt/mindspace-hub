@@ -1,0 +1,23 @@
+meta {
+  name: Me shows the new names
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/me
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{accountSession}}
+}
+
+tests {
+  test("200 with the new names", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().user.name).to.equal("Ada Lovelace");
+    expect(res.getBody().workspace.name).to.equal("Analytical engine");
+  });
+}

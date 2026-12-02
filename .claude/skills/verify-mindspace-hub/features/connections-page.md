@@ -8,8 +8,8 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
   - the "Mindspace Hub" brand
   - links: Connections `/`, Sync activity `/activity`, API tokens `/tokens`, Account `/account`
   - the current page has `aria-current="page"`
-  - the pages behind the other links aren't built yet, so `/activity`, `/tokens`, `/account` and any unknown path still render this page, with Connections current
-  - at the bottom: the signed-in email and a **Sign out** button
+  - `/account` is the Account page ([account-page.md](account-page.md)); the pages behind the other links aren't built yet, so `/activity`, `/tokens` and any unknown path still render this page, with Connections current
+  - at the bottom: the workspace name, the signed-in email and a **Sign out** button
 - **Page header:**
   - an `h1` reading "Connections"
   - the description "Accounts Mindspace Hub syncs for you. Connect as many accounts of each type as you need."
@@ -32,11 +32,11 @@ Open the web app's root URL and sign in. Signed out, it redirects to `/sign-in`.
 .claude/skills/verify-mindspace-hub/verify.sh drive connections-page
 ```
 
-The drive is [drives/connections-page.py](drives/connections-page.py). It signs up a fresh account, then checks the signed-in email in the sidebar, the heading, description, sidebar links and current page, the Connect buttons from the catalogue, the empty state, both themes, the Connect button's alert, and that `/activity` still renders this page.
+The drive is [drives/connections-page.py](drives/connections-page.py). It signs up a fresh account, then checks the signed-in email in the sidebar (`span.truncate:last-of-type`; the first is the workspace name), the heading, description, sidebar links and current page, the Connect buttons from the catalogue, the empty state, both themes, the Connect button's alert, and that `/activity` still renders this page.
 
 The proof is the PASS line, `connections-light.png`, `connections-dark.png`, and `web.log` showing no errors. The button list comes from the API, so the run also proves the Vite `/v1` proxy and the catalogue.
 
-The card states can only be reached through Storybook until #7 wires `GET /v1/connections`. Prove them with `pnpm test` (story tests). The **Paused** state has no story, so nothing proves it yet.
+The card states can only be reached through Storybook until #7 wires `GET /v1/connections`. Prove them with `pnpm test` (story tests): Healthy, MultipleAccounts, NeedsReconnecting, SyncFailed, Paused and Empty, each in both themes.
 
 ## Gotchas
 

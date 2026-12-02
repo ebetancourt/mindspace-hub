@@ -1,0 +1,29 @@
+meta {
+  name: Rename the user and the workspace
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/v1/me
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{accountSession}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "name": "  Ada Lovelace ", "workspaceName": "Analytical engine" }
+}
+
+tests {
+  test("200 with the trimmed names", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b.user).to.include({ email: bru.getVar('accountEmail'), name: "Ada Lovelace" });
+    expect(b.workspace.name).to.equal("Analytical engine");
+  });
+}

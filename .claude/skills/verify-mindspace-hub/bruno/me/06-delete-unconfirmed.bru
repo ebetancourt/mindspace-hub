@@ -1,0 +1,26 @@
+meta {
+  name: Delete without confirm is refused
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/v1/me
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{accountSession}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  {}
+}
+
+tests {
+  test("400", function () {
+    expect(res.getStatus()).to.equal(400);
+  });
+}

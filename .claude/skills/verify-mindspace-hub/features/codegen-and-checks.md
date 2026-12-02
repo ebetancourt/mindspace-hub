@@ -6,7 +6,7 @@ These are the commands every PR must pass. CI (`.github/workflows/ci.yml`) has t
 
 - `pnpm gen`: `apps/server/src/openapi.ts` writes `packages/client/openapi.json`, then `openapi-typescript` writes `packages/client/src/schema.ts`. A stale committed client fails CI.
 - `pnpm typecheck`: `tsc --noEmit` in every workspace. The root has TypeScript `^7`, and `packages/client` has `^5.9`, which `openapi-typescript` needs.
-- `pnpm test`: the `unit` project (`*.test.ts`: the connector contract, RLS isolation, secrets, signed ctx and token refresh, and auth) and the `storybook` project (every story in headless Chromium with axe, where a violation fails).
+- `pnpm test`: the `unit` project (`*.test.ts`: the connector contract, RLS isolation, secrets, signed ctx and token refresh, and auth) the `storybook` project (every story in headless Chromium with axe, where a violation fails), and `storybook-dark` (the same in the dark theme).
 - `pnpm storybook`: Storybook on :6006, with tiers Primitives → Atoms → Blocks → Templates and a theme toolbar.
 
 ## How to get to it (user POV)
@@ -39,6 +39,6 @@ The drive is [drives/codegen-and-checks.py](drives/codegen-and-checks.py). `open
 ## Gotchas
 
 - `pnpm gen` rewrites files. Run `gen-check` on a clean tree, or you'll diff your own edits.
-- The axe check runs only in the light theme. Review dark-theme contrast from screenshots. In Storybook, `color_scheme()` does nothing: its theme comes from the toolbar global (`&globals=theme:dark`), not from the OS preference.
+- The axe check runs in both themes (`packages/ui/vitest.dark.config.ts` sets the toolbar global's initial value). In Storybook, `color_scheme()` does nothing: its theme comes from the toolbar global (`&globals=theme:dark`), not from the OS preference.
 - Suites **skip** instead of failing when their env is missing: RLS and the ctx `(database)` block need `DATABASE_URL` and `MIGRATION_DATABASE_URL`, and `auth` needs `DATABASE_URL` and `REDIS_URL`. A green run with skips is not a proof. A bare `pnpm test` reads them from `.env`, which is your dev database; through `verify.sh cli` it uses the verify one.
 - The CI diff ignores untracked files. A brand-new generated file would slip past `gen-check`, so check `git status` too.

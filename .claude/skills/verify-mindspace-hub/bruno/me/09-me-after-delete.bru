@@ -1,0 +1,21 @@
+meta {
+  name: The deleted account's session is gone
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/v1/me
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{accountSession}}
+}
+
+tests {
+  test("401 unauthenticated", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

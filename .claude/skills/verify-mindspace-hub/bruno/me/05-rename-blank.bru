@@ -1,0 +1,26 @@
+meta {
+  name: A blank workspace name is refused
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/v1/me
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{accountSession}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "workspaceName": "   " }
+}
+
+tests {
+  test("400", function () {
+    expect(res.getStatus()).to.equal(400);
+  });
+}

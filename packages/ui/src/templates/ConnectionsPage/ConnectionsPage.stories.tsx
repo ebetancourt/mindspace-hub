@@ -25,7 +25,7 @@ const meta = {
     onReconnect: fn(),
     onDisconnect: fn(),
     onSync: fn(),
-    user: { email: 'ada@example.com', onSignOut: fn() },
+    user: { email: 'ada@example.com', workspace: 'My workspace', onSignOut: fn() },
   },
 } satisfies Meta<typeof ConnectionsPage>
 export default meta
@@ -57,6 +57,10 @@ export const NeedsReconnecting: Story = {
 
 export const SyncFailed: Story = {
   args: { connections: [{ ...google, status: 'error', detail: 'Google returned "rate limit exceeded". Retrying at 14:30.' }] },
+}
+
+export const Paused: Story = {
+  args: { connections: [google, { ...google, id: '4', account: 'ada@work.example', label: 'Work', status: 'disabled', detail: 'Paused on 12 Nov. Nothing syncs until you resume it.' }] },
 }
 
 export const Empty: Story = {}

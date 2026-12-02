@@ -23,7 +23,7 @@ A person creates an account with an email and password, or with Google. The acco
 - **Web:**
   - `/sign-in` and `/sign-up` render the `SignInPage` template.
   - Every other route needs a session: signed out redirects to `/sign-in`, and signed in, `/sign-in` redirects to `/`.
-  - The AppShell sidebar shows the signed-in email and a **Sign out** button. If sign-out fails (for example a 429), an alert says "Sign-out did not finish. Try again in a minute." and the person stays signed in.
+  - The AppShell sidebar shows the workspace name, the signed-in email and a **Sign out** button. If sign-out fails (for example a 429), an alert says "Sign-out did not finish. Try again in a minute." and the person stays signed in.
   - Error banners (`role=alert`):
     - "That email and password don't match." (401)
     - "An account with this email already exists. Sign in instead." (409)

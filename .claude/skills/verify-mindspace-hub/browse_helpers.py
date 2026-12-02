@@ -25,18 +25,18 @@ def until(expr, want, timeout=5.0):
     raise AssertionError(f"{expr} never became {want!r} (last: {js(expr)!r})")
 
 
-def click_button(name):
-    """Click the button whose accessible name is `name`, the way a user would.
+def click_button(name, role="button"):
+    """Click the button (or other `role`, e.g. "link") whose accessible name is `name`, the way a user would.
     A click that opens a native alert/confirm returns normally; read it with
     page_info()["dialog"] and close it with cdp("Page.handleJavaScriptDialog", accept=True)."""
     activate_tab(current_tab())  # fill_input can leave it hidden; measure and click a visible, rendered page
     until("document.visibilityState", "visible")
     node = next(
         (n for n in cdp("Accessibility.getFullAXTree")["nodes"]
-         if n.get("role", {}).get("value") == "button" and n.get("name", {}).get("value") == name),
+         if n.get("role", {}).get("value") == role and n.get("name", {}).get("value") == name and not n.get("ignored")),
         None,
     )
-    assert node, f"no button named {name!r}"
+    assert node, f"no {role} named {name!r}"
     q = cdp("DOM.getBoxModel", backendNodeId=node["backendDOMNodeId"])["model"]["content"]
     try:
         click_at_xy(sum(q[0::2]) / 4, sum(q[1::2]) / 4)
