@@ -810,6 +810,11 @@ export interface operations {
                                 description: string;
                             }[];
                             surfaces: ("actions" | "streams" | "proxy" | "mcp")[];
+                            instance?: {
+                                label: string;
+                                example: string;
+                                default?: string;
+                            };
                         }[];
                     };
                 };
@@ -1058,6 +1063,7 @@ export interface operations {
                     fields?: {
                         [key: string]: unknown;
                     };
+                    instance?: string;
                 };
             };
         };

@@ -6,13 +6,15 @@ import type { Connector, Ctx } from '@mindspace-hub/sdk'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Secrets } from './secrets.ts'
 import { type SessionSecret, sessionCtx, type StorageState, mergeState } from './session.ts'
+import { checkUrl, guardedDispatcher } from './ssrf.ts'
 
 /** What `credentials.ciphertext` decrypts to. OAuth: tokens. API key: the connect form's fields. Session: see session.ts. */
 export type OAuthSecret = { accessToken: string; refreshToken?: string }
 export type ApiKeySecret = Record<string, string>
 
 export type CtxDeps = { db: Db; secrets: Secrets; /** Playwright server for ctx.browser (BROWSER_WS_URL). */ browserWsUrl?: string }
-export type ConnectionRef = { id: string; workspaceId: string }
+/** baseUrl: the connection's own, for a connector with an `instance` (connections.settings.baseUrl). */
+export type ConnectionRef = { id: string; workspaceId: string; baseUrl?: string }
 
 /** The connection can't be used until the person connects it again. */
 export class NeedsReconnect extends Error {}
@@ -66,8 +68,8 @@ async function buildSessionCtx({ db, secrets, browserWsUrl }: CtxDeps, connector
 }
 
 /** For the connect flows: run identify() with a fresh token before a connection row exists. */
-export function buildCtxFromToken(connector: Connector, token: OAuthSecret | ApiKeySecret): Ctx {
-  return signedCtx(connector, token, { id: '', workspaceId: '' })
+export function buildCtxFromToken(connector: Connector, token: OAuthSecret | ApiKeySecret, baseUrl?: string): Ctx {
+  return signedCtx(connector, token, { id: '', workspaceId: '', baseUrl })
 }
 
 async function loadSecret({ db, secrets }: CtxDeps, connector: Connector, conn: ConnectionRef) {
@@ -173,7 +175,9 @@ function signedCtx(connector: Connector, secret: unknown, conn: ConnectionRef): 
     sign(headers)
     // ponytail: a redirect fails rather than carry the credential to another origin (undici keeps
     // custom headers like an API key across origins). Follow same-origin hops by hand when a connector needs it.
-    return fetch(resolve(connector, url), { ...init, headers, redirect: 'error' })
+    const target = resolve(connector, url, conn.baseUrl)
+    checkUrl(target) // an IP literal; a hostname is checked by the dispatcher's DNS lookup
+    return fetch(target, { ...init, headers, redirect: 'error', dispatcher: guardedDispatcher } as RequestInit)
   }
 
   return {
@@ -195,10 +199,11 @@ const jsonVia =
   }
 
 /** Relative URLs append to baseUrl (keeping its path). Credentials only travel over https, or plain http to loopback. */
-function resolve(connector: Connector, url: string): URL {
+function resolve(connector: Connector, url: string, connectionBaseUrl?: string): URL {
+  const baseUrl = connectionBaseUrl ?? connector.baseUrl
   let target: URL
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) target = new URL(url)
-  else if (connector.baseUrl) target = new URL(connector.baseUrl.replace(/\/$/, '') + (url.startsWith('/') ? url : `/${url}`))
+  else if (baseUrl) target = new URL(baseUrl.replace(/\/$/, '') + (url.startsWith('/') ? url : `/${url}`))
   else throw new Error(`${connector.id}: relative URL ${url} but no baseUrl`)
   return credentialSafe(connector, target)
 }

@@ -38,6 +38,10 @@ Each connection is one upstream account, and every type supports multiple accoun
 | `proxy` | Allowlisted raw passthrough | Signed by the server |
 | `mcp` | MCP upstream proxied byte for byte | Credential swapped in by the server |
 
+**Per-connection instance URL** (built, #15): a connector declares `instance: { label, example, default?, path? }`, and the connect form asks for the service's address (self-hosted Karakeep, Home Assistant, Nextcloud, a Jira site). The server takes https only, refuses an address that resolves to a private, loopback, link-local or reserved address, and stores `<address><path>` as the connection's base URL (`connections.settings.baseUrl`). API-key connectors only so far.
+
+**SSRF guard** (built, #15): every `ctx.fetch` resolves its host through a check that refuses private, loopback, link-local (cloud metadata), CGNAT, multicast and reserved ranges, IPv4 and IPv6, and connects to the address it checked, so a second DNS answer can't swap in a private one. Signed requests follow no redirect. A dev or verify instance may allow ranges with `MINDSPACE_SSRF_ALLOW` (CIDRs); production leaves it unset. See `apps/server/src/services/ssrf.ts`.
+
 Anything that runs over HTTP(S) can be called from `ctx.fetch`: REST, GraphQL, form posts, XML and SOAP, file downloads, and WebDAV, CalDAV and CardDAV methods such as `PROPFIND` and `REPORT`.
 
 ## 4. Not supported yet
@@ -46,7 +50,7 @@ Each gap is listed with what it would take. Most are one new strategy in `packag
 
 | Gap | Examples | What it would take |
 | --- | --- | --- |
-| **Per-connection instance URL** (the user supplies the host) | Self-hosted Karakeep, Mastodon, Home Assistant, Nextcloud, Jira and Atlassian sites, a school's own PRONOTE URL | An `instance` field in the connect form, validated as https and run through the SSRF guard (resolve the host, refuse private addresses, pin the IP). It becomes the connection's `baseUrl`, and its session domain for `session()`. **The most useful next gap: it blocks PRONOTE and every self-hosted service.** (#15) |
+| Per-connection instance URL with OAuth or a browser session | Mastodon (an app registered per server), a school's own PRONOTE address | Built for API keys (#15, see below). For `session()`, the instance's host becomes a session domain (#19, with the first such connector); for OAuth, per-instance app registration. |
 | API keys in the query string, several headers, or HTTP Basic | Trello (key and token in the query), Jira Cloud and Twilio (Basic), Zendesk | Extend `apiKey` with `in: 'query'`, a `headers` map, and Basic encoding (#24) |
 | OAuth 2 device flow (RFC 8628) | TVs and CLIs; optional for Trakt | An `oauth2({ device: true })` variant: show the user code and poll (#26) |
 | OAuth 2 client credentials and service accounts | Google service-account JWT, Microsoft app-only, B2B APIs | A strategy that mints tokens from a stored key, with no user redirect (#26) |

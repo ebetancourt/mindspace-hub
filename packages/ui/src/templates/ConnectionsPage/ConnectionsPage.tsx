@@ -38,7 +38,15 @@ export type ConnectionView = {
 }
 
 /** One field of an API-key connect form, from the catalogue's JSON Schema. */
-export type ConnectField = { name: string; label: string; description?: string }
+export type ConnectField = {
+  name: string
+  label: string
+  description?: string
+  /** password (default) for secrets; url for an address the person enters. */
+  type?: 'password' | 'url'
+  defaultValue?: string
+  placeholder?: string
+}
 
 /** What went wrong with an API-key connect: per-field messages and/or one for the form. */
 export type ConnectProblem = { fields?: Record<string, string>; message?: string }
@@ -195,7 +203,9 @@ export function ConnectionsPage({ connections, connectors, onConnect, onReconnec
                     <Input
                       id={id}
                       name={f.name}
-                      type="password"
+                      type={f.type ?? 'password'}
+                      defaultValue={f.defaultValue}
+                      placeholder={f.placeholder}
                       autoComplete="off"
                       aria-required
                       aria-invalid={!!err}

@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto'
 import { createDb, schema } from '@mindspace-hub/db'
 import { and, eq } from 'drizzle-orm'
 import { Redis } from 'ioredis'
-import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { fakeAccountId, startFakeUpstream } from '../../../../.claude/skills/verify-mindspace-hub/fake-upstream.ts'
 import type { App } from '../app.ts'
 import { createSecrets } from '../services/secrets.ts'
@@ -71,12 +71,15 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connect', { timeout: 30_000 }, 
       process.env[`MINDSPACE_${P}_TOKEN_URL`] = `${fake.url}/${p}/token`
       process.env[`MINDSPACE_${P}_BASE_URL`] = `${fake.url}/${p}`
     }
-    process.env.MINDSPACE_KARAKEEP_BASE_URL = `${fake.url}/karakeep/api/v1`
+    process.env.MINDSPACE_SSRF_ALLOW = '127.0.0.0/8,::1/128' // the fake upstream is on loopback
     // The registry reads the URL overrides at import, so import after setting them.
     const { buildApp } = await import('../app.ts')
     app = await buildApp({}, { db, redis, secrets, env: { PUBLIC_URL, MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } })
     me = await signedInAccount(owner, 'connect')
   })
+
+  // One user makes far more connects here than the 20 a minute a person gets.
+  beforeEach(() => redis.del(`ratelimit:connect:user:${me.userId}`))
 
   afterAll(async () => {
     await owner.delete(schema.workspaces).where(eq(schema.workspaces.id, me.workspaceId))
@@ -180,7 +183,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connect', { timeout: 30_000 }, 
   })
 
   describe('API key (Karakeep)', () => {
-    const connectKey = (fields: object) => inject({ method: 'POST', url: '/v1/connections', payload: { connectorId: 'karakeep', fields } })
+    const connectKey = (fields: object, instance = `${fake.url}/karakeep`) => inject({ method: 'POST', url: '/v1/connections', payload: { connectorId: 'karakeep', fields, instance } })
     const karakeep = () => owner.select().from(schema.connections).where(and(eq(schema.connections.workspaceId, me.workspaceId), eq(schema.connections.connectorId, 'karakeep')))
 
     test('invalid fields get 400 with field errors, and call nothing upstream', async () => {
@@ -216,6 +219,22 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connect', { timeout: 30_000 }, 
 
       expect((await connectKey({ apiKey: 'kk-bob' })).statusCode).toBe(201)
       expect((await karakeep()).map((r) => r.displayName).sort()).toEqual(['ada@karakeep.example', 'bob@karakeep.example'])
+      expect((await karakeep())[0]!.settings).toEqual({ baseUrl: `${fake.url}/karakeep/api/v1` })
+    })
+
+    test('the instance address: checked, refused when private, and part of the account key', async () => {
+      const bad = async (instance: string) => (await connectKey({ apiKey: 'kk-carol' }, instance)).json().fields.instance
+      expect(await bad('')).toBe('Enter the karakeep address')
+      expect(await bad('karakeep.example.com')).toBe('Enter a full address, like https://karakeep.example.com')
+      expect(await bad('http://karakeep.example.com')).toBe('The address must start with https://')
+      expect(await bad('https://me:pw@karakeep.example.com')).toBe('Leave the user name and password out of the address')
+      for (const ip of ['https://10.0.0.1', 'https://169.254.169.254', 'https://[fd00:ec2::254]']) {
+        expect(await bad(ip)).toBe("Mindspace Hub can't reach that address. Use the service's public https address.")
+      }
+      // The same account id on another server is another connection.
+      const other = await connectKey({ apiKey: 'kk-ada' }, `${fake.url.replace('127.0.0.1', 'localhost')}/karakeep/`)
+      expect(other.statusCode).toBe(201)
+      expect((await karakeep()).filter((r) => r.displayName === 'ada@karakeep.example')).toHaveLength(2)
     })
   })
 

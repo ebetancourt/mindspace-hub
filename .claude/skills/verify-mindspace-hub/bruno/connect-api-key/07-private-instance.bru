@@ -1,0 +1,49 @@
+meta {
+  name: A private instance address is refused
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/v1/connections
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "connectorId": "karakeep", "instance": "https://169.254.169.254", "fields": { "apiKey": "kk-bruno" } }
+}
+
+script:pre-request {
+  // Also 10/8 and IPv6 unique-local, through axios: each must get the same field error.
+  const axios = require('axios');
+  const csrf = bru.getVar('csrf');
+  const codes = [];
+  for (const instance of ['https://10.0.0.1', 'https://[fd00:ec2::254]', 'https://192.168.1.1/karakeep']) {
+    const r = await axios.post(`${bru.getEnvVar('baseUrl')}/v1/connections`, { connectorId: 'karakeep', instance, fields: { apiKey: 'kk-bruno' } }, {
+      headers: { Cookie: `msh_csrf=${csrf}; msh_session=${bru.getVar('session')}`, 'X-CSRF-Token': csrf }, validateStatus: () => true,
+    });
+    codes.push(r.status + ' ' + (r.data.fields && r.data.fields.instance));
+  }
+  bru.setVar('privateCodes', codes);
+}
+
+tests {
+  const msg = "Mindspace Hub can't reach that address. Use the service's public https address.";
+  test("169.254.169.254 (cloud metadata): 400 on the instance field", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody()).to.eql({ error: "invalid_fields", fields: { instance: msg } });
+  });
+  test("10/8, IPv6 unique-local and 192.168/16: the same", function () {
+    expect(bru.getVar('privateCodes')).to.eql([400, 400, 400].map((c) => c + ' ' + msg));
+  });
+  test("nothing stored", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    expect(sql(`select count(*) from connections where workspace_id = '${bru.getVar('workspaceId')}'`)).to.equal('2');
+  });
+}

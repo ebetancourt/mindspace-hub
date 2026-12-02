@@ -58,3 +58,17 @@ test('session validation keeps sign-in and cookies on the declared domains', () 
     'salon: session form needs exactly one selector per field',
   ])
 })
+
+test('instance validation: https samples, a clean path, no static baseUrl, API keys only', () => {
+  const ok = { ...template, baseUrl: undefined, instance: { label: 'Address', example: 'https://x.example', path: '/api' } }
+  expect(validateConnector(ok)).toEqual([])
+  const bad = { ...template, instance: { label: ' ', example: 'http://x.example', default: 'https://x.example?q=1', path: 'api/' } }
+  expect(validateConnector(bad)).toEqual([
+    'example: instance needs a label',
+    'example: instance.example must be an https URL',
+    'example: instance.default must be an https URL',
+    'example: instance.path must start with / and not end with /',
+    'example: a connector with an instance takes its base URL from it: drop baseUrl',
+  ])
+  expect(validateConnector({ ...salon, baseUrl: undefined, instance: ok.instance })).toEqual(['salon: instance is supported for api_key auth only so far, not session'])
+})

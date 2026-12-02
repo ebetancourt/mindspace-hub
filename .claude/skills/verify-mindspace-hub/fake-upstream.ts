@@ -1,8 +1,8 @@
 // A fake upstream standing in for Google and Todoist (OAuth) and Karakeep (API
 // key), so connect round trips run with no real account. `verify.sh up` starts it (window fake-upstream)
 // and points the connectors at it with MINDSPACE_<ID>_{CLIENT_ID,CLIENT_SECRET,
-// AUTHORIZE_URL,TOKEN_URL,BASE_URL} and MINDSPACE_KARAKEEP_BASE_URL. apps/server's
-// connect tests import it too.
+// AUTHORIZE_URL,TOKEN_URL,BASE_URL}. Karakeep is the instance address <upstream>/karakeep,
+// which the dev-only MINDSPACE_SSRF_ALLOW lets through. apps/server's connect tests import it too.
 //   GET  /<provider>/authorize   consent page: an Account field, Allow and Deny
 //   POST /<provider>/token       authorization_code (client secret and PKCE checked) and refresh_token
 //   GET  /google/oauth2/v3/userinfo, GET /todoist/user   identify(), by bearer token

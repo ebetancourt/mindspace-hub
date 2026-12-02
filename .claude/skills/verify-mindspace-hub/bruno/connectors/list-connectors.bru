@@ -33,6 +33,8 @@ tests {
     expect(byId.karakeep.auth.fields.properties.apiKey).to.include({ type: "string", title: "API key", description: "In Karakeep: Settings → API Keys" });
     expect(byId.karakeep.auth.fields.required).to.eql(["apiKey"]);
     list.forEach((c) => expect(c.surfaces).to.eql(["actions"]));
+    expect(byId.karakeep.instance).to.eql({ label: "Karakeep address", example: "https://karakeep.example.com", default: "https://cloud.karakeep.com" });
+    expect(byId.google.instance).to.equal(undefined);
   });
 
   test("declares the expected scopes, each described", function () {

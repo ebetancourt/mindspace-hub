@@ -10,7 +10,7 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 | Piece | Verify instance | Your dev stack |
 | --- | --- | --- |
 | Postgres / Redis | compose project `mindspace-hub-verify` on :5560 / :6490, fresh and migrated each `up` | `mindspace-hub` on :5460 / :6390 |
-| API / worker | :3160, env in `.verify/mshub-verify/env` (random `SECRETS_KEY`; Google and Todoist pointed at the fake upstream with `MINDSPACE_<ID>_{CLIENT_ID,CLIENT_SECRET,AUTHORIZE_URL,TOKEN_URL,BASE_URL}`, Karakeep with `MINDSPACE_KARAKEEP_BASE_URL`) | :3060 from `.env` |
+| API / worker | :3160, env in `.verify/mshub-verify/env` (random `SECRETS_KEY`; Google and Todoist pointed at the fake upstream with `MINDSPACE_<ID>_{CLIENT_ID,CLIENT_SECRET,AUTHORIZE_URL,TOKEN_URL,BASE_URL}`, and the dev-only SSRF allowlist `MINDSPACE_SSRF_ALLOW=127.0.0.0/8,::1/128` so ctx.fetch and Karakeep's instance address may reach the loopback fake) | :3060 from `.env` |
 | Web (Vite) | :5273, proxying `/v1` to :3160 | :5173 |
 | Fake upstream | `fake-upstream.ts` on :7160, standing in for Google and Todoist ([connect-oauth.md](features/connect-oauth.md)) and Karakeep ([connect-api-key.md](features/connect-api-key.md)) | real providers, from `.env` |
 | Browser | headless Chromium (Playwright's build) on CDP :9333, at 1280×900, profile in `.verify/mshub-verify/chrome` | your Chrome is never attached |
@@ -75,7 +75,7 @@ $V bru connectors           # one folder
 $V bru gateway/unknown-route.bru
 ```
 
-The harness passes this instance's `baseUrl` and `pgContainer` over the `verify` environment, runs Bruno's **developer sandbox** (so a script may `require('child_process')`, whitelisted in `bruno.json`, to seed rows with `docker exec … psql` as the owner role) and **disables Bruno's cookie jar**: every request sends its cookies in a `Cookie` header, as a browser would. Results go to `bruno-<path>.json`, `bruno-<path>.xml` (JUnit) and `bruno-<path>.log` (`bruno-all.*` for the whole collection), so separate runs don't overwrite each other. A failing `tests {}` block exits 1, and a mistyped path exits non-zero (5).
+The harness passes this instance's `baseUrl`, `pgContainer` and `upstream` (the fake upstream's URL) over the `verify` environment, runs Bruno's **developer sandbox** (so a script may `require('child_process')`, whitelisted in `bruno.json`, to seed rows with `docker exec … psql` as the owner role) and **disables Bruno's cookie jar**: every request sends its cookies in a `Cookie` header, as a browser would. Results go to `bruno-<path>.json`, `bruno-<path>.xml` (JUnit) and `bruno-<path>.log` (`bruno-all.*` for the whole collection), so separate runs don't overwrite each other. A failing `tests {}` block exits 1, and a mistyped path exits non-zero (5).
 
 To check a deployed HTTPS instance, add `bruno/environments/<name>.bru` with its `baseUrl`, plus a `token` var holding an API token from that instance (the `gateway` and `tokens` folders make their own on the verify instance). Then run `cd bruno && pnpm dlx @usebruno/cli@4.4.0 run -r --env <name>`. Use `--cacert` for a private CA. Skip `bruno/connections` there: it seeds rows through the verify instance's Postgres container, so it runs only against a verify instance.
 

@@ -76,7 +76,9 @@ MINDSPACE_${P}_TOKEN_URL=http://127.0.0.1:$UPSTREAM_PORT/$p/token
 MINDSPACE_${P}_BASE_URL=http://127.0.0.1:$UPSTREAM_PORT/$p
 EOF
   done
-  echo "MINDSPACE_KARAKEEP_BASE_URL=http://127.0.0.1:$UPSTREAM_PORT/karakeep/api/v1" >>"$STATE/env"
+  # Dev-only SSRF allowlist: ctx.fetch and instance addresses may reach the loopback fake upstream.
+  # Production leaves it unset, and every private address is refused (apps/server/src/services/ssrf.ts).
+  echo "MINDSPACE_SSRF_ALLOW=127.0.0.0/8,::1/128" >>"$STATE/env"
   compose up -d --wait   # postgres, redis and the browser service (built on first use)
   (set -a; . "$STATE/env"; cd "$ROOT" && pnpm db:migrate) >"$run/migrate.log" 2>&1
   tmux new-session -d -s "$NAME" -n shell -c "$ROOT"
@@ -159,7 +161,7 @@ bru() {
   cd "$SKILL/bruno"
   # developer sandbox: bruno/connections seeds rows as the owner role through docker exec (child_process).
   # --disable-cookies: requests send their cookies by hand, as a browser would; the jar would add stale ones.
-  "${BRU[@]}" run "${1:-.}" -r --sandbox developer --disable-cookies --env verify --env-var "baseUrl=http://127.0.0.1:$API_PORT" --env-var "pgContainer=$PROJECT-postgres-1" \
+  "${BRU[@]}" run "${1:-.}" -r --sandbox developer --disable-cookies --env verify --env-var "baseUrl=http://127.0.0.1:$API_PORT" --env-var "pgContainer=$PROJECT-postgres-1" --env-var "upstream=http://127.0.0.1:$UPSTREAM_PORT" \
     --reporter-json "$run/bruno-${tag:-all}.json" --reporter-junit "$run/bruno-${tag:-all}.xml" 2>&1 | grep -v -e 'Progress: ' -e '^Packages: ' | tee "$run/bruno-${tag:-all}.log"
   return "${PIPESTATUS[0]}"
 }

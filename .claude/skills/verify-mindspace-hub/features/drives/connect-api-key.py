@@ -10,11 +10,23 @@ until("[...document.querySelectorAll('main button')].map(b => b.textContent).joi
 # The dialog renders the catalogue's fields.
 click_button("Connect Karakeep")
 until("document.querySelector('[role=dialog] h2')?.textContent", "Connect Karakeep", 5)
+assert js("document.querySelector('label[for=connect-instance]').textContent") == "Karakeep address"
+assert js("document.querySelector('#connect-instance').value") == "https://cloud.karakeep.com"   # prefilled: the hosted cloud
+assert js("document.querySelector('#connect-instance').type") == "url"
 assert js("document.querySelector('label[for=connect-apiKey]').textContent") == "API key"
 assert js("document.querySelector('#connect-apiKey-help').textContent") == "In Karakeep: Settings → API Keys"
 assert js("document.querySelector('#connect-apiKey').type") == "password"
 
-# Empty: the server's field error, on the field.
+# A private address: refused on its field (only loopback is on the verify instance's dev allowlist).
+fill_input("#connect-instance", "https://169.254.169.254")
+fill_input("#connect-apiKey", "kk-ada")
+click_button("Connect")
+until("document.querySelector('#connect-instance-error')?.textContent", "Mindspace Hub can't reach that address. Use the service's public https address.", 10)
+time.sleep(0.3); shot("instance-private-refused")
+fill_input("#connect-instance", os.environ["MSV_UPSTREAM"] + "/karakeep")   # the fake Karakeep, on loopback
+
+# Empty key: the server's field error, on the field.
+fill_input("#connect-apiKey", "")
 click_button("Connect")
 until("document.querySelector('#connect-apiKey-error')?.textContent", "Enter your API key", 10)
 assert js("document.querySelector('#connect-apiKey').getAttribute('aria-invalid')") == "true"
@@ -37,10 +49,10 @@ shot("api-key-connected")
 
 # The same account again with a new key: still one card. Another account: a second card.
 click_button("Connect Karakeep"); until("!!document.querySelector('#connect-apiKey')", True, 5)
-fill_input("#connect-apiKey", "kk-ada.2"); click_button("Connect")
+fill_input("#connect-instance", os.environ["MSV_UPSTREAM"] + "/karakeep"); fill_input("#connect-apiKey", "kk-ada.2"); click_button("Connect")
 until("document.querySelectorAll('[role=dialog]').length", 0, 10)
 click_button("Connect Karakeep"); until("!!document.querySelector('#connect-apiKey')", True, 5)
-fill_input("#connect-apiKey", "kk-bob"); click_button("Connect")
+fill_input("#connect-instance", os.environ["MSV_UPSTREAM"] + "/karakeep"); fill_input("#connect-apiKey", "kk-bob"); click_button("Connect")
 until(CARDS, ["Karakeep ada@karakeep.example Healthy", "Karakeep bob@karakeep.example Healthy"], 10)
 assert psql(f"""select count(*), bool_and(position('kk-' in cr.ciphertext) = 0), bool_and(cr.expires_at is null)
   from connections c join credentials cr on cr.connection_id = c.id where c.workspace_id = '{ws}'""") == "2|t|t"
@@ -51,6 +63,7 @@ open_app("/")
 until("document.querySelector('[role=status]')?.textContent", "Karakeep (bob@karakeep.example) needs reconnectingSync is paused until you reconnect.", 15)
 click_button("Reconnect Karakeep")
 until("document.querySelector('[role=dialog] h2')?.textContent", "Connect Karakeep", 5)
-fill_input("#connect-apiKey", "kk-bob.2"); click_button("Connect")
+fill_input("#connect-instance", os.environ["MSV_UPSTREAM"] + "/karakeep"); fill_input("#connect-apiKey", "kk-bob.2"); click_button("Connect")
 until(CARDS, ["Karakeep ada@karakeep.example Healthy", "Karakeep bob@karakeep.example Healthy"], 10)
+assert psql(f"select distinct settings->>'baseUrl' from connections where workspace_id = '{ws}'") == os.environ["MSV_UPSTREAM"] + "/karakeep/api/v1"
 print("connect-api-key: PASS")

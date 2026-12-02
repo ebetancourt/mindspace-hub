@@ -16,6 +16,8 @@ const ConnectorSummary = z.object({
   ]),
   scopes: z.array(z.object({ id: z.string(), description: z.string() })),
   surfaces: z.array(z.enum(['actions', 'streams', 'proxy', 'mcp'])),
+  /** The connect form asks for the service's address (self-hosted, per-tenant). */
+  instance: z.object({ label: z.string(), example: z.string(), default: z.string().optional() }).optional(),
 })
 
 /** The catalogue the web app builds its connect screens from. */
@@ -37,6 +39,7 @@ export async function connectorRoutes(app: App) {
         auth: catalogueAuth(c.auth),
         scopes: Object.entries(c.scopes).map(([id, description]) => ({ id, description })),
         surfaces: (['actions', 'streams', 'proxy', 'mcp'] as const).filter((s) => c[s]),
+        ...(c.instance && { instance: { label: c.instance.label, example: c.instance.example, ...(c.instance.default && { default: c.instance.default }) } }),
       })),
     }),
   )

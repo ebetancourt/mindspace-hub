@@ -135,3 +135,31 @@ export const ConnectApiKeyRejected: Story = {
     await expect(await screen.findByRole('alert')).toHaveTextContent("Karakeep didn't accept these details.")
   },
 }
+
+/** A connector with an instance: the address comes first, prefilled; the server refuses a private one. */
+export const ConnectInstance: Story = {
+  args: {
+    connectors: [
+      {
+        ...karakeep,
+        fields: [
+          { name: 'instance', label: 'Karakeep address', type: 'url', defaultValue: 'https://cloud.karakeep.com', placeholder: 'https://karakeep.example.com', description: 'For example https://karakeep.example.com' },
+          ...karakeep.fields,
+        ],
+      },
+    ],
+    onConnect: fn(async () => ({ fields: { instance: "Mindspace Hub can't reach that address. Use the service's public https address." } })),
+  },
+  play: async ({ args }) => {
+    await userEvent.click(screen.getByRole('button', { name: 'Connect Karakeep' }))
+    const address = await screen.findByLabelText('Karakeep address')
+    await expect(address).toHaveValue('https://cloud.karakeep.com')
+    await expect(address).toHaveAttribute('type', 'url')
+    await userEvent.clear(address)
+    await userEvent.type(address, 'https://10.0.0.1')
+    await userEvent.type(screen.getByLabelText('API key'), 'kk-ada')
+    await userEvent.click(screen.getByRole('button', { name: 'Connect' }))
+    await expect(args.onConnect).toHaveBeenCalledWith('karakeep', { instance: 'https://10.0.0.1', apiKey: 'kk-ada' })
+    await expect(await screen.findByText("Mindspace Hub can't reach that address. Use the service's public https address.")).toBeInTheDocument()
+  },
+}
