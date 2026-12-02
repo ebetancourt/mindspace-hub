@@ -4,7 +4,7 @@ CARDS = "[...document.querySelectorAll('[data-slot=card]')].map(c => c.querySele
 
 
 def consent(button, account, decision="Allow"):
-    """Click a Connect/Reconnect button, pick the account on the fake provider's page, and answer."""
+    """Click a Connect/Reconnect button, pick the account on the fake upstream's consent page, and answer."""
     click_button(button)
     until("document.querySelector('#account') ? location.port : ''", os.environ["MSV_UPSTREAM"].rsplit(":", 1)[1], 15)
     fill_input("#account", account)

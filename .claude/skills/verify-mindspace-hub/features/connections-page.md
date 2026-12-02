@@ -15,11 +15,11 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
   - the current page has `aria-current="page"`
   - `/account` is the Account page ([account-page.md](account-page.md)) and `/tokens` is the API tokens page ([api-tokens.md](api-tokens.md)). The Sync activity page isn't built yet, so `/activity` and any unknown path still render this page, with Connections current
   - at the bottom: the workspace name, the signed-in email and a **Sign out** button
-  - the sonner `Toaster` (bottom right, `section[aria-label^=Notifications]`) for connect results ([connect-oauth.md](connect-oauth.md))
+  - the sonner `Toaster` (bottom right, `section[aria-label^=Notifications]`) for connect results ([connect-oauth.md](connect-oauth.md), [connect-api-key.md](connect-api-key.md))
 - **Page header:**
   - an `h1` reading "Connections"
   - the description "Accounts Mindspace Hub syncs for you. Connect as many accounts of each type as you need."
-  - one **Connect {name}** button per catalogue entry from `GET /v1/connectors`, in registry order
+  - one **Connect {name}** button per catalogue entry from `GET /v1/connectors`, in registry order: Google, Todoist, Karakeep
 - **Loading:** "Loading connections…" (`role="status"`) until both `GET /v1/connectors` and `GET /v1/connections` answer.
 - **Load error:** if either fails (after react-query's 3 retries, about 7 seconds), a `role="alert"` banner "Connections could not be loaded. Reload the page to try again." and no empty state.
 - **Empty state:** "No connections yet" (`[data-slot=empty-title]`) and "Connect an account to start syncing it."
@@ -29,10 +29,10 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
   - a `role="status"` warning banner per connection that needs reconnecting: "… needs reconnecting" / "Sync is paused until you reconnect."
 - **Rename** opens a dialog "Rename connection" with a **Label** input (`#connection-label`) prefilled with the current label, **Cancel** and **Save**. Saving an empty label clears it.
 - **Disconnect** opens an alert dialog "Disconnect {title} ({account})?" with **Cancel** and **Disconnect**. Only the confirm sends the DELETE (with `Confirm: true`).
-- Connecting (`POST /v1/connections` and the OAuth callback) is in [connect-oauth.md](connect-oauth.md), with its own Bruno folder; a connect that fails to start shows a banner too.
+- Connecting (`POST /v1/connections`, the OAuth callback and the API-key dialog) is in [connect-oauth.md](connect-oauth.md) and [connect-api-key.md](connect-api-key.md), each with its own Bruno folder and drive. An OAuth connect that fails to start shows a page banner; API-key errors stay in the dialog.
 - A rename or disconnect that fails shows a `role="alert"` banner ("The label was not saved. Try again." / "The account was not disconnected. Try again."). The list refetches either way.
 - **Theme** follows the OS: the `.dark` class on `<html>` tracks `prefers-color-scheme`, at load and on every change.
-- **Connect {name}** and **Reconnect {name}** start the OAuth flow ([connect-oauth.md](connect-oauth.md)). **Sync now** still runs `alert("Sync: not built yet (docs/build-plan.md)")`.
+- **Connect {name}** and **Reconnect {name}** start the OAuth flow for an OAuth connector ([connect-oauth.md](connect-oauth.md)), and open the "Connect {name}" dialog for an API-key connector ([connect-api-key.md](connect-api-key.md)). **Sync now** still runs `alert("Sync: not built yet (docs/build-plan.md)")`.
 
 ## How to get to it (user POV)
 
@@ -54,7 +54,7 @@ The drive is [drives/connections-page.py](drives/connections-page.py). It signs 
 
 The proof is the PASS line, `connections-light.png`, `connections-dark.png`, `connections-rows-light.png`, `connections-rows-dark.png`, `rename-dialog.png`, `disconnect-dialog.png`, `after-disconnect.png`, `connections-load-failed.png`, and `web.log` showing no errors. The button list comes from the API, so the run also proves the Vite `/v1` proxy and the catalogue.
 
-`bruno/connections/` signs up, seeds two connections (the second with a credential and sync rows) plus a connection in **another workspace**, then lists, renames, disconnects without and with `Confirm`, checks the cascade in the database, gets 404 for the other workspace's connection on PATCH and DELETE, and 401 signed out (07). `apps/server/src/routes/connections.test.ts` proves the same against the app role, plus label validation, CSRF and the cascade to `records` (Bruno doesn't seed records). The rename and disconnect dialogs have story tests with play functions (`pnpm test`); the `Loading` and `LoadFailed` stories only render.
+`bruno/connections/` signs up, seeds two connections (the second with a credential and sync rows) plus a connection in **another workspace**, then lists, renames, disconnects without and with `Confirm`, checks the cascade in the database, gets 404 for the other workspace's connection on PATCH and DELETE, and 401 signed out (07). `apps/server/src/routes/connections.test.ts` proves the same against the app role, plus label validation, CSRF and the cascade to `records` (Bruno doesn't seed records). The rename, disconnect and API-key connect dialogs have story tests with play functions (`Rename`, `Disconnect`, `ConnectApiKey`, `ConnectApiKeyRejected`; `pnpm test`); the `Loading` and `LoadFailed` stories only render.
 
 ## Gotchas
 

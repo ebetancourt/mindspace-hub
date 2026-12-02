@@ -42,7 +42,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connect', { timeout: 30_000 }, 
     return new URL(res.json().authorizeUrl)
   }
 
-  /** The person picks an account and answers at the fake provider; returns where the provider redirects (our callback). */
+  /** The person picks an account and answers at the fake upstream; returns where the provider redirects (our callback). */
   async function consent(authorize: URL, account: string, decision = 'allow') {
     const form = new URLSearchParams([...authorize.searchParams, ['account', account], ['decision', decision]])
     const provider = authorize.pathname.split('/')[1]

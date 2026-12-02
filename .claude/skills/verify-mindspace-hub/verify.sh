@@ -113,7 +113,6 @@ doctor() {
   for c in postgres redis browser; do
     check "$c container healthy" "[[ \$(docker inspect -f '{{.State.Health.Status}}' \$(compose ps -q $c)) == healthy ]]"
   done
-  echo "MINDSPACE_KARAKEEP_BASE_URL=http://127.0.0.1:$UPSTREAM_PORT/karakeep/api/v1" >>"$STATE/env"
   check "api :$API_PORT owned by this instance" "owned $API_PORT"
   check "api /health is {ok:true}" "curl -fsS http://127.0.0.1:$API_PORT/health | grep -q '\"ok\":true'"
   check "web :$WEB_PORT owned by this instance" "owned $WEB_PORT"
@@ -185,7 +184,6 @@ drive() {
     echo "== drive $name"
     if ! browse <"$f" 2>&1 | tee "$run/drive-$name.log"; then echo "FAIL drive $name -> $run/drive-$name.log"; bad=1; fi
   done
-  echo "MINDSPACE_KARAKEEP_BASE_URL=http://127.0.0.1:$UPSTREAM_PORT/karakeep/api/v1" >>"$STATE/env"
   return $bad
 }
 

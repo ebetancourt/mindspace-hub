@@ -20,7 +20,7 @@ export default defineConnector({
     // account chooser instead of silently reusing the signed-in account.
     authorizeParams: { access_type: 'offline', prompt: 'consent select_account' },
   }),
-  // Only identify() uses baseUrl (relative, so MINDSPACE_GOOGLE_BASE_URL can point it at a fake provider).
+  // Only identify() uses baseUrl (relative, so MINDSPACE_GOOGLE_BASE_URL can point it at a fake upstream).
   baseUrl: 'https://www.googleapis.com',
   identify: async (ctx) => {
     const me = await ctx.json<{ sub: string; email: string }>('/oauth2/v3/userinfo')

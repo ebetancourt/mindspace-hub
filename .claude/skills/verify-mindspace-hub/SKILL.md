@@ -10,7 +10,7 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 | Piece | Verify instance | Your dev stack |
 | --- | --- | --- |
 | Postgres / Redis | compose project `mindspace-hub-verify` on :5560 / :6490, fresh and migrated each `up` | `mindspace-hub` on :5460 / :6390 |
-| API / worker | :3160, env in `.verify/mshub-verify/env` (random `SECRETS_KEY`; Google and Todoist pointed at the fake upstream with `MINDSPACE_<ID>_{CLIENT_ID,CLIENT_SECRET,AUTHORIZE_URL,TOKEN_URL,BASE_URL}`) | :3060 from `.env` |
+| API / worker | :3160, env in `.verify/mshub-verify/env` (random `SECRETS_KEY`; Google and Todoist pointed at the fake upstream with `MINDSPACE_<ID>_{CLIENT_ID,CLIENT_SECRET,AUTHORIZE_URL,TOKEN_URL,BASE_URL}`, Karakeep with `MINDSPACE_KARAKEEP_BASE_URL`) | :3060 from `.env` |
 | Web (Vite) | :5273, proxying `/v1` to :3160 | :5173 |
 | Fake upstream | `fake-upstream.ts` on :7160, standing in for Google and Todoist ([connect-oauth.md](features/connect-oauth.md)) and Karakeep ([connect-api-key.md](features/connect-api-key.md)) | real providers, from `.env` |
 | Browser | headless Chromium (Playwright's build) on CDP :9333, at 1280×900, profile in `.verify/mshub-verify/chrome` | your Chrome is never attached |
@@ -36,7 +36,7 @@ The API and worker run with plain `node` and do not reload. **After changing app
 .claude/skills/verify-mindspace-hub/verify.sh doctor     # exit 0 = worth driving
 ```
 
-The doctor is read-only. It checks that the tmux session exists, the Postgres, Redis and browser containers are healthy, the API, web, CDP and fake upstream ports (:3160, :5273, :9333 and :7160 plus the offset) are held by processes inside this instance's tmux panes (not someone else's), `/health` is `{"ok":true}` (and the fake provider's), the web app serves `<title>Mindspace Hub</title>`, Vite proxies `/v1` to this API, and the worker's window is alive and it logged `worker listening`. It also warns when app code has changed since launch.
+The doctor is read-only. It checks that the tmux session exists, the Postgres, Redis and browser containers are healthy, the API, web, CDP and fake upstream ports (:3160, :5273, :9333 and :7160 plus the offset) are held by processes inside this instance's tmux panes (not someone else's), `/health` is `{"ok":true}` (and the fake upstream's), the web app serves `<title>Mindspace Hub</title>`, Vite proxies `/v1` to this API, and the worker's window is alive and it logged `worker listening`. It also warns when app code has changed since launch.
 
 Run it before the first drive, after any failed drive, and whenever something looks off. If it fails and you can't see why, `down` and `up` rather than driving a suspect instance.
 

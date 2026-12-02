@@ -48,7 +48,7 @@ assert psql(f"""select count(*), bool_and(position('kk-' in cr.ciphertext) = 0),
 # Reconnect on an API-key card opens the same form; the same account's key fixes that row.
 psql(f"update connections set status = 'needs_reconnect' where workspace_id = '{ws}' and display_name = 'bob@karakeep.example'")
 open_app("/")
-until("!!document.querySelector('[role=status]')", True, 15)
+until("document.querySelector('[role=status]')?.textContent", "Karakeep (bob@karakeep.example) needs reconnectingSync is paused until you reconnect.", 15)
 click_button("Reconnect Karakeep")
 until("document.querySelector('[role=dialog] h2')?.textContent", "Connect Karakeep", 5)
 fill_input("#connect-apiKey", "kk-bob.2"); click_button("Connect")
