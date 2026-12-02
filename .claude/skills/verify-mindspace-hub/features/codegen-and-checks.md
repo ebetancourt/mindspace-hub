@@ -6,12 +6,12 @@ These are the commands every PR must pass. CI (`.github/workflows/ci.yml`) has t
 
 - `pnpm gen`: `apps/server/src/openapi.ts` writes `packages/client/openapi.json`, then `openapi-typescript` writes `packages/client/src/schema.ts`. A stale committed client fails CI.
 - `pnpm typecheck`: `tsc --noEmit` in every workspace. The root has TypeScript `^7`, and `packages/client` has `^5.9`, which `openapi-typescript` needs.
-- `pnpm test`: the `unit` project (`*.test.ts`: the connector contract, RLS isolation, secrets, signed ctx and token refresh, auth, API tokens, the connections API, browser-session ctx, and the browser service's egress), the `storybook` project (every story in headless Chromium with axe, where a violation fails), and `storybook-dark` (the same in the dark theme).
+- `pnpm test`: the `unit` project (`*.test.ts`: the connector contract, RLS isolation, secrets, signed ctx and token refresh, auth, API tokens, the connections API, OAuth connect, browser-session ctx, and the browser service's egress), the `storybook` project (every story in headless Chromium with axe, where a violation fails), and `storybook-dark` (the same in the dark theme).
 - `pnpm storybook`: Storybook on :6006, with tiers Primitives → Atoms → Blocks → Templates and a theme toolbar.
 
 ## How to get to it (user POV)
 
-Run them from the repo root. `pnpm test` needs Postgres (for RLS, the ctx refresh and the session tests), Redis (for the auth, API tokens and connections API tests) and Playwright's Chromium (for the stories, and launched locally by the session tests). The browser-service test needs the verify instance's `browser` service (`BROWSER_WS_URL`).
+Run them from the repo root. `pnpm test` needs Postgres (for RLS, the ctx refresh and the session tests), Redis (for the auth, API tokens, connections API and OAuth connect tests) and Playwright's Chromium (for the stories, and launched locally by the session tests). The browser-service test needs the verify instance's `browser` service (`BROWSER_WS_URL`).
 
 ## Driving it with verify.sh
 

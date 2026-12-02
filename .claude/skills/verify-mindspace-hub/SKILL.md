@@ -10,7 +10,7 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 | Piece | Verify instance | Your dev stack |
 | --- | --- | --- |
 | Postgres / Redis | compose project `mindspace-hub-verify` on :5560 / :6490, fresh and migrated each `up` | `mindspace-hub` on :5460 / :6390 |
-| API / worker | :3160, env in `.verify/mshub-verify/env` (random `SECRETS_KEY`) | :3060 from `.env` |
+| API / worker | :3160, env in `.verify/mshub-verify/env` (random `SECRETS_KEY`; Google and Todoist pointed at the fake OAuth provider with `MINDSPACE_<ID>_{CLIENT_ID,CLIENT_SECRET,AUTHORIZE_URL,TOKEN_URL,BASE_URL}`) | :3060 from `.env` |
 | Web (Vite) | :5273, proxying `/v1` to :3160 | :5173 |
 | Fake OAuth provider | `fake-oauth.ts` on :7160, standing in for Google and Todoist ([connect-oauth.md](features/connect-oauth.md)) | real providers, from `.env` |
 | Browser | headless Chromium (Playwright's build) on CDP :9333, at 1280×900, profile in `.verify/mshub-verify/chrome` | your Chrome is never attached |
@@ -26,7 +26,7 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 .claude/skills/verify-mindspace-hub/verify.sh up
 ```
 
-This starts the compose project (Postgres, Redis and the browser service, whose image it builds on first use) and waits until it is healthy, runs `pnpm db:migrate` into the empty database, then opens tmux session `mshub-verify` with windows `api`, `fake-oauth`, `worker`, `web` and `chrome`. It returns when `GET :3160/health`, `GET :5273/` and `GET :9333/json/version` all answer. It prints the evidence directory for this run.
+This starts the compose project (Postgres, Redis and the browser service, whose image it builds on first use) and waits until it is healthy, runs `pnpm db:migrate` into the empty database, then opens tmux session `mshub-verify` with windows `api`, `fake-oauth`, `worker`, `web` and `chrome`. It returns when `GET :3160/health`, `GET :5273/`, `GET :9333/json/version` and the fake provider's `GET :7160/health` all answer. It prints the evidence directory for this run.
 
 The API and worker run with plain `node` and do not reload. **After changing app code: `down`, then `up`.** Vite does hot-reload the web app.
 
@@ -51,7 +51,7 @@ There are three harnesses, one per surface. Each writes into the run's evidence 
 - `MSV_NAME` (the tmux session) and `MSV_PROJECT` (the compose project)
 - `MSV_RUN` (the evidence directory)
 
-`cli` exports the same variables inside the command, and browse scripts get `WEB`, `API` and `EVIDENCE`. The literal ports in this skill are the offset-0 defaults.
+`cli` exports the same variables inside the command, and browse scripts get `WEB`, `API` and `EVIDENCE` as constants, plus every `MSV_*` variable in `os.environ` (e.g. `os.environ["MSV_OAUTH"]`). The literal ports in this skill are the offset-0 defaults.
 
 ### Terminal: `verify.sh cli <name> <command…>`
 
@@ -105,7 +105,7 @@ browser-use runs the script against this instance's Chromium (`BU_CDP_URL`, daem
 - `open_storybook(story_id, theme)`: opens one story in this instance's Storybook (:6106 plus the offset), first starting it in a `storybook` tmux window (log `storybook.log`) if it isn't up. Its theme comes from the toolbar global, not `color_scheme()`.
 - `dismiss_dialog()`
 - `psql(sql)`: runs SQL in this instance's Postgres as the owner role (it bypasses RLS) and returns the rows as tab-separated lines. Use it to seed fixtures and check side effects, never in place of a user action.
-- `sign_in(email=None, password=PASSWORD)`: signs up a fresh account through the form and waits for Connections. Every route except `/sign-in` and `/sign-up` needs a session, so drives start with it. It returns the email.
+- `sign_in(email=None, password=PASSWORD)`: signs up a fresh account through the form and waits for Connections. If the first click sends nothing (rare: the form wasn't ready), it submits once more; a refused sign-up (an error banner) fails at once. Every route except `/sign-in` and `/sign-up` needs a session, so drives start with it. It returns the email.
 - the constants `WEB`, `API`, `EVIDENCE` and `PASSWORD` (what `sign_in()` signs up with).
 
 The daemon keeps the tab between calls. A script that raises exits non-zero.
@@ -120,7 +120,7 @@ Each feature's browse recipe is a file, `features/drives/<feature>.py`, which it
 
 Each `up` creates `.verify-evidence/<YYYYmmdd-HHMMSS>-<instance>/`. It is gitignored and **never deleted by `down`**. It holds:
 
-- `api.log`, `worker.log`, `web.log`, `chrome.log` and `migrate.log`
+- `api.log`, `worker.log`, `web.log`, `chrome.log`, `fake-oauth.log` and `migrate.log`
 - `cli-*.log` and `cli.tsv`
 - `bruno-<path>.json`, `.xml` (JUnit) and `.log`
 - `drive-<feature>.log`, and `storybook.log` if a drive started Storybook
@@ -131,7 +131,7 @@ A proof must meet these standards:
 - **Exercise the real user path.** HTTP through the real routes, UI through clicks on accessible elements. Never use test-only endpoints or poke component state.
 - **Capture the action and the resulting state.** For example, a screenshot before and after, or the request plus the response body. A final screen alone is not proof.
 - **Check side effects alongside what is visible.** Rows in the verify database (`docker compose -p "${MSV_PROJECT:?}" exec -T postgres psql -U mindspace -d mindspace -c '…'`), jobs in Redis, files written.
-- **Use mocks only at a production boundary.** Until real provider credentials exist, upstream calls are out of scope. Say so instead of faking them.
+- **Use mocks only at a production boundary.** The upstream provider is that boundary: `fake-oauth.ts` stands in for Google and Todoist. Anything that needs a real provider account is `verified-unreachable` with that prerequisite, not faked further.
 
 ## Cleanup
 
@@ -139,7 +139,7 @@ A proof must meet these standards:
 .claude/skills/verify-mindspace-hub/verify.sh down
 ```
 
-This kills only this instance's tmux session (API, worker, Vite and Chromium are all inside it) and stops only its browser-use daemon. It runs `docker compose -p mindspace-hub-verify[-<n>] down -v` and removes its `.verify/<instance>/` state, then prints the evidence path it kept. Run it after the last drive, and after every failed iteration before retrying `up`. It never kills by process name, and it never touches the `mindspace-hub` dev project.
+This kills only this instance's tmux session (API, worker, Vite, Chromium and the fake OAuth provider are all inside it) and stops only its browser-use daemon. It runs `docker compose -p mindspace-hub-verify[-<n>] down -v` and removes its `.verify/<instance>/` state, then prints the evidence path it kept. Run it after the last drive, and after every failed iteration before retrying `up`. It never kills by process name, and it never touches the `mindspace-hub` dev project.
 
 ## CI
 

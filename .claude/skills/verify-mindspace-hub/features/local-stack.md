@@ -13,7 +13,7 @@ A developer gets Postgres, Redis and the browser service from Docker, migrates t
   - `SECRETS_KEYS_PREVIOUS` (optional, `version:base64,…`): `entry N is bad: want version:base64 with a unique version and a 32-byte key`, which never echoes the entry, or `must not repeat SECRETS_KEY_VERSION`.
   - `BROWSER_WS_URL` (optional; `.env.example` sets the compose browser service) that isn't a URL: `Invalid URL`. Empty counts as unset.
   - `PUBLIC_URL` unset: `Invalid input: expected string, received undefined`. An `https` `PUBLIC_URL` also makes the auth cookies `Secure` with the `__Host-` prefix, so it breaks sign-in on plain-http localhost.
-- The secrets service (#2) encrypts credentials when an OAuth connect finishes ([connect-oauth.md](connect-oauth.md)); `SECRETS_KEY` is also checked at boot. The connector OAuth clients (`MINDSPACE_GOOGLE_CLIENT_*`, `MINDSPACE_TODOIST_CLIENT_*`) are not checked at boot: without one, starting that connector's connect answers 404 `not_configured`.
+- The secrets service (#2) encrypts credentials when an OAuth connect finishes ([connect-oauth.md](connect-oauth.md)); `SECRETS_KEY` is also checked at boot. The connector OAuth clients (`MINDSPACE_GOOGLE_CLIENT_*`, `MINDSPACE_TODOIST_CLIENT_*`) are not checked at boot: without one, starting that connector's connect answers 404 `not_configured`. `MINDSPACE_<ID>_{AUTHORIZE,TOKEN,BASE}_URL` (development only, read by `packages/connectors/src/registry.ts`) point a connector at another provider; the verify instance uses them for `fake-oauth.ts`.
 - The API uses Postgres (as `mindspace_app`) and Redis (the auth rate limits). `/health` does not check either, so a down Redis shows up as slow 500s on the auth routes (after ioredis retries), not as a failed health check. Empty `MINDSPACE_GOOGLE_SIGNIN_CLIENT_*` values count as unset, which hides Google sign-in.
 - `GET /health` → `{"ok":true}`.
 
@@ -30,6 +30,7 @@ V=.claude/skills/verify-mindspace-hub/verify.sh; eval "$($V env)"
 grep -F 'migrations applied successfully' "$MSV_RUN/migrate.log"     # drizzle-kit spinner output, with ANSI codes
 grep -F 'worker listening on queue "sync"' "$MSV_RUN/worker.log"
 grep -F "Server listening at $MSV_API" "$MSV_RUN/api.log"             # inside pino's JSON "msg"
+grep -F "fake oauth listening on $MSV_OAUTH" "$MSV_RUN/fake-oauth.log" # the fake Google and Todoist
 $V cli health curl -fsS "$MSV_WEB/health"                            # {"ok":true}, through the Vite proxy
 ```
 
@@ -51,7 +52,7 @@ $V cli secrets-boot bash -c 'cd apps/server
   ! env SECRETS_KEYS_PREVIOUS=hunter2 node src/server.ts 2>&1 | grep -q hunter2'
 ```
 
-The proof is exit 0 in `cli.tsv`. `apps/server/src/services/secrets.test.ts` proves encryption, rotation and tamper detection, since nothing encrypts at runtime yet.
+The proof is exit 0 in `cli.tsv`. `apps/server/src/services/secrets.test.ts` proves encryption, rotation and tamper detection; at runtime, OAuth connect encrypts each credential ([connect-oauth.md](connect-oauth.md)).
 
 Side effect to check: the app role cannot bypass RLS.
 

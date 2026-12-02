@@ -15,6 +15,7 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
   - the current page has `aria-current="page"`
   - `/account` is the Account page ([account-page.md](account-page.md)) and `/tokens` is the API tokens page ([api-tokens.md](api-tokens.md)). The Sync activity page isn't built yet, so `/activity` and any unknown path still render this page, with Connections current
   - at the bottom: the workspace name, the signed-in email and a **Sign out** button
+  - the sonner `Toaster` (bottom right, `section[aria-label^=Notifications]`) for connect results ([connect-oauth.md](connect-oauth.md))
 - **Page header:**
   - an `h1` reading "Connections"
   - the description "Accounts Mindspace Hub syncs for you. Connect as many accounts of each type as you need."
@@ -28,6 +29,7 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
   - a `role="status"` warning banner per connection that needs reconnecting: "… needs reconnecting" / "Sync is paused until you reconnect."
 - **Rename** opens a dialog "Rename connection" with a **Label** input (`#connection-label`) prefilled with the current label, **Cancel** and **Save**. Saving an empty label clears it.
 - **Disconnect** opens an alert dialog "Disconnect {title} ({account})?" with **Cancel** and **Disconnect**. Only the confirm sends the DELETE (with `Confirm: true`).
+- Connecting (`POST /v1/connections` and the OAuth callback) is in [connect-oauth.md](connect-oauth.md), with its own Bruno folder; a connect that fails to start shows a banner too.
 - A rename or disconnect that fails shows a `role="alert"` banner ("The label was not saved. Try again." / "The account was not disconnected. Try again."). The list refetches either way.
 - **Theme** follows the OS: the `.dark` class on `<html>` tracks `prefers-color-scheme`, at load and on every change.
 - **Connect {name}** and **Reconnect {name}** start the OAuth flow ([connect-oauth.md](connect-oauth.md)). **Sync now** still runs `alert("Sync: not built yet (docs/build-plan.md)")`.

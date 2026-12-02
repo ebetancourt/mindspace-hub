@@ -117,8 +117,9 @@ def sign_in(email=None, password=PASSWORD):
             return email
         except AssertionError:
             # Rarely the click lands before the form is ready and nothing is sent (no POST in
-            # api.log). Retry once, unless it did go through (the page left /sign-up).
-            if attempt == 2 or js("location.pathname") != "/sign-up":
+            # api.log). Retry once, but only then: not if it went through (the page left
+            # /sign-up) or was refused (an error banner, e.g. a 429).
+            if attempt == 2 or js("location.pathname") != "/sign-up" or js("!!document.querySelector('[role=alert]')"):
                 raise
 
 

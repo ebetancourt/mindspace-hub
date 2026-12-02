@@ -10,7 +10,7 @@ This page lists every way Mindspace Hub connects: how people, apps and agents re
 
 | Caller | Endpoint | Auth | Status |
 | --- | --- | --- | --- |
-| A person in the web app | Same-origin SPA calling `/v1/*` | Session cookie and CSRF token | Planned (#4) |
+| A person in the web app | Same-origin SPA calling `/v1/*` | Session cookie and CSRF token | Built (#4) |
 | Apps and agents: typed actions | `{METHOD} /v1/{connectorId}/{connectionId}{path}`, one route per connector action, in OpenAPI | Bearer API token with `area:read\|write\|delete` scopes, optionally limited to some connections. Writes need `Idempotency-Key`; deletes need confirmation. | Routes mounted behind the bearer middleware (#9), returning 501 until #12 |
 | TypeScript apps | `packages/client`: typed fetch client and React Query hooks generated from OpenAPI | As above | Built |
 | Other languages | `packages/client/openapi.json` (OpenAPI 3) | As above | Built |
@@ -24,7 +24,7 @@ Each connection is one upstream account, and every type supports multiple accoun
 
 | Strategy | Mechanism | Fits | Status |
 | --- | --- | --- | --- |
-| `oauth2({ authorizeUrl, tokenUrl, scopes })` | Authorization code, PKCE on by default, refresh tokens refreshed under `FOR UPDATE`. One OAuth app per deployment (`MINDSPACE_<ID>_CLIENT_ID/SECRET`). | Google (Gmail, Calendar, Drive), Todoist, Synci, Trakt, YNAB, Microsoft 365, Notion, Slack, Dropbox | Contract; runtime planned (#8, #6) |
+| `oauth2({ authorizeUrl, tokenUrl, scopes })` | Authorization code, PKCE on by default, refresh tokens refreshed under `FOR UPDATE`. One OAuth app per deployment (`MINDSPACE_<ID>_CLIENT_ID/SECRET`). | Google (Gmail, Calendar, Drive), Todoist, Synci, Trakt, YNAB, Microsoft 365, Notion, Slack, Dropbox | Built: connect and reconnect (#8), refresh (#6); used by actions from #12 |
 | `oauth2({ discover: 'mcp' })` | MCP authorization: protected-resource and authorization-server discovery, dynamic client registration, PKCE | Remote MCP servers with OAuth, such as Linear's and Notion's | Contract; runtime v0.1 (#22) |
 | `apiKey({ fields, header, format })` | The user fills a form rendered from zod. One header is filled from a template, e.g. `Bearer {key}` or `Token {key}`. | Readwise, Hardcover (GraphQL), Karakeep, YNAB personal tokens, OpenAI-style APIs, MCP servers that take a bearer key | Contract; runtime planned (#10) |
 | `session({ loginUrl, domains, signedIn, form? })` | The user signs in inside Chromium on the server through a live view. Cookies and storage become the encrypted credential, replayed by `ctx.fetch` or used in `ctx.browser`. Optional saved-form re-sign-in. See [ADR 0005](adr/0005-browser-sessions.md). | Sites with only a web sign-in: Booksy-style booking, Every-style paywalled reading, PRONOTE-style school portals (see the instance URL gap) | Contract; `ctx.fetch`, `ctx.browser` and the browser service built (#16); live sign-in planned (#17) |
