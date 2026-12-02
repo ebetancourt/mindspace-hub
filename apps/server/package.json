@@ -19,6 +19,7 @@
     "@mindspace-hub/db": "workspace:*",
     "@mindspace-hub/sdk": "workspace:*",
     "bullmq": "^6.7.5",
+    "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "fastify-type-provider-zod": "^7.0.0",
     "ioredis": "^6.0.0",
