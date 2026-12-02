@@ -28,8 +28,8 @@ Every tenant-owned row carries `workspace_id`, and Postgres row-level security e
 
 - **Tenant shape.** Users join a workspace through `memberships` from day one. v0 exposes only the owner; invites come later.
 - **Isolation.** The app connects as `mindspace_app`, a role without `BYPASSRLS` that does not own the tables. Each request and each job runs in a transaction that sets `app.workspace_id`. Policies are declared in Drizzle (`pgPolicy`) beside the tables they guard.
-- **Auth.** Sign-in with email and Google. The library is an open question (below).
-- **API tokens.** Per-workspace and scoped (`gmail:read`, `todoist:write`), optionally limited to specific connections. They are shown once and stored as SHA-256 hashes.
+- **Auth.** Sign-in with email and Google, on hand-rolled cookie sessions that carry the active workspace ([ADR 0006](adr/0006-auth.md)).
+- **API tokens.** Per-workspace and scoped (`gmail:read`, `todoist:write`), optionally limited to specific connections. They carry their workspace id (`msh_<workspace>_<secret>`), are shown once and are stored as SHA-256 hashes.
 - **Provider credentials.** Encrypted per row with a `key_version` for rotation. A refresh takes `SELECT … FOR UPDATE` on the credential row, so only one process rotates a token at a time.
 - **Jobs.** Every BullMQ payload carries `workspaceId` and `connectionId`, and the worker sets the RLS tenant before it reads anything. Each connection and stream has one job scheduler.
 - **Fairness.** v0 uses global worker concurrency. Per-tenant rate limits come when one noisy tenant shows they are needed.
@@ -76,7 +76,7 @@ Mindspace Hub's OAuth clients must be its own, never shared with another deploym
 ## Open questions
 
 - [ ] Licence. AGPL keeps hosted forks open; MIT does not.
-- [ ] Auth library: Better Auth (Drizzle adapter, organisation model) or hand-rolled sessions with Google sign-in
+- [x] Auth library: hand-rolled sessions with Google sign-in, not Better Auth ([ADR 0006](adr/0006-auth.md))
 - [ ] Hosting: managed Postgres and Redis, or both on one VPS
 - [ ] When to start the CASA assessment, which gates the public launch
-- [ ] How the API-token middleware finds the workspace before RLS applies: a workspace id in the token prefix, or a `SECURITY DEFINER` lookup function
+- [x] How the API-token middleware finds the workspace before RLS applies: a workspace id in the token prefix, not a `SECURITY DEFINER` function ([ADR 0006](adr/0006-auth.md))
