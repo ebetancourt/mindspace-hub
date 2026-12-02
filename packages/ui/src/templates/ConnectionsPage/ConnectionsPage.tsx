@@ -65,8 +65,10 @@ const title = (c: ConnectionView) => (c.label ? `${c.connectorName} · ${c.label
 
 export function ConnectionsPage({ connections, connectors, onConnect, onReconnect, onDisconnect, onRename, onSync, loading, error, user }: ConnectionsPageProps) {
   const broken = connections.filter((c) => c.status === 'needs_reconnect')
+  // The connection stays set while its dialog fades out, so the text doesn't blank mid-fade.
   const [renaming, setRenaming] = useState<ConnectionView>()
   const [disconnecting, setDisconnecting] = useState<ConnectionView>()
+  const [open, setOpen] = useState<'rename' | 'disconnect'>()
   return (
     <AppShell current="connections" user={user}>
       <PageHeader
@@ -129,10 +131,10 @@ export function ConnectionsPage({ connections, connectors, onConnect, onReconnec
                         Sync now
                       </Button>
                     )}
-                    <Button size="sm" variant="ghost" aria-label={`Rename ${title(c)} (${c.account})`} onClick={() => setRenaming(c)}>
+                    <Button size="sm" variant="ghost" aria-label={`Rename ${title(c)} (${c.account})`} onClick={() => (setRenaming(c), setOpen('rename'))}>
                       Rename
                     </Button>
-                    <Button size="sm" variant="ghost" aria-label={`Disconnect ${title(c)} (${c.account})`} onClick={() => setDisconnecting(c)}>
+                    <Button size="sm" variant="ghost" aria-label={`Disconnect ${title(c)} (${c.account})`} onClick={() => (setDisconnecting(c), setOpen('disconnect'))}>
                       Disconnect
                     </Button>
                   </CardFooter>
@@ -143,7 +145,7 @@ export function ConnectionsPage({ connections, connectors, onConnect, onReconnec
         )}
       </div>
 
-      <Dialog open={!!renaming} onOpenChange={(open) => !open && setRenaming(undefined)}>
+      <Dialog open={open === 'rename'} onOpenChange={(o) => !o && setOpen(undefined)}>
         <DialogContent>
           <form
             className="grid gap-4"
@@ -151,7 +153,7 @@ export function ConnectionsPage({ connections, connectors, onConnect, onReconnec
               e.preventDefault()
               const label = String(new FormData(e.currentTarget).get('label')).trim()
               onRename(renaming!.id, label || null)
-              setRenaming(undefined)
+              setOpen(undefined)
             }}
           >
             <DialogHeader>
@@ -173,7 +175,7 @@ export function ConnectionsPage({ connections, connectors, onConnect, onReconnec
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={!!disconnecting} onOpenChange={(open) => !open && setDisconnecting(undefined)}>
+      <AlertDialog open={open === 'disconnect'} onOpenChange={(o) => !o && setOpen(undefined)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -189,7 +191,7 @@ export function ConnectionsPage({ connections, connectors, onConnect, onReconnec
               variant="destructive"
               onClick={() => {
                 onDisconnect(disconnecting!.id)
-                setDisconnecting(undefined)
+                setOpen(undefined)
               }}
             >
               Disconnect

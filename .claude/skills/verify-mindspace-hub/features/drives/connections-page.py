@@ -62,8 +62,18 @@ until("document.querySelectorAll('[data-slot=card]').length", 3, 10)
 assert psql(f"select count(*) from connections where workspace_id = '{ws}' and external_account_id = 't-2'") == "0"
 shot("after-disconnect")
 
-# Loading and error states: block the list request the way a dead network would.
+# A failed write shows a banner and keeps the card: block the item routes the way a dead network would.
 cdp("Network.enable")
+cdp("Network.setBlockedURLs", urls=["*/v1/connections/*"])
+click_button("Rename Google (ada@example.com)")
+until("document.querySelector('#connection-label')?.value", "", 5)
+fill_input("#connection-label", "Lost")
+click_button("Save")
+until("document.querySelector('[role=alert]')?.textContent", "The label was not saved. Try again.", 10)
+assert js("document.querySelector('[data-slot=card] h2').textContent") == "Google"
+cdp("Network.setBlockedURLs", urls=[])
+
+# Load error: block the list request.
 cdp("Network.setBlockedURLs", urls=["*/v1/connections"])
 open_app("/")
 until("document.querySelector('[role=alert]')?.textContent", "Connections could not be loaded. Reload the page to try again.", 15)

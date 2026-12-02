@@ -71,7 +71,7 @@ export async function connectionRoutes(app: App, deps: Deps) {
         params: Params,
         /** null or blank clears it. */
         body: z.object({ label: z.string().trim().max(100).nullable() }),
-        response: { 200: Connection, 401: Err, 403: Err, 404: Err },
+        response: { 200: Connection, 400: Err, 401: Err, 403: Err, 404: Err },
       },
     },
     async (req, reply) => {
