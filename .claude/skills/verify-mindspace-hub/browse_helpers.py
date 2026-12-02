@@ -31,6 +31,10 @@ def click_button(name, role="button"):
     page_info()["dialog"] and close it with cdp("Page.handleJavaScriptDialog", accept=True)."""
     activate_tab(current_tab())  # fill_input can leave it hidden; measure and click a visible, rendered page
     until("document.visibilityState", "visible")
+    # A tab that was hidden renders no frames for a moment after it is shown, and a
+    # click before the first frame is dropped. Wait for two frames.
+    js("window.__msvFrames = 0; requestAnimationFrame(() => requestAnimationFrame(() => (window.__msvFrames = 2)))")
+    until("window.__msvFrames", 2)
     node = next(
         (n for n in cdp("Accessibility.getFullAXTree")["nodes"]
          if n.get("role", {}).get("value") == role and n.get("name", {}).get("value") == name and not n.get("ignored")),
