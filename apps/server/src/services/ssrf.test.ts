@@ -33,7 +33,7 @@ afterEach(() => {
 })
 
 describe('SSRF guard', () => {
-  test.each(['127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', '::ffff:127.0.0.1', '::a00:1', 'fe80::1', 'fec0::1', 'fd00:ec2::254', 'fc00::1'])(
+  test.each(['127.0.0.1', '10.1.2.3', '172.16.0.1', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', '::ffff:127.0.0.1', '::a00:1', '::ffff:0:7f00:1', 'fe80::1', 'fec0::1', 'fd00:ec2::254', 'fc00::1'])(
     'refuses %s',
     (ip) => expect(() => checkAddress(ip)).toThrow(BlockedAddress),
   )
@@ -53,6 +53,20 @@ describe('SSRF guard', () => {
     }
     await expect(ctx(base).fetch('/x')).rejects.toThrow() // the loopback upstream itself, unlisted
     expect(hits).toBe(0)
+  })
+
+  test('ctx.fetch resolves names through the guard: a name for the live loopback upstream is refused', async () => {
+    const port = new URL(base).port
+    const err = await ctx(`http://localhost:${port}`).fetch('/x').catch((e: Error) => e)
+    expect((err as Error & { cause?: unknown }).cause).toBeInstanceOf(BlockedAddress) // refused, not just unreachable
+    expect(hits).toBe(0)
+  })
+
+  test('a malformed allowlist entry fails closed instead of opening a range', () => {
+    for (const bad of ['127.0.0.1/', '10.0.0.0/x', 'nonsense', '127.0.0.1/33', '0.0.0.0/']) {
+      process.env.MINDSPACE_SSRF_ALLOW = bad
+      expect(() => checkAddress('10.0.0.1')).toThrow() // '127.0.0.1/' used to parse as /0: all of IPv4
+    }
   })
 
   test('the dev allowlist lets its range through, and nothing else', async () => {

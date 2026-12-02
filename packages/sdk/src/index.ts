@@ -220,6 +220,7 @@ function validateInstance(c: Connector): string[] {
   if (i.default !== undefined && !httpsUrl(i.default)) errors.push('instance.default must be an https URL')
   if (i.path !== undefined && !/^\/[^?#]*[^/?#]$/.test(i.path)) errors.push('instance.path must start with / and not end with /')
   if (c.baseUrl) errors.push('a connector with an instance takes its base URL from it: drop baseUrl')
+  if (c.auth.kind === 'api_key' && 'instance' in c.auth.fields.shape) errors.push('a field named "instance" would clash with the instance address')
   // ponytail: instance + OAuth (per-instance app registration) and instance + session
   // (the instance's host as the session domain, for #19) wait for their first connector.
   if (c.auth.kind !== 'api_key') errors.push(`instance is supported for api_key auth only so far, not ${c.auth.kind}`)

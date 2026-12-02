@@ -1,4 +1,4 @@
-import { action, defineConnector, session, validateConnector, z } from '@mindspace-hub/sdk'
+import { action, apiKey, defineConnector, session, validateConnector, z } from '@mindspace-hub/sdk'
 import { expect, test } from 'vitest'
 import template from './_template/index.ts'
 import { connectors } from './registry.ts'
@@ -71,4 +71,6 @@ test('instance validation: https samples, a clean path, no static baseUrl, API k
     'example: a connector with an instance takes its base URL from it: drop baseUrl',
   ])
   expect(validateConnector({ ...salon, baseUrl: undefined, instance: ok.instance })).toEqual(['salon: instance is supported for api_key auth only so far, not session'])
+  const clash = { ...ok, auth: apiKey({ fields: z.object({ instance: z.string() }), header: 'X', format: '{instance}' }) }
+  expect(validateConnector(clash)).toEqual(['example: a field named "instance" would clash with the instance address'])
 })

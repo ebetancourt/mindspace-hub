@@ -231,6 +231,11 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connect', { timeout: 30_000 }, 
       for (const ip of ['https://10.0.0.1', 'https://169.254.169.254', 'https://[fd00:ec2::254]']) {
         expect(await bad(ip)).toBe("Mindspace Hub can't reach that address. Use the service's public https address.")
       }
+      // Production (no allowlist) refuses the loopback fake itself.
+      const allow = process.env.MINDSPACE_SSRF_ALLOW
+      delete process.env.MINDSPACE_SSRF_ALLOW
+      expect(await bad(`${fake.url}/karakeep`)).toBe("Mindspace Hub can't reach that address. Use the service's public https address.")
+      process.env.MINDSPACE_SSRF_ALLOW = allow
       // The same account id on another server is another connection.
       const other = await connectKey({ apiKey: 'kk-ada' }, `${fake.url.replace('127.0.0.1', 'localhost')}/karakeep/`)
       expect(other.statusCode).toBe(201)

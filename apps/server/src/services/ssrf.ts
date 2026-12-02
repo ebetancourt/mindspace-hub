@@ -33,12 +33,15 @@ for (const [net, bits] of [
 for (const [net, bits] of [
   ['::', 96], // unspecified, and IPv4-compatible (::10.0.0.1)
   ['::1', 128],
+  ['::ffff:0:0:0', 96], // IPv4-translated (SIIT)
   ['64:ff9b::', 96], // NAT64 can reach private IPv4
   ['64:ff9b:1::', 48],
   ['100::', 64],
   ['2001::', 23],
   ['2001:db8::', 32],
   ['2002::', 16], // 6to4 can embed private IPv4
+  ['3fff::', 20], // documentation
+  ['5f00::', 16], // segment routing
   ['fc00::', 7], // unique local, incl. AWS's fd00:ec2::254
   ['fe80::', 10],
   ['fec0::', 10], // deprecated site-local
@@ -50,9 +53,12 @@ for (const [net, bits] of [
 function allowlist() {
   const allow = new BlockList()
   for (const cidr of (process.env.MINDSPACE_SSRF_ALLOW ?? '').split(',').map((s) => s.trim()).filter(Boolean)) {
-    const [net = '', bits] = cidr.split('/')
+    const [net = '', bits, extra] = cidr.split('/')
     const type = isIP(net) === 6 ? 'ipv6' : 'ipv4'
-    allow.addSubnet(net, Number(bits ?? (type === 'ipv6' ? 128 : 32)), type)
+    const prefix = bits === undefined ? (type === 'ipv6' ? 128 : 32) : /^\d+$/.test(bits) ? Number(bits) : NaN
+    // A typo must not open a range ('127.0.0.1/' would be /0): a bad entry throws, so a private address stays refused.
+    if (!isIP(net) || extra !== undefined || !(prefix >= 0 && prefix <= (type === 'ipv6' ? 128 : 32))) throw new Error(`MINDSPACE_SSRF_ALLOW: bad entry "${cidr}"`)
+    allow.addSubnet(net, prefix, type)
   }
   return allow
 }
@@ -61,6 +67,7 @@ export class BlockedAddress extends Error {}
 
 /** Throws unless `address` is public (or on the dev allowlist). */
 export function checkAddress(address: string) {
+  if (!isIP(address)) throw new BlockedAddress(`not an IP address (${address})`)
   const type = isIP(address) === 6 ? 'ipv6' : 'ipv4'
   if (blocked.check(address, type) && !allowlist().check(address, type)) throw new BlockedAddress(`refusing a private or reserved address (${address})`)
 }
@@ -81,7 +88,8 @@ const guardedLookup: LookupFunction = (hostname, options, callback) => {
   })
 }
 
-/** For fetch's `dispatcher`: every connection it opens goes through the check. */
+/** For fetch's `dispatcher`: every hostname it resolves goes through the check. An IP
+ * literal never reaches DNS, so callers must run checkUrl() first, as ctx.fetch does. */
 export const guardedDispatcher = new Agent({ connect: { lookup: guardedLookup } })
 
 /** Before a request: an IP literal never reaches the DNS lookup, so check it here. */
