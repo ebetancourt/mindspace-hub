@@ -96,7 +96,7 @@ browser-use runs the script against this instance's Chromium (`BU_CDP_URL`, daem
 
 - `open_app(path)`: navigates to the route and brings the tab to the foreground. Background tabs get no rendering frames, so `matchMedia` change events never fire.
 - `until(js_expr, want, timeout)`
-- `click_button(accessible_name)`: clicks through the accessibility tree and survives a native `alert()`.
+- `click_button(accessible_name)`: brings the tab to the foreground, then clicks through the accessibility tree. It survives a native `alert()`.
 - `color_scheme('light'|'dark')`
 - `shot(name)`: saves `<name>.png` to the evidence directory.
 - `open_storybook(story_id, theme)`: opens one story in this instance's Storybook (:6106 plus the offset), first starting it in a `storybook` tmux window (log `storybook.log`) if it isn't up. Its theme comes from the toolbar global, not `color_scheme()`.
@@ -139,7 +139,7 @@ This kills only this instance's tmux session (API, worker, Vite and Chromium are
 
 ## CI
 
-The `verify` job in `.github/workflows/ci.yml` runs this skill on every PR and every push to `main`: `up`, `doctor`, `bru` (the whole collection), `drive --all`, then `down`. It uploads `.verify-evidence/` as the artifact `verify-evidence` even when a step fails. Bruno and the drives still run after a failed `doctor`, so one run shows every failure. It installs tmux, lsof, uv and Playwright's Chromium itself. A new drive or Bruno request is in CI as soon as it is in this directory.
+The `verify` job in `.github/workflows/ci.yml` runs this skill on every PR and every push to `main`: `up`, `doctor`, `drive --all`, `bru` (the whole collection), then `down`. The drives go first because `bruno/auth` spends the sign-in rate limit for 60 seconds. It uploads `.verify-evidence/` as the artifact `verify-evidence` even when a step fails. Bruno and the drives still run after a failed `doctor`, so one run shows every failure. It installs tmux, lsof, uv and Playwright's Chromium itself. A new drive or Bruno request is in CI as soon as it is in this directory.
 
 ## Feature map
 

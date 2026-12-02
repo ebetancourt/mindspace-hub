@@ -20,9 +20,11 @@ body:json {
 }
 
 docs {
-  The pre-request script makes 10 failed sign-ins for a fresh email; this,
-  the 11th within a minute, must get 429. Afterwards 127.0.0.1 cannot sign
-  in for 60 seconds (sign-up is a separate budget).
+  The pre-request script makes 10 failed sign-ins for a fresh email. With
+  requests 07 and 08 that is more than 127.0.0.1's 10 a minute, so this one
+  gets 429 from the per-IP limit (checked before the per-email one, which
+  auth.test.ts proves). Afterwards 127.0.0.1 cannot sign in for 60 seconds
+  (sign-up is a separate budget).
 }
 
 script:pre-request {

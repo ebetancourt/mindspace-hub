@@ -7,7 +7,12 @@ A developer gets Postgres and Redis from Docker, migrates the schema, and runs t
 - `docker compose up -d --wait`: Postgres 18 and Redis 8, project name `mindspace-hub` (pinned in `docker-compose.yml`), ports from `POSTGRES_PORT` and `REDIS_PORT`.
 - `pnpm db:migrate`: drizzle-kit applies `packages/db/migrations` as the owner role (`MIGRATION_DATABASE_URL`). `docker/postgres/init.sql` creates the app role `mindspace_app` on first start.
 - `pnpm dev`: API and worker run under `node --env-file-if-exists=../../.env --watch`. The API listens on :`PORT` (3060); the worker uses BullMQ queue `sync`. Vite runs on :5173, proxying `/v1` and `/health` to the API.
-- Both API and worker check their env with zod at startup. A missing or short `SECRETS_KEY` (32 bytes, base64), a malformed `SECRETS_KEYS_PREVIOUS` (optional, `version:base64,…`, no repeat of `SECRETS_KEY_VERSION`) or a missing `PUBLIC_URL` makes both throw a ZodError naming the variable, while Vite keeps running.
+- Both API and worker check their env with zod at startup and throw a `ZodError` whose `path` names the variable, while Vite keeps running. The messages:
+  - `SECRETS_KEY` empty (as copied from `.env.example`) or not 32 bytes: `32 bytes, base64`. Unset: `Invalid input: expected string, received undefined`. Not base64: `Invalid base64-encoded string`.
+  - `SECRETS_KEY_VERSION=0`: `Too small: expected number to be >=1`.
+  - `SECRETS_KEYS_PREVIOUS` (optional, `version:base64,…`): `entry N is bad: want version:base64 with a unique version and a 32-byte key`, which never echoes the entry, or `must not repeat SECRETS_KEY_VERSION`.
+  - `PUBLIC_URL` unset: `Invalid input: expected string, received undefined`. An `https` `PUBLIC_URL` also makes the auth cookies `Secure` with the `__Host-` prefix, so it breaks sign-in on plain-http localhost.
+- The secrets service (#2) and signed ctx (#6) have no runtime caller yet, so today `SECRETS_KEY` is only checked at boot. The connector OAuth clients (`MINDSPACE_GOOGLE_CLIENT_*`, `MINDSPACE_TODOIST_CLIENT_*`) are not checked at boot.
 - The API uses Postgres (as `mindspace_app`) and Redis (the auth rate limits). `/health` does not check either, so a down Redis shows up as slow 500s on the auth routes (after ioredis retries), not as a failed health check. Empty `MINDSPACE_GOOGLE_SIGNIN_CLIENT_*` values count as unset, which hides Google sign-in.
 - `GET /health` → `{"ok":true}`.
 
@@ -28,6 +33,24 @@ $V cli health curl -fsS "$MSV_WEB/health"                            # {"ok":tru
 ```
 
 `verify.sh doctor` exiting 0 proves the stack answers.
+
+Boot errors: run each entrypoint with one bad variable over the instance's valid env. It must exit with a `ZodError` naming that variable. `perl -e 'alarm 30; exec @ARGV'` stands in for `timeout`, which macOS lacks, so a process that wrongly boots can't hang the run.
+
+```sh
+$V cli secrets-boot bash -c 'cd apps/server
+  check() { var=$1 want=$2; shift 2; for e in src/server.ts src/worker.ts; do
+    out=$(env "$@" perl -e "alarm 30; exec @ARGV" node "$e" 2>&1) && { echo "FAIL $e booted: $*"; exit 1; }
+    grep -qF "\"$var\"" <<<"$out" && grep -qF "$want" <<<"$out" || { echo "FAIL $e [$*]"; echo "$out"; exit 1; }
+    echo "ok $e $var: $want"; done; }
+  check SECRETS_KEY "32 bytes, base64" SECRETS_KEY=
+  check SECRETS_KEY "Invalid base64-encoded string" SECRETS_KEY=not-base64!
+  check SECRETS_KEY_VERSION "Too small" SECRETS_KEY_VERSION=0
+  check SECRETS_KEYS_PREVIOUS "entry 1 is bad" SECRETS_KEYS_PREVIOUS=hunter2
+  check PUBLIC_URL "expected string, received undefined" -u PUBLIC_URL
+  ! env SECRETS_KEYS_PREVIOUS=hunter2 node src/server.ts 2>&1 | grep -q hunter2'
+```
+
+The proof is exit 0 in `cli.tsv`. `apps/server/src/services/secrets.test.ts` proves encryption, rotation and tamper detection, since nothing encrypts at runtime yet.
 
 Side effect to check: the app role cannot bypass RLS.
 

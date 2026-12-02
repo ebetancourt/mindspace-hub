@@ -4,7 +4,7 @@ One file per user-facing feature. Each file covers what the feature is, how a us
 
 | Feature | Surface | Harness | File |
 | --- | --- | --- | --- |
-| Local stack: install, database, migrate, run | Terminal | `cli`, tmux | [local-stack.md](local-stack.md) |
+| Local stack: install, database, migrate, run, env and secrets checks | Terminal | `cli`, tmux | [local-stack.md](local-stack.md) |
 | Codegen and checks: `pnpm gen`, typecheck, tests, Storybook | Terminal, Storybook | `cli`, `drive` | [codegen-and-checks.md](codegen-and-checks.md) |
 | Connector catalogue `GET /v1/connectors` | HTTP | `bru` | [connector-catalogue.md](connector-catalogue.md) |
 | Gateway action routes `/v1/{connector}/{connection}/…` | HTTP | `bru` | [gateway-actions.md](gateway-actions.md) |
@@ -13,4 +13,4 @@ One file per user-facing feature. Each file covers what the feature is, how a us
 
 A feature with a web surface keeps its browse recipe in `drives/<feature>.py`, linked from its file, so `verify.sh drive --all` and CI run it. Every web route except `/sign-in` and `/sign-up` needs a session, so drives start with `sign_in()`.
 
-Not built yet, so not mapped: connect flows, API tokens, sync, the raw and MCP proxies, and browser sessions. Add a file here in the same PR that ships each one ([docs/build-plan.md](../../../../docs/build-plan.md)).
+Not built yet, so not mapped: connect flows, API tokens, sync, the raw and MCP proxies, and browser sessions. Secrets encryption (#2) and signed ctx with token refresh (#6) are built but have no user-facing surface yet. Their boot-time env checks are in [local-stack.md](local-stack.md), and their unit-test proofs are in [local-stack.md](local-stack.md) and [gateway-actions.md](gateway-actions.md). Add a file here in the same PR that ships each one ([docs/build-plan.md](../../../../docs/build-plan.md)).

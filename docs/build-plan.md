@@ -17,20 +17,19 @@ Every issue lists the issues it is blocked by, using GitHub's issue dependencies
 - **Skeleton:** monorepo, Docker Compose, CI, schema with RLS, connector contract, typed API and client, design system, Connections page.
 - **Rename to Mindspace Hub, stock shadcn/ui, browser-session contract** ([ADR 0005](adr/0005-browser-sessions.md), [connectivity.md](connectivity.md)): #1.
 - **Verification skill, delivery protocol, this plan:** `.claude/skills/verify-mindspace-hub`.
+- **Wave 1, foundations:**
+  - #2 Secrets (#30) → #6 Signed ctx and refresh (#32)
+  - #3 ADR 0006: auth library (#29) → #4 Sign-up, sign-in and sessions (#33)
+  - #5 Verification skill in CI (#31)
+  - `/maintain-verification-skill` vendored into the repo (#34)
 
 ## Waves and lanes
 
 A **lane** is a chain of issues delivered as one stack of PRs, where each layer is based on the previous layer's branch. Lanes run in parallel, in separate worktrees with separate verify instances. **Every lane has its own `MSV_OFFSET`**, unique across all waves, because a lane can still be open when the next wave starts. A wave starts when the issues it depends on have **merged**, not just when they are open.
 
-### Wave 1: foundations (start now)
+Wave 1 (done) used offsets 10, 20 and 30 for lanes L1 secrets-ctx, L2 auth and L3 verify-ci.
 
-| Lane | Offset | Stack (bottom → top) |
-| --- | --- | --- |
-| L1 secrets-ctx | 10 | #2 Secrets → #6 Signed ctx and refresh |
-| L2 auth | 20 | #3 ADR 0006: auth library → #4 Sign-up, sign-in and sessions |
-| L3 verify-ci | 30 | #5 Verification skill in CI |
-
-### Wave 2: connect and tokens (after #4 and #6 merge)
+### Wave 2: connect and tokens (start now: #4 and #6 have merged)
 
 | Lane | Offset | Stack |
 | --- | --- | --- |
