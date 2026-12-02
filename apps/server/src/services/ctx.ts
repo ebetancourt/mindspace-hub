@@ -1,0 +1,138 @@
+// The ctx connector code runs with. It holds the decrypted credential in a
+// closure and exposes only a signed fetch, so connectors never see a secret.
+import type { Db } from '@mindspace-hub/db'
+import { schema, withTenant } from '@mindspace-hub/db'
+import type { Connector, Ctx } from '@mindspace-hub/sdk'
+import { eq } from 'drizzle-orm'
+import type { Secrets } from './secrets.ts'
+
+/** What `credentials.ciphertext` decrypts to. OAuth: tokens. API key: the connect form's fields. */
+export type OAuthSecret = { accessToken: string; refreshToken?: string }
+export type ApiKeySecret = Record<string, string>
+
+export type CtxDeps = { db: Db; secrets: Secrets }
+export type ConnectionRef = { id: string; workspaceId: string }
+
+/** The connection can't be used until the person connects it again. */
+export class NeedsReconnect extends Error {}
+
+/** Refresh this long before the upstream expiry, so a token doesn't die mid-request. */
+const SKEW_MS = 60_000
+
+/** Loads the connection's credential (refreshing an expired OAuth token) and returns a signed ctx. */
+export async function buildCtx(deps: CtxDeps, connector: Connector, connection: ConnectionRef): Promise<Ctx> {
+  const secret = await loadSecret(deps, connector, connection)
+  return signedCtx(connector, secret, connection)
+}
+
+/** For the connect flows: run identify() with a fresh token before a connection row exists. */
+export function buildCtxFromToken(connector: Connector, token: OAuthSecret | ApiKeySecret): Ctx {
+  return signedCtx(connector, token, { id: '', workspaceId: '' })
+}
+
+async function loadSecret({ db, secrets }: CtxDeps, connector: Connector, conn: ConnectionRef) {
+  const where = eq(schema.credentials.connectionId, conn.id)
+  const expired = (row: { expiresAt: Date | null }) => !!row.expiresAt && row.expiresAt.getTime() - SKEW_MS <= Date.now()
+
+  const result = await withTenant(db, conn.workspaceId, async (tx) => {
+    const [row] = await tx.select().from(schema.credentials).where(where)
+    if (!row) throw new Error(`no credential for connection ${conn.id}`)
+    if (!expired(row)) return { secret: secrets.decrypt(row) }
+
+    // Serialize refreshes: the first caller exchanges, the rest wait here and then see a fresh row.
+    const [locked] = await tx.select().from(schema.credentials).where(where).for('update')
+    if (!locked) throw new Error(`no credential for connection ${conn.id}`)
+    const current = secrets.decrypt(locked) as OAuthSecret
+    if (!expired(locked)) return { secret: current }
+
+    const refreshed = await refresh(connector, current)
+    if ('error' in refreshed) {
+      // Committed with the transaction; the caller throws after it.
+      await tx
+        .update(schema.connections)
+        .set({ status: 'needs_reconnect', lastError: refreshed.error })
+        .where(eq(schema.connections.id, conn.id))
+      return refreshed
+    }
+    await tx
+      .update(schema.credentials)
+      .set({ ...secrets.encrypt(refreshed.secret), expiresAt: refreshed.expiresAt })
+      .where(where)
+    return { secret: refreshed.secret }
+  })
+  if ('error' in result) throw new NeedsReconnect(result.error)
+  return result.secret
+}
+
+type Refreshed = { secret: OAuthSecret; expiresAt: Date | null } | { error: string }
+
+async function refresh(connector: Connector, current: OAuthSecret): Promise<Refreshed> {
+  const auth = connector.auth
+  if (auth.kind !== 'oauth2' || !('tokenUrl' in auth)) throw new Error(`${connector.id}: cannot refresh ${auth.kind} credentials`)
+  if (!current.refreshToken) return { error: 'access token expired and there is no refresh token' }
+
+  // OAuth clients live in the env, one pair per connector: MINDSPACE_GOOGLE_CLIENT_ID, …
+  const prefix = `MINDSPACE_${connector.id.toUpperCase().replaceAll('-', '_')}_CLIENT_`
+  const clientId = process.env[`${prefix}ID`]
+  if (!clientId) throw new Error(`${prefix}ID is not set`)
+  const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: current.refreshToken, client_id: clientId })
+  const clientSecret = process.env[`${prefix}SECRET`]
+  if (clientSecret) body.set('client_secret', clientSecret)
+
+  const res = await fetch(auth.tokenUrl, { method: 'POST', body, headers: { accept: 'application/json' } })
+  const json = (await res.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string }
+  if (json.error === 'invalid_grant') return { error: 'refresh token rejected (invalid_grant): connect the account again' }
+  if (!res.ok || !json.access_token) throw new Error(`${connector.id}: token refresh failed with ${res.status} ${json.error ?? ''}`.trim())
+  return {
+    // Providers that rotate refresh tokens send a new one; the rest keep the old.
+    secret: { accessToken: json.access_token, refreshToken: json.refresh_token ?? current.refreshToken },
+    expiresAt: json.expires_in ? new Date(Date.now() + json.expires_in * 1000) : null,
+  }
+}
+
+function signedCtx(connector: Connector, secret: unknown, conn: ConnectionRef): Ctx {
+  const auth = connector.auth
+  const sign = (headers: Headers) => {
+    if (auth.kind === 'oauth2') headers.set('authorization', `Bearer ${(secret as OAuthSecret).accessToken}`)
+    else if (auth.kind === 'api_key') {
+      const fields = secret as ApiKeySecret
+      const value = auth.format.replace(/\{(\w+)\}/g, (_, f: string) => {
+        if (typeof fields[f] !== 'string') throw new Error(`${connector.id}: credential has no "${f}" field`)
+        return fields[f]
+      })
+      headers.set(auth.header, value)
+    } else throw new Error(`${connector.id}: session fetch is not built yet (#16)`)
+  }
+
+  const fetchSigned = async (url: string, init?: RequestInit) => {
+    const target = resolve(connector, url)
+    const headers = new Headers(init?.headers)
+    sign(headers)
+    return fetch(target, { ...init, headers })
+  }
+
+  return {
+    connectionId: conn.id,
+    workspaceId: conn.workspaceId,
+    fetch: fetchSigned,
+    async json<T>(url: string, init?: RequestInit) {
+      const res = await fetchSigned(url, init)
+      if (!res.ok) throw new Error(`${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`)
+      return (await res.json()) as T
+    },
+    browser: () => Promise.reject(new Error(`${connector.id}: ctx.browser is not built yet (#16)`)),
+  }
+}
+
+/** Relative URLs append to baseUrl (keeping its path). Credentials only travel over https, or plain http to loopback. */
+function resolve(connector: Connector, url: string): URL {
+  let target: URL
+  if (/^[a-z][a-z0-9+.-]*:/i.test(url)) target = new URL(url)
+  else if (connector.baseUrl) target = new URL(connector.baseUrl.replace(/\/$/, '') + (url.startsWith('/') ? url : `/${url}`))
+  else throw new Error(`${connector.id}: relative URL ${url} but no baseUrl`)
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)
+  if (target.protocol !== 'https:' && !(target.protocol === 'http:' && loopback)) {
+    throw new Error(`${connector.id}: refusing to send credentials to ${target.protocol}//${target.host}`)
+  }
+  return target
+}

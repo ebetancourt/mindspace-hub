@@ -193,6 +193,9 @@ importers:
       bullmq:
         specifier: ^6.7.5
         version: 6.7.5(ioredis@6.0.0(supports-color@10.2.2))
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(postgres@4.1.1)
       fastify:
         specifier: ^5.12.8
         version: 5.12.8
