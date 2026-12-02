@@ -10,4 +10,6 @@ One file per user-facing feature. Each file covers what the feature is, how a us
 | Gateway action routes `/v1/{connector}/{connection}/…` | HTTP | `bru` | [gateway-actions.md](gateway-actions.md) |
 | Connections page | Web | `browse` | [connections-page.md](connections-page.md) |
 
+A feature with a web surface keeps its browse recipe in `drives/<feature>.py`, linked from its file, so `verify.sh drive --all` and CI run it.
+
 Not built yet, so not mapped: sign-in, connect flows, API tokens, sync, the raw and MCP proxies, and browser sessions. Add a file here in the same PR that ships each one ([docs/build-plan.md](../../../../docs/build-plan.md)).

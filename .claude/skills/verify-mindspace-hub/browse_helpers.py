@@ -61,3 +61,29 @@ def dismiss_dialog():
     if dialog:
         cdp("Page.handleJavaScriptDialog", accept=True)
         return dialog.get("message")
+
+
+def open_storybook(story, theme="light"):
+    """Open one story in this instance's Storybook, first starting Storybook in the
+    instance's tmux session (window `storybook`, log storybook.log) if it isn't up.
+    Storybook's theme comes from its toolbar global, not the OS colour scheme."""
+    import subprocess, urllib.request
+    sb = f"http://127.0.0.1:{os.environ['MSV_STORYBOOK_PORT']}"
+
+    def up():
+        try:
+            return urllib.request.urlopen(sb + "/iframe.html", timeout=2).status == 200
+        except OSError:
+            return False
+
+    if not up():
+        subprocess.run(["tmux", "new-window", "-d", "-t", f"={os.environ['MSV_NAME']}:", "-n", "storybook",
+                        f"pnpm --filter @mindspace-hub/ui exec storybook dev --ci --exact-port "
+                        f"-p {os.environ['MSV_STORYBOOK_PORT']} 2>&1 | tee '{EVIDENCE}/storybook.log'"], check=True)
+        t0 = time.time()
+        while not up():
+            assert time.time() - t0 < 180, f"Storybook did not start: see {EVIDENCE}/storybook.log"
+            time.sleep(1)
+    goto_url(f"{sb}/iframe.html?id={story}&globals=theme:{theme}&viewMode=story")
+    wait_for_load()
+    activate_tab(current_tab())

@@ -16,7 +16,7 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 
 **Parallel instances:** set `MSV_OFFSET=<n>` on *every* `verify.sh` call. It moves all six ports (API, web, CDP, Postgres, Redis and Storybook) by `n` and names the instance `mshub-verify-<n>` (tmux session, compose project `mindspace-hub-verify-<n>`, browser-use daemon). Give each parallel lane its own offset (10, 20, …; see [docs/delivery.md](../../../docs/delivery.md)). Two instances with the same offset can't run at once: `up` refuses if that tmux session exists.
 
-**Prerequisites:** Docker running, `pnpm install` done, `tmux`, `uv` (for `uvx`), `git`, `curl`, `lsof`, `openssl` and `shasum`, and Playwright's Chromium (`pnpm --filter @mindspace-hub/ui exec playwright install chromium`). The Bruno CLI and browser-use are fetched on demand at pinned versions (`@usebruno/cli@4.4.0`, `browser-use==1.0.9`). Bump them in `verify.sh`.
+**Prerequisites:** Docker running, `pnpm install` done, `tmux`, `uv` (for `uvx`), `git`, `curl`, `lsof`, `openssl` and `shasum`, and Playwright's Chromium (`pnpm --filter @mindspace-hub/ui exec playwright install chromium`). The Bruno CLI and browser-use are fetched on demand at pinned versions (`@usebruno/cli@4.4.0`, `browser-use==1.0.9`). Bump them in `verify.sh`. It runs on macOS and Linux; on Linux it starts Chromium with `--no-sandbox`, as Playwright does, because Ubuntu's AppArmor blocks Chromium's sandbox.
 
 ## Launch
 
@@ -72,7 +72,7 @@ $V bru connectors           # one folder
 $V bru gateway/unknown-route.bru
 ```
 
-The harness passes this instance's `baseUrl` over the `verify` environment. Results go to `bruno-<path>.json` and `bruno-<path>.log` (`bruno-all.*` for the whole collection), so separate runs don't overwrite each other. A failing `tests {}` block exits 1, and a mistyped path exits non-zero (5).
+The harness passes this instance's `baseUrl` over the `verify` environment. Results go to `bruno-<path>.json`, `bruno-<path>.xml` (JUnit) and `bruno-<path>.log` (`bruno-all.*` for the whole collection), so separate runs don't overwrite each other. A failing `tests {}` block exits 1, and a mistyped path exits non-zero (5).
 
 To check a deployed HTTPS instance, add `bruno/environments/<name>.bru` with its `baseUrl`, plus a `token` var once API tokens exist. Then run `cd bruno && pnpm dlx @usebruno/cli@4.4.0 run -r --env <name>`. Use `--cacert` for a private CA.
 
@@ -99,6 +99,7 @@ browser-use runs the script against this instance's Chromium (`BU_CDP_URL`, daem
 - `click_button(accessible_name)`: clicks through the accessibility tree and survives a native `alert()`.
 - `color_scheme('light'|'dark')`
 - `shot(name)`: saves `<name>.png` to the evidence directory.
+- `open_storybook(story_id, theme)`: opens one story in this instance's Storybook (:6106 plus the offset), first starting it in a `storybook` tmux window (log `storybook.log`) if it isn't up. Its theme comes from the toolbar global, not `color_scheme()`.
 - `dismiss_dialog()`
 - the constants `WEB`, `API` and `EVIDENCE`.
 
@@ -106,13 +107,18 @@ The daemon keeps the tab between calls. A script that raises exits non-zero.
 
 Prefer stable handles: accessible names (`click_button`), `aria-current`, headings, and shadcn's `data-slot` attributes (`[data-slot=card]`, `[data-slot=empty-title]`, `[data-slot=badge]`). Never use coordinates you typed by hand.
 
+### Feature drives: `verify.sh drive <feature>` and `drive --all`
+
+Each feature's browse recipe is a file, `features/drives/<feature>.py`, which its feature file links to. `drive <feature>` runs one through `browse`, and `drive --all` runs every one, carries on past a failure and exits 1 if any failed. Each transcript goes to `drive-<feature>.log`. A drive asserts as it goes and ends by printing a `…: PASS` line.
+
 ## Evidence
 
 Each `up` creates `.verify-evidence/<YYYYmmdd-HHMMSS>-<instance>/`. It is gitignored and **never deleted by `down`**. It holds:
 
 - `api.log`, `worker.log`, `web.log`, `chrome.log` and `migrate.log`
 - `cli-*.log` and `cli.tsv`
-- `bruno-<path>.json` and `bruno-<path>.log`
+- `bruno-<path>.json`, `.xml` (JUnit) and `.log`
+- `drive-<feature>.log`, and `storybook.log` if a drive started Storybook
 - screenshots from `shot()`
 
 A proof must meet these standards:
@@ -129,6 +135,10 @@ A proof must meet these standards:
 ```
 
 This kills only this instance's tmux session (API, worker, Vite and Chromium are all inside it) and stops only its browser-use daemon. It runs `docker compose -p mindspace-hub-verify[-<n>] down -v` and removes its `.verify/<instance>/` state, then prints the evidence path it kept. Run it after the last drive, and after every failed iteration before retrying `up`. It never kills by process name, and it never touches the `mindspace-hub` dev project.
+
+## CI
+
+The `verify` job in `.github/workflows/ci.yml` runs this skill on every PR and every push to `main`: `up`, `doctor`, `bru` (the whole collection), `drive --all`, then `down`. It uploads `.verify-evidence/` as the artifact `verify-evidence` even when a step fails. Bruno and the drives still run after a failed `doctor`, so one run shows every failure. It installs tmux, lsof, uv and Playwright's Chromium itself. A new drive or Bruno request is in CI as soon as it is in this directory.
 
 ## Feature map
 
