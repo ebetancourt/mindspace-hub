@@ -1,6 +1,6 @@
 # Codegen and checks
 
-These are the commands every PR must pass. CI (`.github/workflows/ci.yml`) runs `gen` plus the diff, `typecheck` and `test`, after installing, creating the app role, migrating and installing Playwright's Chromium. It does not run Storybook.
+These are the commands every PR must pass. CI (`.github/workflows/ci.yml`) has two jobs. `check` runs `gen` plus the diff, `typecheck` and `test`, after installing, creating the app role, migrating and installing Playwright's Chromium. `verify` runs this skill: `up`, `doctor`, the whole Bruno collection and `drive --all` (which includes the Storybook drive below), then `down`, and uploads `.verify-evidence/` as the `verify-evidence` artifact.
 
 ## Sub-features
 
@@ -31,18 +31,10 @@ The proof is `cli.tsv` showing exit 0 for each command, plus:
 Storybook, with a dark-theme screenshot of one story:
 
 ```sh
-eval "$($V env)"
-tmux new-window -d -t "=$MSV_NAME:" -n storybook -c "$(git rev-parse --show-toplevel)" "pnpm --filter @mindspace-hub/ui exec storybook dev --ci --exact-port -p $MSV_STORYBOOK_PORT"
-for _ in $(seq 1 90); do curl -fs -o /dev/null "http://127.0.0.1:$MSV_STORYBOOK_PORT/iframe.html" && break; sleep 1; done
-curl -fs -o /dev/null "http://127.0.0.1:$MSV_STORYBOOK_PORT/iframe.html" || echo "Storybook did not start: tmux capture-pane -p -t =$MSV_NAME:storybook" >&2
-$V browse <<'PY'
-goto_url(f"http://127.0.0.1:{os.environ['MSV_STORYBOOK_PORT']}/iframe.html?id=templates-connections-page--healthy&globals=theme:dark&viewMode=story")
-wait_for_load(); activate_tab(current_tab())
-until("document.documentElement.classList.contains('dark')", True, 30)
-shot("storybook-connections-healthy-dark")
-PY
-tmux kill-window -t "=$MSV_NAME:storybook"
+$V drive codegen-and-checks
 ```
+
+The drive is [drives/codegen-and-checks.py](drives/codegen-and-checks.py). `open_storybook()` starts Storybook on :6106 plus the offset in a `storybook` tmux window if it isn't running (log `storybook.log`); it stays up until `down`. The proof is `storybook: PASS` and `storybook-connections-healthy-dark.png`.
 
 ## Gotchas
 

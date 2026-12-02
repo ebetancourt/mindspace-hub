@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -38,3 +41,38 @@ jobs:
         run: pnpm gen && git diff --exit-code -- packages/client
       - run: pnpm --filter @mindspace-hub/ui exec playwright install --with-deps chromium
       - run: pnpm test
+
+  # The verification skill end to end: the same up/doctor/bru/drive a PR's author runs by hand.
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20   # a drive stuck on a native alert or a hung CDP call would otherwise hold the runner for 6 hours
+    env:
+      V: .claude/skills/verify-mindspace-hub/verify.sh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10.3.3  # astral publishes no floating major tag
+      - run: pnpm install --frozen-lockfile
+      - name: Install tmux and lsof
+        run: command -v tmux >/dev/null && command -v lsof >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq tmux lsof; }
+      - run: pnpm --filter @mindspace-hub/ui exec playwright install --with-deps chromium
+      - id: up
+        run: $V up
+      - run: $V doctor
+      - if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        run: $V bru
+      - if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        run: $V drive --all
+      - if: always()
+        run: $V down
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: verify-evidence
+          path: .verify-evidence/
+          include-hidden-files: true
+          if-no-files-found: warn

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mindspace Hub verification harness. Usage is in SKILL.md next to this file.
-#   verify.sh up | doctor | down | env | cli <name> <cmd...> | bru [path] | browse | run-dir
+#   verify.sh up | doctor | down | env | cli <name> <cmd...> | bru [path] | browse | drive <feature>|--all | run-dir
 set -euo pipefail
 
 SKILL=$(cd "$(dirname "$0")" && pwd)
@@ -69,7 +69,9 @@ EOF
   window api "cd '$ROOT/apps/server' && node --env-file='$STATE/env' src/server.ts 2>&1 | tee '$run/api.log'"
   window worker "cd '$ROOT/apps/server' && node --env-file='$STATE/env' src/worker.ts 2>&1 | tee '$run/worker.log'"
   window web "cd '$ROOT/apps/web' && PORT=$API_PORT pnpm exec vite --host 127.0.0.1 --port $WEB_PORT --strictPort 2>&1 | tee '$run/web.log'"
-  window chrome "'$chrome' --headless=new --remote-debugging-port=$CDP_PORT --user-data-dir='$STATE/chrome' --window-size=1280,900 --no-first-run --no-default-browser-check about:blank 2>'$run/chrome.log'"
+  # Linux (CI and dev machines): Ubuntu's AppArmor blocks Chromium's user-namespace sandbox, so run unsandboxed as Playwright does. It only loads this instance's loopback pages.
+  local nosandbox=; [[ $(uname) == Linux ]] && nosandbox=--no-sandbox
+  window chrome "'$chrome' $nosandbox --headless=new --remote-debugging-port=$CDP_PORT --user-data-dir='$STATE/chrome' --window-size=1280,900 --no-first-run --no-default-browser-check about:blank 2>'$run/chrome.log'"
   wait_for api "http://127.0.0.1:$API_PORT/health"
   wait_for web "http://127.0.0.1:$WEB_PORT/"
   wait_for chromium "http://127.0.0.1:$CDP_PORT/json/version"
@@ -139,7 +141,7 @@ bru() {
   tag=$(echo "${1:-all}" | tr '/.' '--' | sed 's/-bru$//; s/^-*//; s/-*$//')
   cd "$SKILL/bruno"
   "${BRU[@]}" run "${1:-.}" -r --env verify --env-var "baseUrl=http://127.0.0.1:$API_PORT" \
-    --reporter-json "$run/bruno-${tag:-all}.json" 2>&1 | grep -v -e 'Progress: ' -e '^Packages: ' | tee "$run/bruno-${tag:-all}.log"
+    --reporter-json "$run/bruno-${tag:-all}.json" --reporter-junit "$run/bruno-${tag:-all}.xml" 2>&1 | grep -v -e 'Progress: ' -e '^Packages: ' | tee "$run/bruno-${tag:-all}.log"
   return "${PIPESTATUS[0]}"
 }
 
@@ -151,8 +153,23 @@ browse() {
     "${BROWSER_USE[@]}" < <(cat "$SKILL/browse_helpers.py" -)
 }
 
+# drive <feature> | --all: run features/drives/<feature>.py (or every drive) through browse.
+# Each transcript goes to drive-<feature>.log. --all runs them all and fails if any failed.
+drive() {
+  local run f name bad=0 files; run=$(run_dir)
+  if [[ ${1:-} == --all ]]; then files=("$SKILL"/features/drives/*.py)
+  else files=("$SKILL/features/drives/${1:?usage: drive <feature> | --all}.py"); fi
+  for f in "${files[@]}"; do
+    [[ -f $f ]] || { echo "no drive $f" >&2; return 5; }
+    name=$(basename "$f" .py)
+    echo "== drive $name"
+    if ! browse <"$f" 2>&1 | tee "$run/drive-$name.log"; then echo "FAIL drive $name -> $run/drive-$name.log"; bad=1; fi
+  done
+  return $bad
+}
+
 case ${1:-} in
-  up | doctor | down | bru | browse) cmd=$1; shift; "$cmd" "$@" ;;
+  up | doctor | down | bru | browse | drive) cmd=$1; shift; "$cmd" "$@" ;;
   cli) shift; cli "$@" ;;
   env) run_dir >/dev/null; env_vars ;;
   run-dir) run_dir ;;
