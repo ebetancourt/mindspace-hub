@@ -8,7 +8,9 @@
 //   GET  /api/me           {"user", "cookie"}: echoes the Cookie header it received
 //   GET  /set?name=&value= sets that cookie (a session cookie) and answers {"ok":true}
 //   GET  /spa              a button that loads /api/me over XHR into #out
-//   GET  /links            a link (#off) and a redirect link (#off-redirect) to the off-domain host
+//   GET  /links            links to the off-domain host: direct (#off), by redirect (#off-redirect), in a popup (#popup)
+//   GET  /down             503, as a site under maintenance answers
+//   GET  /reset            drops the connection without answering
 //   GET  /redirect-off     302 to the off-domain host
 //   GET  /landing          the page every off-domain link points at
 import { createServer, type RequestListener, type Server } from 'node:http'
@@ -50,7 +52,11 @@ export async function startFakeCookieSite(port = 0): Promise<FakeCookieSite> {
       case '/spa':
         return html(`<button id="load" onclick="fetch('/api/me').then(r => r.json()).then(j => { out.textContent = j.user })">Load</button><p id="out"></p>`)
       case '/links':
-        return html(`<a id="off" href="${off}/landing">off</a> <a id="off-redirect" href="/redirect-off">redirect</a>`)
+        return html(`<a id="off" href="${off}/landing">off</a> <a id="off-redirect" href="/redirect-off">redirect</a> <a id="popup" href="${off}/landing" target="_blank">popup</a>`)
+      case '/down':
+        return void res.writeHead(503).end('maintenance')
+      case '/reset':
+        return void req.socket.destroy()
       case '/redirect-off':
         return void res.writeHead(302, { location: `${off}/landing` }).end()
       default:

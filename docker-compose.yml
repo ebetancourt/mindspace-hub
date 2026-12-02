@@ -33,7 +33,10 @@ services:
   browser:
     build: docker/browser
     image: mindspace-hub-browser:1.65.0
+    pull_policy: build    # rebuild on every up (cached), so an edited entrypoint is never stale
     cap_add: [NET_ADMIN]  # for the egress rules only; dropped before Chromium starts
+    security_opt: ["no-new-privileges:true"]
+    sysctls: { net.ipv6.conf.all.disable_ipv6: 1 }  # the egress rules are IPv4
     init: true
     shm_size: 1gb         # Chromium crashes on big pages with Docker's 64 MB /dev/shm
     ports: ["127.0.0.1:${BROWSER_PORT:-3470}:3000"]

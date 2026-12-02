@@ -4,7 +4,7 @@
 // without Set-Cookie and a BrowserPage with no cookie, storage or script access. Changes go back through
 // `save`, which merges them into the stored state under the credential's row lock.
 import type { BrowserPage, Ctx, SessionAuth } from '@mindspace-hub/sdk'
-import { type BrowserContext, chromium, type Page, request } from 'playwright-core'
+import { type BrowserContext, chromium, type Page, type Request as PwRequest, request } from 'playwright-core'
 
 export type StorageState = Awaited<ReturnType<BrowserContext['storageState']>>
 /** What `credentials.ciphertext` decrypts to for session auth. */
@@ -24,6 +24,8 @@ export type SessionOptions = {
 }
 
 const TIMEOUT_MS = 30_000
+/** A whole ctx.browser call. Calls for a connection queue, so a stuck one must not hold the queue forever. */
+const CALL_TIMEOUT_MS = 120_000
 const LOOPBACK = ['localhost', '127.0.0.1', '[::1]']
 
 /** On one of `domains` (subdomains included), over https, or plain http to loopback for local fakes.
@@ -65,6 +67,26 @@ export function mergeState(current: StorageState, before: StorageState, after: S
   return JSON.stringify(merged) === JSON.stringify(current) ? null : merged
 }
 
+/** Playwright appends a call log to its errors, and for an HTTP request that log lists the headers, Cookie
+ * included. Connector code sees only the first line. */
+function scrub(connectorId: string, e: unknown): Error {
+  return new Error(`${connectorId}: ${(e instanceof Error ? e.message : String(e)).split('\n')[0]}`)
+}
+const scrubbed =
+  <A extends unknown[], R>(connectorId: string, f: (...a: A) => Promise<R>) =>
+  (...a: A) =>
+    f(...a).catch((e: unknown) => Promise.reject(scrub(connectorId, e)))
+
+/** Is this request a navigation of a top-level page? A popup's first navigation has no frame yet: count it. */
+function topLevel(r: PwRequest): boolean {
+  if (!r.isNavigationRequest()) return false
+  try {
+    return r.frame().parentFrame() === null
+  } catch {
+    return true
+  }
+}
+
 // Browser work for one connection runs one job at a time (per process; the row lock keeps writes safe across processes).
 const busy = new Map<string, Promise<unknown>>()
 function oneAtATime<T>(key: string, fn: () => Promise<T>): Promise<T> {
@@ -74,11 +96,11 @@ function oneAtATime<T>(key: string, fn: () => Promise<T>): Promise<T> {
 }
 
 export function sessionCtx(o: SessionOptions): Pick<Ctx, 'fetch' | 'browser'> & { alive(): Promise<boolean> } {
-  const { auth } = o
+  const { auth, connectorId } = o
   let state = keepOnDomains(o.state, auth.domains)
   const target = (url: string) => {
     const u = o.resolve(url)
-    if (!onDomains(u, auth.domains)) throw new Error(`${o.connectorId}: ${u.origin} is not on the session's domains`)
+    if (!onDomains(u, auth.domains)) throw new Error(`${connectorId}: ${u.origin} is not on the session's domains`)
     return u
   }
   const persist = async (before: StorageState, after: StorageState) => {
@@ -93,13 +115,9 @@ export function sessionCtx(o: SessionOptions): Pick<Ctx, 'fetch' | 'browser'> & 
     const api = await request.newContext({ storageState: state })
     try {
       const before = await api.storageState()
-      const res = await api.fetch(req.url, {
-        method: req.method,
-        headers: Object.fromEntries(req.headers),
-        data: body,
-        maxRedirects: 0,
-        timeout: TIMEOUT_MS,
-      })
+      const res = await api
+        .fetch(req.url, { method: req.method, headers: Object.fromEntries(req.headers), data: body, maxRedirects: 0, timeout: TIMEOUT_MS })
+        .catch((e: unknown) => Promise.reject(scrub(connectorId, e)))
       const status = res.status()
       const payload = [101, 204, 205, 304].includes(status) ? null : new Uint8Array(await res.body())
       await persist(before, await api.storageState())
@@ -117,39 +135,47 @@ export function sessionCtx(o: SessionOptions): Pick<Ctx, 'fetch' | 'browser'> & 
 
     browser: <T>(fn: (page: BrowserPage) => Promise<T>) =>
       oneAtATime(o.connectionId, async () => {
-        if (!o.browserWsUrl) throw new Error(`${o.connectorId}: BROWSER_WS_URL is not set`)
+        if (!o.browserWsUrl) throw new Error(`${connectorId}: BROWSER_WS_URL is not set`)
         const browser = await chromium.connect(o.browserWsUrl, { timeout: TIMEOUT_MS })
+        let timer: NodeJS.Timeout | undefined
         try {
           const context = await browser.newContext({ storageState: state })
           context.setDefaultTimeout(TIMEOUT_MS)
           // Top-level navigations stay on the domains. Subresources (CDNs, fonts) may load from anywhere public.
+          // A route handler that throws is an unhandled rejection, which ends the process: never let it.
           await context.route('**/*', (route) => {
             const r = route.request()
-            const topLevel = r.isNavigationRequest() && r.frame().parentFrame() === null
-            return topLevel && !onDomains(r.url(), auth.domains) ? route.abort('blockedbyclient') : route.fallback()
+            const off = topLevel(r) && !onDomains(r.url(), auth.domains)
+            return (off ? route.abort('blockedbyclient') : route.fallback()).catch(() => {}) // the page may be closing
           })
           const before = await context.storageState()
-          const result = await fn(narrow(await context.newPage(), target, auth.domains, o.connectorId))
+          const timeout = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`${connectorId}: ctx.browser took longer than ${CALL_TIMEOUT_MS / 1000}s`)), CALL_TIMEOUT_MS)
+          })
+          const result = await Promise.race([fn(narrow(await context.newPage(), target, auth.domains, connectorId)), timeout])
           await persist(before, await context.storageState())
           return result
         } finally {
-          await browser.close()
+          clearTimeout(timer)
+          await browser.close() // also ends whatever fn is still waiting on
         }
       }),
 
-    /** Is the session still signed in? Checked before each use (ADR 0005). */
+    /** Is the session still signed in? Checked before each use (ADR 0005). Throws when the site can't tell. */
     async alive() {
       const signedIn = auth.signedIn
       if ('cookie' in signedIn) {
         const now = Date.now() / 1000
         return state.cookies.some((c) => c.name === signedIn.cookie && (c.expires === -1 || c.expires > now))
       }
-      // Open loginUrl: a live session is redirected to signedIn.url instead of being shown the login page.
+      // Open loginUrl: a live session is redirected to signedIn.url; a dead one is shown the login page (2xx).
       let url = auth.loginUrl
       for (let hop = 0; hop < 10; hop++) {
         const res = await fetchWithCookies(url)
+        if (res.ok) return false
         const location = res.status >= 300 && res.status < 400 && res.headers.get('location')
-        if (!location) return false
+        // A 429, a 5xx or a bot wall says nothing about the session: fail this call, keep the connection.
+        if (!location) throw new Error(`${connectorId}: the sign-in check got ${res.status} from ${new URL(url).origin}`)
         url = new URL(location, url).href
         if (url.startsWith(signedIn.url)) return true
         if (!onDomains(url, auth.domains)) return false
@@ -162,34 +188,41 @@ export function sessionCtx(o: SessionOptions): Pick<Ctx, 'fetch' | 'browser'> & 
 /** The only handle connector code gets on the page. A plain object of closures: nothing reaches `page`. */
 function narrow(page: Page, target: (url: string) => URL, domains: string[], connectorId: string): BrowserPage {
   // ponytail: Playwright doesn't route redirect hops, so an on-domain 302 to another host is caught here, after
-  // that request went out (without the session's cookies, which are scoped to the domains). Nothing from that
-  // page reaches connector code, and the browser's network isolation is the SSRF guard (ADR 0005).
+  // that request went out (without the session's cookies, which are scoped to the domains). Every method checks
+  // after it waits, so nothing read from that page reaches connector code, and nothing is typed into it. The
+  // browser's network isolation is the SSRF guard (ADR 0005).
   const stayOnDomains = () => {
     if (page.url() !== 'about:blank' && !onDomains(page.url(), domains)) {
       throw new Error(`${connectorId}: the page left the session's domains`)
     }
   }
+  const safe = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => scrubbed(connectorId, f)
   return {
-    async goto(url) {
+    goto: safe(async (url: string) => {
       await page.goto(target(url).href)
       stayOnDomains()
-    },
+    }),
     url: () => page.url(),
-    async click(selector) {
+    click: safe(async (selector: string) => {
+      stayOnDomains()
       await page.click(selector)
       stayOnDomains()
-    },
-    async fill(selector, value) {
+    }),
+    fill: safe(async (selector: string, value: string) => {
+      await page.locator(selector).first().waitFor({ state: 'attached' })
+      stayOnDomains()
       await page.fill(selector, value)
-    },
-    async text(selector) {
+    }),
+    text: safe(async (selector: string) => {
+      const text = await page.locator(selector).first().textContent()
       stayOnDomains()
-      return (await page.locator(selector).first().textContent()) ?? ''
-    },
-    async json<T>(urlPrefix: string, trigger: () => Promise<void>) {
-      const [res] = await Promise.all([page.waitForResponse((r) => r.url().startsWith(urlPrefix)), trigger()])
-      stayOnDomains()
-      return (await res.json()) as T
-    },
+      return text ?? ''
+    }),
+    json: <T>(urlPrefix: string, trigger: () => Promise<void>) =>
+      safe(async () => {
+        const [res] = await Promise.all([page.waitForResponse((r) => r.url().startsWith(urlPrefix)), trigger()])
+        stayOnDomains()
+        return (await res.json()) as T
+      })(),
   }
 }

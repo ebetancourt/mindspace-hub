@@ -62,12 +62,7 @@ async function buildSessionCtx({ db, secrets, browserWsUrl }: CtxDeps, connector
     )
     throw new NeedsReconnect(lastError)
   }
-  const json = async <T>(url: string, init?: RequestInit) => {
-    const res = await session.fetch(url, init)
-    if (!res.ok) throw new Error(`${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`)
-    return (await res.json()) as T
-  }
-  return { connectionId: conn.id, workspaceId: conn.workspaceId, fetch: session.fetch, json, browser: session.browser }
+  return { connectionId: conn.id, workspaceId: conn.workspaceId, fetch: session.fetch, json: jsonVia(connector, session.fetch), browser: session.browser }
 }
 
 /** For the connect flows: run identify() with a fresh token before a connection row exists. */
@@ -181,14 +176,19 @@ function signedCtx(connector: Connector, secret: unknown, conn: ConnectionRef): 
     connectionId: conn.id,
     workspaceId: conn.workspaceId,
     fetch: fetchSigned,
-    async json<T>(url: string, init?: RequestInit) {
-      const res = await fetchSigned(url, init)
-      if (!res.ok) throw new Error(`${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`)
-      return (await res.json()) as T
-    },
+    json: jsonVia(connector, fetchSigned),
     browser: () => Promise.reject(new Error(`${connector.id}: ctx.browser needs session auth`)),
   }
 }
+
+/** ctx.json: fetch, throw on non-2xx, parse. */
+const jsonVia =
+  (connector: Connector, fetch: Ctx['fetch']): Ctx['json'] =>
+  async <T>(url: string, init?: RequestInit) => {
+    const res = await fetch(url, init)
+    if (!res.ok) throw new Error(`${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`)
+    return (await res.json()) as T
+  }
 
 /** Relative URLs append to baseUrl (keeping its path). Credentials only travel over https, or plain http to loopback. */
 function resolve(connector: Connector, url: string): URL {

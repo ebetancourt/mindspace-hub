@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { createDb, schema } from '@mindspace-hub/db'
-import { type Connector, defineConnector, session } from '@mindspace-hub/sdk'
+import { type BrowserPage, type Connector, defineConnector, session } from '@mindspace-hub/sdk'
 import { eq } from 'drizzle-orm'
 import { type BrowserServer, chromium } from 'playwright-core'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
@@ -33,7 +34,8 @@ test('mergeState applies only what changed, and reports no change as null', () =
   expect(mergeState(merged!, base, stateOf(cookie('theme', 'dark')))).toBeNull()
 })
 
-describe.skipIf(!ownerUrl || !appUrl)('session ctx against a fake cookie site (database, Chromium)', () => {
+// Generous timeout: a CI runner shares two cores with the story tests' Chromium.
+describe.skipIf(!ownerUrl || !appUrl)('session ctx against a fake cookie site (database, Chromium)', { timeout: 30_000 }, () => {
   const owner = createDb(ownerUrl!) // fixtures only
   const db = createDb(appUrl!) // the app role, under RLS
   const base = createSecrets({ SECRETS_KEY: randomBytes(32).toString('base64'), SECRETS_KEY_VERSION: 1, SECRETS_KEYS_PREVIOUS: new Map() })
@@ -45,12 +47,12 @@ describe.skipIf(!ownerUrl || !appUrl)('session ctx against a fake cookie site (d
   let alice = ''
   let bob = ''
 
-  const fake = (signedIn: { cookie: string } | { url: string } = { cookie: 'sid' }): Connector =>
+  const fake = (signedIn: { cookie: string } | { url: string } = { cookie: 'sid' }, loginPath = '/login'): Connector =>
     defineConnector({
       id: 'fake-cookies',
       name: 'Fake cookies',
       // Built in the test, so it skips validateConnector's https rule: loopback http stands in for the site.
-      auth: session({ loginUrl: `${site.origin}/login`, domains: ['127.0.0.1'], signedIn }),
+      auth: session({ loginUrl: `${site.origin}${loginPath}`, domains: ['127.0.0.1'], signedIn }),
       baseUrl: site.origin,
       identify: async () => ({ externalId: 'x', name: 'x' }),
       scopes: { 'fake-cookies:read': 'Read' },
@@ -108,12 +110,24 @@ describe.skipIf(!ownerUrl || !appUrl)('session ctx against a fake cookie site (d
     expect([res.status, res.headers.get('location')]).toEqual([302, `${site.offOrigin}/landing`])
 
     await expect(ctx.browser((page) => page.goto(`${site.offOrigin}/landing`))).rejects.toThrow("not on the session's domains")
-    const clicked = await ctx.browser(async (page) => {
+    // A click's navigation finishes after click() returns, and BrowserPage has no waitForNavigation.
+    const clickAndSettle = async (page: BrowserPage, link: string) => {
       await page.goto('/links')
-      await page.click('#off').catch(() => {}) // aborted before it leaves: Chromium shows its error page
-      return page.text('#who').catch((e: Error) => e.message)
+      await page.click(link).catch(() => {}) // throws if the page already left
+      for (let i = 0; i < 100 && page.url().endsWith('/links'); i++) await sleep(50)
+    }
+    // Aborted before the request leaves: Chromium shows its error page, and reading it is refused.
+    const clicked = await ctx.browser(async (page) => {
+      await clickAndSettle(page, '#off')
+      return [page.url(), await page.text('body').catch((e: Error) => e.message)]
     })
-    expect(clicked).toMatch("left the session's domains")
+    expect(clicked).toEqual(['chrome-error://chromewebdata/', expect.stringContaining("left the session's domains")])
+    // A popup's first navigation has no frame yet; routing it once crashed the process.
+    await ctx.browser(async (page) => {
+      await page.goto('/links')
+      await page.click('#popup')
+      await sleep(1000)
+    })
     expect(site.offDomainHits).toEqual([])
 
     // A server redirect off the domains can't be stopped mid-flight (Playwright doesn't route redirect hops),
@@ -121,8 +135,7 @@ describe.skipIf(!ownerUrl || !appUrl)('session ctx against a fake cookie site (d
     await expect(ctx.browser((page) => page.goto('/redirect-off'))).rejects.toThrow("left the session's domains")
     await expect(
       ctx.browser(async (page) => {
-        await page.goto('/links')
-        await page.click('#off-redirect')
+        await clickAndSettle(page, '#off-redirect')
         return page.text('#who')
       }),
     ).rejects.toThrow("left the session's domains")
@@ -164,6 +177,20 @@ describe.skipIf(!ownerUrl || !appUrl)('session ctx against a fake cookie site (d
       return { keys: Object.keys(page).sort(), proto: Object.getPrototypeOf(page) === Object.prototype, data, out: await page.text('#out') }
     })
     expect(seen).toEqual({ keys: ['click', 'fill', 'goto', 'json', 'text', 'url'], proto: true, data: { user: 'alice', cookie: 'sid=sid-alice' }, out: 'alice' })
+  })
+
+  test('a transport error never carries the cookie to connector code', async () => {
+    const ctx = await ctxFor(alice)
+    const err = await ctx.fetch('/reset').catch((e: Error) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).toMatch(/^fake-cookies: /)
+    expect((err as Error).message).not.toContain('sid-alice')
+  })
+
+  test('a site that is down fails the call, and leaves the connection active', async () => {
+    await expect(ctxFor(alice, fake({ url: `${site.origin}/account` }, '/down'))).rejects.toThrow('sign-in check got 503')
+    const [conn] = await owner.select().from(schema.connections).where(eq(schema.connections.id, alice))
+    expect(conn!.status).toBe('active')
   })
 
   test('a dead session moves the connection to needs_reconnect', async () => {
