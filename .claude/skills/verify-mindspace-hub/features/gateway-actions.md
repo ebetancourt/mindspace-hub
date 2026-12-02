@@ -42,7 +42,9 @@ $V cli ctx pnpm exec vitest run --project unit apps/server/src/services/ctx.test
 
 Expect 13 tests passed. The 7 in `buildCtx and refresh (database)` (one exchange for N concurrent refreshes, `invalid_grant` → `needs_reconnect`, no cross-workspace read) must show as passed, not skipped.
 
-When #12 lands, replace the 404 expectations with the real contract against a connection. Add requests for a connection outside the token's allowlist, `Idempotency-Key` on writes, and `confirm` on deletes. Check the `audit_log` rows as the side effect.
+Every OAuth and API-key `ctx.fetch` goes through the SSRF guard (`apps/server/src/services/ssrf.ts`; proof `ssrf.test.ts`, see [connect-api-key.md](connect-api-key.md)); `ctx.test.ts` allowlists loopback for its fake upstream. A session connector's `ctx.fetch` (#16) does not: it reaches only the connector's own `domains`, and `ctx.browser` is fenced by the browser service's egress rules ([browser-sessions.md](browser-sessions.md)).
+
+When #12 lands, replace the 404 expectations with the real contract against a connection, and pass `connections.settings.baseUrl` as `ConnectionRef.baseUrl` to `buildCtx`, or Karakeep's actions have no base URL. Add requests for a connection outside the token's allowlist, `Idempotency-Key` on writes, and `confirm` on deletes. Check the `audit_log` rows as the side effect.
 
 ## Gotchas
 

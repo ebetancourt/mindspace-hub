@@ -190,7 +190,7 @@ export function ConnectionsPage({ connections, connectors, onConnect, onReconnec
           >
             <DialogHeader>
               <DialogTitle>Connect {connecting?.name}</DialogTitle>
-              <DialogDescription>Mindspace Hub keeps these encrypted and checks them with {connecting?.name} now.</DialogDescription>
+              <DialogDescription>Mindspace Hub checks these with {connecting?.name} now and keeps your credentials encrypted.</DialogDescription>
             </DialogHeader>
             {problem.message && <Banner tone="error" title={problem.message} />}
             <FieldGroup>

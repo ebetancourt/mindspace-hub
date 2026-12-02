@@ -31,7 +31,7 @@ for (const [net, bits] of [
 ] as const)
   blocked.addSubnet(net, bits, 'ipv4')
 for (const [net, bits] of [
-  ['::', 128],
+  ['::', 96], // unspecified, and IPv4-compatible (::10.0.0.1)
   ['::1', 128],
   ['64:ff9b::', 96], // NAT64 can reach private IPv4
   ['64:ff9b:1::', 48],
@@ -41,6 +41,7 @@ for (const [net, bits] of [
   ['2002::', 16], // 6to4 can embed private IPv4
   ['fc00::', 7], // unique local, incl. AWS's fd00:ec2::254
   ['fe80::', 10],
+  ['fec0::', 10], // deprecated site-local
   ['ff00::', 8],
 ] as const)
   blocked.addSubnet(net, bits, 'ipv6')

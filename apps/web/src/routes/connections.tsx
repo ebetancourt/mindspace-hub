@@ -80,7 +80,7 @@ export function ConnectionsRoute() {
         fields:
           c.auth.kind === 'api_key'
             ? [
-                // The service's address comes first; the server sends it as `instance`.
+                // The service's address comes first; connect() sends it as the body's `instance`.
                 ...(c.instance ? [{ name: 'instance', label: c.instance.label, type: 'url' as const, defaultValue: c.instance.default, placeholder: c.instance.example, description: `For example ${c.instance.example}` }] : []),
                 ...formFields(c.auth.fields),
               ]

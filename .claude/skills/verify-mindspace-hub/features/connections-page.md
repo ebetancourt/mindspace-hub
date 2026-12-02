@@ -32,7 +32,7 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
 - Connecting (`POST /v1/connections`, the OAuth callback and the API-key dialog) is in [connect-oauth.md](connect-oauth.md) and [connect-api-key.md](connect-api-key.md), each with its own Bruno folder and drive. An OAuth connect that fails to start shows a page banner; API-key errors stay in the dialog.
 - A rename or disconnect that fails shows a `role="alert"` banner ("The label was not saved. Try again." / "The account was not disconnected. Try again."). The list refetches either way.
 - **Theme** follows the OS: the `.dark` class on `<html>` tracks `prefers-color-scheme`, at load and on every change.
-- **Connect {name}** and **Reconnect {name}** start the OAuth flow for an OAuth connector ([connect-oauth.md](connect-oauth.md)), and open the "Connect {name}" dialog for an API-key connector ([connect-api-key.md](connect-api-key.md)). **Sync now** still runs `alert("Sync: not built yet (docs/build-plan.md)")`.
+- **Connect {name}** and **Reconnect {name}** start the OAuth flow for an OAuth connector ([connect-oauth.md](connect-oauth.md)), and open the "Connect {name}" dialog for an API-key connector, starting with the address field when the connector has an instance ([connect-api-key.md](connect-api-key.md)). **Sync now** still runs `alert("Sync: not built yet (docs/build-plan.md)")`.
 
 ## How to get to it (user POV)
 
@@ -54,7 +54,7 @@ The drive is [drives/connections-page.py](drives/connections-page.py). It signs 
 
 The proof is the PASS line, `connections-light.png`, `connections-dark.png`, `connections-rows-light.png`, `connections-rows-dark.png`, `rename-dialog.png`, `disconnect-dialog.png`, `after-disconnect.png`, `connections-load-failed.png`, and `web.log` showing no errors. The button list comes from the API, so the run also proves the Vite `/v1` proxy and the catalogue.
 
-`bruno/connections/` signs up, seeds two connections (the second with a credential and sync rows) plus a connection in **another workspace**, then lists, renames, disconnects without and with `Confirm`, checks the cascade in the database, gets 404 for the other workspace's connection on PATCH and DELETE, and 401 signed out (07). `apps/server/src/routes/connections.test.ts` proves the same against the app role, plus label validation, CSRF and the cascade to `records` (Bruno doesn't seed records). The rename, disconnect and API-key connect dialogs have story tests with play functions (`Rename`, `Disconnect`, `ConnectApiKey`, `ConnectApiKeyRejected`; `pnpm test`); the `Loading` and `LoadFailed` stories only render.
+`bruno/connections/` signs up, seeds two connections (the second with a credential and sync rows) plus a connection in **another workspace**, then lists, renames, disconnects without and with `Confirm`, checks the cascade in the database, gets 404 for the other workspace's connection on PATCH and DELETE, and 401 signed out (07). `apps/server/src/routes/connections.test.ts` proves the same against the app role, plus label validation, CSRF and the cascade to `records` (Bruno doesn't seed records). The rename, disconnect and API-key connect dialogs have story tests with play functions (`Rename`, `Disconnect`, `ConnectApiKey`, `ConnectApiKeyRejected`, `ConnectInstance`; `pnpm test`); the `Loading` and `LoadFailed` stories only render.
 
 ## Gotchas
 

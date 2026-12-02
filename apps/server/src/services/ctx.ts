@@ -177,7 +177,9 @@ function signedCtx(connector: Connector, secret: unknown, conn: ConnectionRef): 
     // custom headers like an API key across origins). Follow same-origin hops by hand when a connector needs it.
     const target = resolve(connector, url, conn.baseUrl)
     checkUrl(target) // an IP literal; a hostname is checked by the dispatcher's DNS lookup
-    return fetch(target, { ...init, headers, redirect: 'error', dispatcher: guardedDispatcher } as RequestInit)
+    // A slow upstream can't hold a request open for undici's 5-minute default.
+    const signal = init?.signal ?? AbortSignal.timeout(30_000)
+    return fetch(target, { ...init, headers, signal, redirect: 'error', dispatcher: guardedDispatcher } as RequestInit)
   }
 
   return {
