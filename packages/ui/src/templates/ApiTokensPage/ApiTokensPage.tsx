@@ -50,7 +50,7 @@ export type ApiTokensPageProps = {
   onRevoke: (tokenId: string) => void
   /** Set once a token is created: the only time its secret is shown. */
   created?: { name: string; secret: string }
-  /** The create dialog closed; forget the secret. */
+  /** The create dialog closed; forget the secret and any error. */
   onDismissSecret: () => void
   /** Creating is in flight. */
   pending?: boolean
@@ -79,7 +79,7 @@ export function ApiTokensPage(p: ApiTokensPageProps) {
   const [revoking, setRevoking] = useState<TokenView>()
   const close = () => {
     setOpen(false)
-    if (p.created) p.onDismissSecret()
+    p.onDismissSecret()
   }
 
   return (
@@ -227,7 +227,7 @@ function CreateForm({ scopeGroups, onCreate, pending, error }: ApiTokensPageProp
         </Field>
       </FieldGroup>
       <DialogFooter>
-        <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+        <DialogClose render={<Button variant="outline" disabled={pending} />}>Cancel</DialogClose>
         <Button type="submit" disabled={pending || scopes.length === 0}>
           Create token
         </Button>

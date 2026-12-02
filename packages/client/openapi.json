@@ -1082,6 +1082,7 @@
                   },
                   "scopes": {
                     "minItems": 1,
+                    "maxItems": 9,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -1100,6 +1101,7 @@
                   },
                   "connectionIds": {
                     "minItems": 1,
+                    "maxItems": 100,
                     "type": "array",
                     "items": {
                       "type": "string",

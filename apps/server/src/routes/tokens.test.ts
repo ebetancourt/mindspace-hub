@@ -184,6 +184,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('API tokens', { timeout: 60_000 
     expect((await create('a', { name: 'x', scopes: ['admin:everything'] })).statusCode).toBe(400)
     expect((await create('a', { name: 'x', scopes: [] })).statusCode).toBe(400)
     expect((await create('a', { name: ' ', scopes: ['gmail:read'] })).statusCode).toBe(400)
+    expect((await create('a', { name: 'x', scopes: Array(10).fill('gmail:read') })).statusCode).toBe(400) // more than the catalogue has
   })
 
   test('failed lookups are rate-limited per IP: 10 a minute', async () => {

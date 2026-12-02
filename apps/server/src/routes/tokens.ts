@@ -132,9 +132,9 @@ export async function tokenRoutes(app: App, deps: Deps) {
         summary: 'Create an API token. The response is the only time its secret is shown.',
         body: z.object({
           name: z.string().trim().min(1).max(100),
-          scopes: z.array(Scope).min(1),
+          scopes: z.array(Scope).min(1).max(scopes.length),
           /** Omit for every connection in the workspace. */
-          connectionIds: z.array(z.uuid()).min(1).optional(),
+          connectionIds: z.array(z.uuid()).min(1).max(100).optional(),
           /** Omit for a token that never expires. */
           expiresAt: z.iso.datetime().refine((s) => Date.parse(s) > Date.now(), 'must be in the future').optional(),
         }),
