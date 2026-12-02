@@ -90,7 +90,7 @@ The MCP proxy forwards bytes and the `Mcp-Session-Id` header without parsing MCP
 
 ## Browser sessions
 
-Services without an API use the `session()` auth strategy. The person signs in inside a Chromium browser on the server, which they see and drive from the web app over a WebSocket. Its cookies and storage then become the connection's encrypted credential. `ctx.fetch` replays the cookies, and `ctx.browser(fn)` loads them into a fresh, per-use browser context. Connector code never sees the cookies. See [ADR 0005](adr/0005-browser-sessions.md) and [connectivity.md](connectivity.md) for the full list of how Mindspace Hub connects.
+Services without an API use the `session()` auth strategy. The person signs in inside a Chromium browser on the server, which they see and drive from the web app over a WebSocket. Its cookies and storage then become the connection's encrypted credential. `ctx.fetch` replays the cookies, and `ctx.browser(fn)` loads them into a fresh, per-use browser context. Connector code never sees the cookies: `Set-Cookie` is stripped from what `ctx.fetch` returns, and changes merge back into the credential under `SELECT … FOR UPDATE`. A dead session (`signedIn` fails before use) marks the connection `needs_reconnect`. The code is `apps/server/src/services/session.ts`. See [ADR 0005](adr/0005-browser-sessions.md) and [connectivity.md](connectivity.md) for the full list of how Mindspace Hub connects.
 
 ## API and client codegen
 
@@ -109,4 +109,4 @@ Provider credentials are encrypted with AES-256-GCM under `SECRETS_KEY`. Each ro
 
 ## Local development
 
-`docker-compose.yml` runs Postgres 18 and Redis 8 only; the apps run on the host. Redis runs with `noeviction` because an evicted key is a lost job. Ports default to 5460 and 6390 to avoid clashing with other local stacks; override them with `POSTGRES_PORT` and `REDIS_PORT`.
+`docker-compose.yml` runs Postgres 18, Redis 8 and the `browser` service (Playwright `run-server`, built from `docker/browser/`); the apps run on the host. The browser has its own network and egress rules that refuse private and link-local addresses, and the host ports bind to loopback. Redis runs with `noeviction` because an evicted key is a lost job. Ports default to 5460 and 6390 to avoid clashing with other local stacks; override them with `POSTGRES_PORT` and `REDIS_PORT`.

@@ -84,10 +84,10 @@ describe('signed ctx (no database)', () => {
     expect(got.headers['x-api-key']).toBe('Token k-1')
   })
 
-  test('credentials never go to plain http off loopback; browser is a stub', async () => {
+  test('credentials never go to plain http off loopback; browser needs a session', async () => {
     const ctx = buildCtxFromToken(oauthConnector(), { accessToken: 'at-1' })
     await expect(ctx.fetch('http://example.com/x')).rejects.toThrow('refusing to send credentials')
-    await expect(ctx.browser(async () => 1)).rejects.toThrow('#16')
+    await expect(ctx.browser(async () => 1)).rejects.toThrow('needs session auth')
   })
 
   test('signed requests never follow a redirect', async () => {

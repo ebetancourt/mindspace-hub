@@ -1,10 +1,10 @@
 # Local stack
 
-A developer gets Postgres and Redis from Docker, migrates the schema, and runs the API, worker and web app with reload.
+A developer gets Postgres, Redis and the browser service from Docker, migrates the schema, and runs the API, worker and web app with reload.
 
 ## Sub-features
 
-- `docker compose up -d --wait`: Postgres 18 and Redis 8, project name `mindspace-hub` (pinned in `docker-compose.yml`), ports from `POSTGRES_PORT` and `REDIS_PORT`.
+- `docker compose up -d --wait`: Postgres 18, Redis 8 and the browser service (see [browser-sessions.md](browser-sessions.md)), project name `mindspace-hub` (pinned in `docker-compose.yml`), ports from `POSTGRES_PORT`, `REDIS_PORT` and `BROWSER_PORT`, bound to loopback.
 - `pnpm db:migrate`: drizzle-kit applies `packages/db/migrations` as the owner role (`MIGRATION_DATABASE_URL`). `docker/postgres/init.sql` creates the app role `mindspace_app` on first start.
 - `pnpm dev`: API and worker run under `node --env-file-if-exists=../../.env --watch`. The API listens on :`PORT` (3060); the worker uses BullMQ queue `sync`. Vite runs on :5173, proxying `/v1` and `/health` to the API.
 - Both API and worker check their env with zod at startup and throw a `ZodError` whose `path` names the variable, while Vite keeps running. The messages:
