@@ -38,8 +38,10 @@ export function ConnectionsRoute() {
   async function connect(connectorId: string, fields?: Record<string, string>): Promise<ConnectProblem | undefined> {
     setActionError(undefined)
     const name = names.get(connectorId) ?? connectorId
-    const { instance, ...rest } = fields ?? {}
-    const body = fields ? { connectorId, fields: rest, ...(instance !== undefined && { instance }) } : { connectorId }
+    // Only a connector with an instance has the address field; the rest of the form is `fields`.
+    const hasInstance = !!catalogue.data?.connectors.find((c) => c.id === connectorId)?.instance
+    const { instance, ...rest } = hasInstance ? (fields ?? {}) : { ...fields, instance: undefined }
+    const body = fields ? { connectorId, fields: hasInstance ? rest : fields, ...(hasInstance && { instance }) } : { connectorId }
     const res = await api.fetch.POST('/v1/connections', { body }).catch(() => undefined)
     if (res?.data && 'authorizeUrl' in res.data) return void location.assign(res.data.authorizeUrl)
     if (res?.data) {
