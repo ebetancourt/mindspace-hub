@@ -13,5 +13,5 @@ A forgotten `WHERE workspace_id = …` is the classic multi-tenant leak. With RL
 ## Consequences
 
 - Every request and every job runs in a transaction that sets the tenant. Jobs carry `workspaceId`.
-- Anything that must run before the tenant is known (sign-in, API-token lookup, the OAuth callback) needs an explicit design. The token lookup is still an open question.
+- Anything that must run before the tenant is known (sign-in, API-token lookup, the OAuth callback) needs an explicit design. [ADR 0006](0006-auth.md) settles sign-in and the token lookup.
 - `packages/db/src/rls.test.ts` must keep passing. Add a case to it for every new tenant table.
