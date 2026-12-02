@@ -5,7 +5,7 @@ import { PageHeader } from '../../blocks/PageHeader/PageHeader.tsx'
 import { Button } from '../../components/ui/button.tsx'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '../../components/ui/card.tsx'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '../../components/ui/empty.tsx'
-import { AppShell } from '../AppShell/AppShell.tsx'
+import { AppShell, type ShellUser } from '../AppShell/AppShell.tsx'
 
 export type ConnectionStatus = 'active' | 'needs_reconnect' | 'disabled' | 'error'
 
@@ -29,6 +29,8 @@ export type ConnectionsPageProps = {
   onReconnect: (connectionId: string) => void
   onDisconnect: (connectionId: string) => void
   onSync: (connectionId: string) => void
+  /** The signed-in person, for the shell's sign-out. */
+  user?: ShellUser
 }
 
 const badge: Record<ConnectionStatus, [Tone, string]> = {
@@ -38,10 +40,10 @@ const badge: Record<ConnectionStatus, [Tone, string]> = {
   error: ['error', 'Sync failed'],
 }
 
-export function ConnectionsPage({ connections, connectors, onConnect, onReconnect, onDisconnect, onSync }: ConnectionsPageProps) {
+export function ConnectionsPage({ connections, connectors, onConnect, onReconnect, onDisconnect, onSync, user }: ConnectionsPageProps) {
   const broken = connections.filter((c) => c.status === 'needs_reconnect')
   return (
-    <AppShell current="connections">
+    <AppShell current="connections" user={user}>
       <PageHeader
         title="Connections"
         description="Accounts Mindspace Hub syncs for you. Connect as many accounts of each type as you need."

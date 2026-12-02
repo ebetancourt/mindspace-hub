@@ -38,12 +38,17 @@ const updatedAt = () =>
     .$onUpdate(() => new Date())
 
 // ---- Identity (not tenant-scoped: read before a workspace is chosen) --------
-// ponytail: minimal users table; the auth library (open question) will own or extend it.
+// Queries on these tables must filter by the signed-in user. See ADR 0006.
 
 export const users = pgTable('users', {
   id: uuid().primaryKey().defaultRandom(),
+  /** Lowercased at the API boundary. */
   email: text().notNull().unique(),
   name: text(),
+  /** scrypt, see apps/server/src/routes/auth.ts. Null for Google-only accounts. */
+  passwordHash: text('password_hash'),
+  /** Google's stable account id (the ID token's `sub`). */
+  googleSub: text('google_sub').unique(),
   createdAt: createdAt(),
 })
 
@@ -67,6 +72,21 @@ export const memberships = pgTable(
   },
   (t) => [primaryKey({ columns: [t.workspaceId, t.userId] })],
 )
+
+/** Web sessions. Belongs to a user, not a workspace: read before the workspace is known. */
+export const sessions = pgTable('sessions', {
+  /** SHA-256 of the cookie's token; the token itself is never stored. */
+  idHash: text('id_hash').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  /** Checked against memberships on every request. */
+  activeWorkspaceId: uuid('active_workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+})
 
 // ---- Connections: one row per connected upstream account --------------------
 

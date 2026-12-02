@@ -1,0 +1,44 @@
+meta {
+  name: Sign up
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/sign-up
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "email": "{{email}}", "password": "{{password}}" }
+}
+
+script:post-response {
+  const c = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith('msh_session='));
+  bru.setVar('session', c?.split(';')[0].slice('msh_session='.length));
+}
+
+tests {
+  test("201 with the user and their new workspace", function () {
+    expect(res.getStatus()).to.equal(201);
+    const b = res.getBody();
+    expect(b.user.email).to.equal(bru.getVar('email'));
+    expect(b.user.name).to.equal(null);
+    expect(b.workspace.name).to.equal("My workspace");
+    bru.setVar('workspaceId', b.workspace.id);
+  });
+  test("session cookie is HttpOnly, SameSite=Lax, 30 days", function () {
+    const c = [].concat(res.getHeader('set-cookie')).map(String).find((c) => c.startsWith('msh_session='));
+    expect(c).to.match(/HttpOnly/);
+    expect(c).to.match(/SameSite=Lax/);
+    expect(c).to.not.match(/Secure/); // http instance; Secure (and __Host-) when PUBLIC_URL is https
+    const days = (new Date(c.match(/Expires=([^;]+)/)[1]) - Date.now()) / 864e5;
+    expect(days).to.be.within(29.9, 30.1);
+  });
+}

@@ -1,14 +1,26 @@
+import cookie from '@fastify/cookie'
 import swagger from '@fastify/swagger'
+import type { Db } from '@mindspace-hub/db'
 import Fastify, { type FastifyServerOptions } from 'fastify'
 import { jsonSchemaTransform, serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod'
 import { connectors } from '@mindspace-hub/connectors'
 import { validateConnector } from '@mindspace-hub/sdk'
+import type { Redis } from 'ioredis'
+import type { Env } from './env.ts'
+import { authRoutes, csrfProtection } from './routes/auth.ts'
 import { connectorRoutes } from './routes/connectors.ts'
 import { gatewayRoutes } from './routes/gateway.ts'
 import { healthRoutes } from './routes/health.ts'
 
+export type Deps = {
+  db: Db
+  /** Shared rate-limit counts. Without it the counts are per process (tests). */
+  redis?: Redis
+  env: Pick<Env, 'PUBLIC_URL' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET'>
+}
+
 /** The whole HTTP surface. Used by server.ts and by openapi.ts (spec generation). */
-export async function buildApp(opts: FastifyServerOptions = {}) {
+export async function buildApp(opts: FastifyServerOptions, deps: Deps) {
   const problems = connectors.flatMap(validateConnector)
   if (problems.length) throw new Error(`Invalid connectors:\n${problems.join('\n')}`)
 
@@ -24,7 +36,11 @@ export async function buildApp(opts: FastifyServerOptions = {}) {
     transform: jsonSchemaTransform,
   })
 
+  await app.register(cookie)
+  csrfProtection(app, deps.env)
+
   await app.register(healthRoutes)
+  await app.register(authRoutes, deps)
   await app.register(connectorRoutes)
   await app.register(gatewayRoutes)
   return app

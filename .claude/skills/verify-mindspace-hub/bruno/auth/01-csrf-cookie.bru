@@ -1,0 +1,30 @@
+meta {
+  name: Signed out, get the csrf cookie
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/me
+  body: none
+  auth: none
+}
+
+script:post-response {
+  const cookie = (name) => [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith(name + '='))?.split(';')[0].slice(name.length + 1);
+  bru.setVar('csrf', cookie('msh_csrf'));
+  bru.setVar('email', `bruno-${Date.now()}@example.com`);
+  bru.setVar('password', 'correct horse battery');
+}
+
+tests {
+  test("signed out: 401 unauthenticated", function () {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getBody()).to.eql({ error: "unauthenticated" });
+  });
+  test("sets a csrf cookie the page can read (not HttpOnly)", function () {
+    const c = [].concat(res.getHeader('set-cookie')).map(String).find((c) => c.startsWith('msh_csrf='));
+    expect(c).to.match(/^msh_csrf=[A-Za-z0-9_-]{43}; /);
+    expect(c).to.not.match(/HttpOnly/i);
+  });
+}

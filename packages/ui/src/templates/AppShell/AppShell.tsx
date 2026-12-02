@@ -1,6 +1,6 @@
-import { Activity, KeyRound, Plug, User } from 'lucide-react'
+import { Activity, KeyRound, LogOut, Plug, User } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { buttonVariants } from '../../components/ui/button.tsx'
+import { Button, buttonVariants } from '../../components/ui/button.tsx'
 
 export type Section = 'connections' | 'activity' | 'tokens' | 'account'
 
@@ -11,8 +11,11 @@ const nav = [
   { id: 'account', label: 'Account', href: '/account', Icon: User },
 ] as const
 
+/** The signed-in person, shown under the nav with a way to sign out. */
+export type ShellUser = { email: string; onSignOut: () => void }
+
 /** The frame around every signed-in page. */
-export function AppShell({ current, children }: { current: Section; children: ReactNode }) {
+export function AppShell({ current, user, children }: { current: Section; user?: ShellUser; children: ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col bg-background md:flex-row">
       <nav aria-label="Main" className="flex shrink-0 flex-col gap-1 border-b bg-sidebar p-3 text-sidebar-foreground md:w-60 md:border-r md:border-b-0">
@@ -31,6 +34,15 @@ export function AppShell({ current, children }: { current: Section; children: Re
             {label}
           </a>
         ))}
+        {user && (
+          <div className="mt-auto flex flex-col gap-1 border-t pt-3">
+            <span className="truncate px-2 text-sm text-muted-foreground">{user.email}</span>
+            <Button variant="ghost" className="justify-start" onClick={user.onSignOut}>
+              <LogOut aria-hidden />
+              Sign out
+            </Button>
+          </div>
+        )}
       </nav>
       <main className="flex-1 p-6 md:p-8">{children}</main>
     </div>

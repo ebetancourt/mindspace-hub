@@ -15,7 +15,8 @@
     "@mindspace-hub/ui": "workspace:*",
     "@tanstack/react-query": "^5.107.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "wouter": "^3.13.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

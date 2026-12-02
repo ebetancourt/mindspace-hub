@@ -1,0 +1,27 @@
+meta {
+  name: Sign up again with the same email
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/sign-up
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "email": "{{email}}", "password": "another password" }
+}
+
+tests {
+  test("409 email_taken", function () {
+    expect(res.getStatus()).to.equal(409);
+    expect(res.getBody()).to.eql({ error: "email_taken" });
+  });
+}
