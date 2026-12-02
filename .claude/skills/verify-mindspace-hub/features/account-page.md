@@ -9,10 +9,10 @@ A signed-in person sees their name, email and workspace name, renames themselves
   - `DELETE /v1/me` `{confirm: true}`: **204**, clears the session cookie. Deletes the user (their memberships and sessions cascade) and every workspace no one else belongs to, whose tenant rows (connections, credentials, tokens, sync, records) cascade. A missing or false `confirm` is **400**.
   - Any member may rename the workspace: v0 has one owner per workspace, and roles come with #27.
 - **Web** `/account` (the `AccountPage` template inside the AppShell, Account current):
-  - the `h1` "Account", a **Profile and workspace** card with Name (`#name`), Email (`#email`, read-only, "It can't be changed yet.") and Workspace name (`#workspaceName`, required), and **Save changes**
+  - the `h1` "Account", a **Profile and workspace** card with Name (`#name`), Email (`#email`, read-only, "You sign in with this email. It can't be changed yet.") and Workspace name (`#workspaceName`, required), and **Save changes**
   - saving shows a `role=status` banner "Changes saved." and updates the sidebar's workspace name at once; a failure shows the `role=alert` banner "Your changes weren't saved. Try again."
   - a **Delete account** card: its button opens an alert dialog "Delete your account?" naming the email and workspace, with **Keep account** and **Delete account**. Confirming deletes and loads `/sign-up`; a failure shows "Your account wasn't deleted. Try again."
-- **AppShell sidebar:** the workspace name (`nav[aria-label=Main] span.font-medium`) above the signed-in email, on every page.
+- **AppShell sidebar:** the workspace name (`nav[aria-label=Main] span.font-medium`) above the signed-in email, on every signed-in page.
 
 ## How to get to it (user POV)
 
@@ -33,7 +33,7 @@ The drive is [drives/account-page.py](drives/account-page.py). The proof is `acc
 Side effects: the drive's and Bruno's users are gone and no workspace is left without a member.
 
 ```sh
-eval "$(verify.sh env)"
+eval "$(.claude/skills/verify-mindspace-hub/verify.sh env)"   # from the repo root
 docker compose -p "${MSV_PROJECT:?}" exec -T postgres psql -U mindspace -d mindspace \
   -c "select count(*) from users where email='<EMAIL>'" \
   -c "select count(*) from workspaces w where not exists (select 1 from memberships m where m.workspace_id=w.id)"

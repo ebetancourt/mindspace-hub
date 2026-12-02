@@ -42,6 +42,6 @@ When #12 lands, replace the 501 expectation with the real contract. Add requests
 ## Gotchas
 
 - The routes accept requests without any token today. That is expected until #9 adds the bearer middleware, not a security finding to report.
-- Writes go through the CSRF check: a `POST`, `PUT`, `PATCH` or `DELETE` with no `Authorization` header gets **403** `csrf` before it reaches the route. Any `Authorization` header skips CSRF, and nothing validates it until #9.
+- Writes go through the CSRF check: a `POST`, `PUT`, `PATCH` or `DELETE` with no `Authorization` header and no `X-CSRF-Token` matching the `msh_csrf` cookie gets **403** `csrf` before it reaches the route. Every gateway action is a `GET` today, so no gateway request hits this yet. Any `Authorization` header skips CSRF, and nothing validates it until #9.
 - Path parameters inside action paths are not supported. IDs go in the query or the body.
 - `timeMin` must be UTC (`…Z`). An offset such as `+01:00` gets 400, because `z.iso.datetime()` defaults to UTC only. A repeated query key becomes an array and also gets 400.

@@ -24,7 +24,7 @@ $V cli gen-check bash -c 'pnpm gen >/dev/null && git diff --exit-code --stat -- 
 
 The proof is `cli.tsv` showing exit 0 for each command, plus:
 
-- `cli-test.log` lists as passed, not skipped, the `row-level security`, `buildCtx and refresh (database)` and `auth` tests. The verbose reporter prints test names; the default one doesn't. After Wave 1 the run is 20 files and 91 tests.
+- `cli-test.log` lists as passed, not skipped, the `row-level security`, `buildCtx and refresh (database)` and `auth` tests. The verbose reporter prints test names; the default one doesn't. With #11 the run is 53 files and 169 tests: every story runs twice, once per theme.
 - The RLS test really ran against the verify database: `select n_tup_ins, n_tup_del from pg_stat_user_tables where relname='workspaces'` (through `docker compose -p "${MSV_PROJECT:?}" exec -T postgres psql -U mindspace -d mindspace -tAc …`) rises by exactly 2 and 2 around an RLS-only run (`$V cli rls pnpm exec vitest run --project unit packages/db/src/rls.test.ts`). A full `pnpm test` moves it more, because the ctx and auth tests create workspaces too. The counters add up across the instance's life, so compare before and after.
 - `gen-check` printed no diff.
 
