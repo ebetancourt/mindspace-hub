@@ -20,7 +20,7 @@ An app or agent calls the route with `Authorization: Bearer <token>`, a token ma
 .claude/skills/verify-mindspace-hub/verify.sh bru gateway
 ```
 
-The folder is self-contained. `01`–`03` sign up a fresh account and create a token with `gmail:read`, `calendar:read` and `drive:read` (no Todoist) into the `token` var. Every request after that sends `Authorization: Bearer {{token}}`:
+The folder is self-contained. `01`–`03` sign up a fresh account and create a token with `gmail:read`, `calendar:read` and `drive:read` (no Todoist) into the `token` var. Every request after that sends `Authorization: Bearer {{token}}`, except `missing-token.bru`:
 - `gmail-authenticated.bru`, `calendar-authenticated.bru` and `drive-authenticated.bru`: valid input, expect **404** `not_found`. That proves the route is mounted, the token authenticated and holds the scope, and the lookup ran: no connection exists on the verify instance.
 - `todoist-missing-scope.bru`: expects **403** `insufficient_scope`
 - `invalid-connection-id.bru`: expects 400

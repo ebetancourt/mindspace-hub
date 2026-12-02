@@ -14,7 +14,7 @@ Apps and agents call Mindspace Hub with a scoped API token. A person creates, li
   1. `onRequest`, before validation: parse the token; open `withTenant` on its workspace and find the live (not revoked, not expired) token by hash, updating `last_used_at` in the same statement. Missing, malformed, unknown, revoked or expired: **401** `unauthenticated` with `WWW-Authenticate: Bearer`. Without the action's scope: **403** `insufficient_scope`.
   2. `preHandler`, after validation: the route's connection must be in the token's allowlist, visible under RLS, and of the route's connector. Otherwise **404** `not_found`, the same answer for all three.
   - A prefix rewritten to another workspace finds no row (401).
-  - Failed lookups (a well-formed token that finds no live row) count 10 a minute per IP in Redis (`ratelimit:bearer:ip:<ip>`). Beyond that every bearer call from that IP gets **429** `rate_limited` with `Retry-After: 60`, a good token included.
+  - Failed lookups (a well-formed token that finds no live row) count 10 a minute per IP in Redis (`ratelimit:bearer:ip:<ip>`). Beyond that every well-formed token from that IP gets **429** `rate_limited` with `Retry-After: 60`, a good one included. A missing or malformed token still gets 401: the format check comes first.
 - **Web** (`/tokens`, the `ApiTokensPage` template):
   - `h1` "API tokens", the sidebar's API tokens link current. Empty state "No API tokens yet".
   - A table: Name, Scopes, Created, Last used ("Never" until used), Expires ("Never" for none), Status (Active, Revoked, Expired).
