@@ -64,7 +64,8 @@ export async function startFakeCookieSite(port = 0): Promise<FakeCookieSite> {
   // `localhost` may resolve to ::1 first: listen there too, so an escaped request is counted, not refused.
   const v6 = await listen(createServer(handler), p, '::1')
   const servers = [v4, v6].filter((s) => s !== null)
-  const close = () => Promise.all(servers.map((s) => new Promise((r) => s.close(r)))).then(() => {})
+  // closeAllConnections: a browser's keep-alive sockets would hold close() open.
+  const close = () => Promise.all(servers.map((s) => new Promise((r) => s.close(r).closeAllConnections()))).then(() => {})
   return { origin: `http://127.0.0.1:${p}`, offOrigin: `http://localhost:${p}`, offDomainHits, close }
 }
 

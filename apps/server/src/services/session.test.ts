@@ -86,7 +86,7 @@ describe.skipIf(!ownerUrl || !appUrl)('session ctx against a fake cookie site (d
   })
   afterAll(async () => {
     await owner.delete(schema.workspaces).where(eq(schema.workspaces.id, workspaceId))
-    await Promise.all([owner.$client.end(), db.$client.end(), browserServer?.close(), site?.close()])
+    await Promise.all([owner.$client.end(), db.$client.end(), browserServer?.kill(), site?.close()]) // close() idles for 10s
   })
 
   test('ctx.fetch sends the cookies, hides Set-Cookie and keeps what the site sets', async () => {
