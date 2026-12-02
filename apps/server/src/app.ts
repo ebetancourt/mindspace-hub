@@ -7,6 +7,7 @@ import { connectors } from '@mindspace-hub/connectors'
 import { validateConnector } from '@mindspace-hub/sdk'
 import type { Redis } from 'ioredis'
 import type { Env } from './env.ts'
+import type { Secrets } from './services/secrets.ts'
 import { authRoutes, csrfProtection } from './routes/auth.ts'
 import { connectionRoutes } from './routes/connections.ts'
 import { connectorRoutes } from './routes/connectors.ts'
@@ -16,8 +17,9 @@ import { tokenRoutes } from './routes/tokens.ts'
 
 export type Deps = {
   db: Db
-  /** Rate-limit counts, shared by every API instance. */
+  /** Rate-limit counts and OAuth connect state, shared by every API instance. */
   redis: Redis
+  secrets: Secrets
   env: Pick<Env, 'PUBLIC_URL' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET'>
 }
 

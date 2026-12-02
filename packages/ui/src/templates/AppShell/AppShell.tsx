@@ -1,6 +1,7 @@
 import { Activity, KeyRound, LogOut, Plug, User } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button, buttonVariants } from '../../components/ui/button.tsx'
+import { Toaster } from '../../components/ui/sonner.tsx'
 
 export type Section = 'connections' | 'activity' | 'tokens' | 'account'
 
@@ -46,6 +47,7 @@ export function AppShell({ current, user, children }: { current: Section; user?:
         )}
       </nav>
       <main className="flex-1 p-6 md:p-8">{children}</main>
+      <Toaster />
     </div>
   )
 }

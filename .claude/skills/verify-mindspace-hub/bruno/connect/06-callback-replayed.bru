@@ -1,0 +1,26 @@
+meta {
+  name: Replaying the callback is refused (state is single use)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}{{callbackPath}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{session}}
+}
+
+settings {
+  followRedirects: false
+}
+
+tests {
+  test("302 to /?connect_error=state", function () {
+    expect(res.getStatus()).to.equal(302);
+    expect(res.getHeader('location')).to.equal('/?connect_error=state');
+  });
+}

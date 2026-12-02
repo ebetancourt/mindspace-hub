@@ -1,15 +1,18 @@
 // The Connections API against the real database, as the app role. Fixtures go in
 // as the owner role. Needs DATABASE_URL, MIGRATION_DATABASE_URL and REDIS_URL.
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { createDb, schema } from '@mindspace-hub/db'
 import { eq, inArray } from 'drizzle-orm'
 import { Redis } from 'ioredis'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { buildApp, type App } from '../app.ts'
+import { createSecrets } from '../services/secrets.ts'
+import { signedInAccount } from '../testing.ts'
 
 const url = process.env.DATABASE_URL
 const ownerUrl = process.env.MIGRATION_DATABASE_URL
 const redisUrl = process.env.REDIS_URL
+const randomKey = () => randomBytes(32).toString('base64')
 
 describe.skipIf(!url || !ownerUrl || !redisUrl)('connections API', () => {
   const db = createDb(url!)
@@ -21,17 +24,12 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connections API', () => {
 
   /** A signed-in user with their own workspace and one Google connection. */
   async function account(name: string) {
-    const [user] = await owner.insert(schema.users).values({ email: `${name}-${randomBytes(6).toString('hex')}@example.com` }).returning()
-    const [w] = await owner.insert(schema.workspaces).values({ name }).returning()
-    await owner.insert(schema.memberships).values({ workspaceId: w!.id, userId: user!.id })
-    const session = randomBytes(32).toString('base64url')
-    const idHash = createHash('sha256').update(session).digest('base64url')
-    await owner.insert(schema.sessions).values({ idHash, userId: user!.id, activeWorkspaceId: w!.id, expiresAt: new Date(Date.now() + 3600_000) })
+    const { workspaceId, session } = await signedInAccount(owner, name)
     const [c] = await owner
       .insert(schema.connections)
-      .values({ workspaceId: w!.id, connectorId: 'google', externalAccountId: `${name}-1`, displayName: `${name}@example.com` })
+      .values({ workspaceId, connectorId: 'google', externalAccountId: `${name}-1`, displayName: `${name}@example.com` })
       .returning()
-    return { id: w!.id, session, conn: c!.id }
+    return { id: workspaceId, session, conn: c!.id }
   }
 
   const call = (method: 'GET' | 'PATCH' | 'DELETE', path: string, session?: string, payload?: object, headers: Record<string, string> = {}) =>
@@ -44,7 +42,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connections API', () => {
     })
 
   beforeAll(async () => {
-    app = await buildApp({}, { db, redis, env: { PUBLIC_URL: 'http://localhost:5173', MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } })
+    app = await buildApp({}, { db, redis, secrets: createSecrets({ SECRETS_KEY: randomKey(), SECRETS_KEY_VERSION: 1, SECRETS_KEYS_PREVIOUS: new Map() }), env: { PUBLIC_URL: 'http://localhost:5173', MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } })
     ws.a = await account('a')
     ws.b = await account('b')
   })

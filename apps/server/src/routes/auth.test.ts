@@ -30,7 +30,7 @@ describe.skipIf(!url || !redisUrl)('auth', { timeout: 60_000 }, () => {
   const sessionCookie = (res: { cookies: { name: string; value: string }[] }) => res.cookies.find((c) => c.name === 'msh_session')?.value
 
   beforeAll(async () => {
-    app = await buildApp({}, { db, redis, env: { PUBLIC_URL: 'http://localhost:5173', MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: 'test-client', MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: 'test-secret' } })
+    app = await buildApp({}, { db, redis, secrets: undefined as never, env: { PUBLIC_URL: 'http://localhost:5173', MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: 'test-client', MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: 'test-secret' } })
     const first = await me()
     csrf = first.cookies.find((c) => c.name === 'msh_csrf')!.value
   })

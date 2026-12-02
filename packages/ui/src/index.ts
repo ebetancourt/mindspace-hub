@@ -18,6 +18,7 @@ export * from './components/ui/skeleton.tsx'
 export * from './components/ui/sonner.tsx'
 export * from './components/ui/table.tsx'
 export * from './components/ui/tooltip.tsx'
+export { toast } from 'sonner'
 // Atoms
 export * from './atoms/StatusBadge/StatusBadge.tsx'
 // Blocks

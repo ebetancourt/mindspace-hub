@@ -30,7 +30,7 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
 - **Disconnect** opens an alert dialog "Disconnect {title} ({account})?" with **Cancel** and **Disconnect**. Only the confirm sends the DELETE (with `Confirm: true`).
 - A rename or disconnect that fails shows a `role="alert"` banner ("The label was not saved. Try again." / "The account was not disconnected. Try again."). The list refetches either way.
 - **Theme** follows the OS: the `.dark` class on `<html>` tracks `prefers-color-scheme`, at load and on every change.
-- **Connect**, **Reconnect** and **Sync now** still run `alert("<Handler>: not built yet (docs/build-plan.md)")`: Connect, Reconnect or Sync.
+- **Connect {name}** and **Reconnect {name}** start the OAuth flow ([connect-oauth.md](connect-oauth.md)). **Sync now** still runs `alert("Sync: not built yet (docs/build-plan.md)")`.
 
 ## How to get to it (user POV)
 
@@ -46,9 +46,9 @@ Open the web app's root URL and sign in. Signed out, it redirects to `/sign-in`.
 .claude/skills/verify-mindspace-hub/verify.sh bru connections
 ```
 
-The drive is [drives/connections-page.py](drives/connections-page.py). It signs up a fresh account, then checks the signed-in email in the sidebar (`span.truncate:last-of-type`; the first is the workspace name), the heading, description, sidebar links and current page, the Connect buttons from the catalogue, the empty state, both themes and the Connect button's alert. Then it **seeds one connection per status** into the workspace and reloads: the four cards, titles, badges, detail lines and the reconnect banner. It renames a card (and checks `connections.label`), clears the label, cancels a disconnect, confirms one (and checks the row is gone), blocks the item routes with CDP `Network.setBlockedURLs` to show a failed rename's banner, blocks `/v1/connections` to show the load error, and checks `/activity` still renders this page.
+The drive is [drives/connections-page.py](drives/connections-page.py). It signs up a fresh account, then checks the signed-in email in the sidebar (`span.truncate:last-of-type`; the first is the workspace name), the heading, description, sidebar links and current page, the Connect buttons from the catalogue, the empty state and both themes. Then it **seeds one connection per status** into the workspace and reloads: the four cards, titles, badges, detail lines, the reconnect banner and the Sync now alert. It renames a card (and checks `connections.label`), clears the label, cancels a disconnect, confirms one (and checks the row is gone), blocks the item routes with CDP `Network.setBlockedURLs` to show a failed rename's banner, blocks `/v1/connections` to show the load error, and checks `/activity` still renders this page.
 
-**Seeding:** no connect flow builds rows in the verify instance yet, so the drive and `bruno/connections` insert them straight into the verify Postgres **as the owner role**, which bypasses RLS: `docker exec <project>-postgres-1 psql -U mindspace` (`psql()` in `browse_helpers.py`; in Bruno, a `child_process` call, which is why `verify.sh bru` runs the developer sandbox). Seeding is setup only. Every action under test goes through the real route as the signed-in user.
+**Seeding:** a connect flow can't make a row in every status, so the drive and `bruno/connections` insert them straight into the verify Postgres **as the owner role**, which bypasses RLS: `docker exec <project>-postgres-1 psql -U mindspace` (`psql()` in `browse_helpers.py`; in Bruno, a `child_process` call, which is why `verify.sh bru` runs the developer sandbox). Seeding is setup only. Every action under test goes through the real route as the signed-in user.
 
 The proof is the PASS line, `connections-light.png`, `connections-dark.png`, `connections-rows-light.png`, `connections-rows-dark.png`, `rename-dialog.png`, `disconnect-dialog.png`, `after-disconnect.png`, `connections-load-failed.png`, and `web.log` showing no errors. The button list comes from the API, so the run also proves the Vite `/v1` proxy and the catalogue.
 
@@ -57,7 +57,7 @@ The proof is the PASS line, `connections-light.png`, `connections-dark.png`, `co
 ## Gotchas
 
 - Drive with `open_app()`, not `new_tab`/`goto_url` alone. A background tab never receives `matchMedia` change events, so the theme won't switch. browser-use's `fill_input` also sends the tab to the background (`document.visibilityState` becomes `hidden`). `click_button` brings it back before it measures and clicks. A hidden tab measures the wrong box, so the click lands on a `div` and the form never submits. If you click some other way after filling a form, call `activate_tab(current_tab())` first.
-- `click_button` on Connect, Reconnect or Sync now opens a native alert that freezes the page until `dismiss_dialog()` runs. If a drive dies mid-way, run `dismiss_dialog()` first.
+- `click_button` on Sync now opens a native alert that freezes the page until `dismiss_dialog()` runs. If a drive dies mid-way, run `dismiss_dialog()` first.
 - The dialogs fade in. Wait a moment before a screenshot, or it catches them half-drawn.
 - `click_button` takes the first button with that exact name. Card buttons carry the card in their name, so use the full name ("Disconnect Todoist (bob@todoist.example)"); the dialog's own confirm is plain "Disconnect".
 - Headless Chromium starts with the host OS colour scheme. Set it explicitly with `color_scheme()` before taking screenshots.
