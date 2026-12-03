@@ -1,4 +1,4 @@
-// SSRF guard for every signed upstream request (ctx.fetch) and for an instance
+// SSRF guard for every signed (OAuth and API-key) upstream request (ctx.fetch) and for an instance
 // URL a person types in. A host must resolve only to public addresses: private,
 // loopback, link-local (cloud metadata), CGNAT, multicast and reserved ranges are
 // refused, for IPv4, IPv6 and IPv4-mapped IPv6. The connection uses the address
