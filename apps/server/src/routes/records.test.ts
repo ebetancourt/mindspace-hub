@@ -87,6 +87,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('records API', { timeout: 60_000
     for (const bad of ['nope', crafted(['99999999999999999999', 'x']), crafted(['1', 'a\u0000b']), crafted([1, 'x'])]) {
       expect((await get(a.token, `${path}?cursor=${bad}`)).json()).toEqual({ error: 'invalid_cursor' })
     }
+    for (const early of ['0000-01-01T00:00:00Z', '1969-01-01T00:00:00Z']) expect((await get(a.token, `${path}?updatedSince=${early}`)).statusCode).toBe(400)
     const none = (await get(a.token, `${path}?updatedSince=2999-01-01T00:00:00Z`)).json()
     expect(none).toMatchObject({ records: [], hasMore: false })
     expect((await get(a.token, `${path}?cursor=${none.cursor}`)).json().records).toEqual([])

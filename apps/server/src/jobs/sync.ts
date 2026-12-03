@@ -143,6 +143,8 @@ export async function savePage(tx: Tx, { connectionId, workspaceId, stream }: { 
     .insert(schema.syncState)
     .values({ connectionId, workspaceId, stream, cursor })
     .onConflictDoUpdate({ target: [schema.syncState.connectionId, schema.syncState.stream], set: { cursor, updatedAt: new Date() } })
+  // ponytail: wall-clock stamps; a backwards NTP step between two pages could sort a page behind a
+  // cursor already returned. A per-stream sequence if that ever matters.
   const updatedAt = sql`clock_timestamp()`
   for (const r of records) {
     const deletedAt = r.deleted ? updatedAt : null

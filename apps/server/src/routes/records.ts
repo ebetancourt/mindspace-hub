@@ -49,7 +49,8 @@ export async function recordRoutes(app: App, deps: Deps) {
         params: z.object({ id: z.uuid(), stream: z.string() }),
         querystring: z.object({
           cursor: z.string().max(512).optional(),
-          updatedSince: z.iso.datetime().optional(),
+          // From 1970 on: Postgres refuses year 0, and a cursor can't hold a negative time.
+          updatedSince: z.iso.datetime().refine((s) => Date.parse(s) >= 0, 'from 1970-01-01 on').optional(),
           limit: z.coerce.number().int().min(1).max(500).default(100),
         }),
         response: {
