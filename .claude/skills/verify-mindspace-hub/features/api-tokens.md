@@ -60,6 +60,7 @@ Expect 13 tests passed, none skipped.
 ## Gotchas
 
 - Every Bruno request and drive shares 127.0.0.1, so they share the failed-lookup budget: 10 bad tokens a minute. The drive spends 2 (a forged token and the revoked one), `bru tokens` 1. A debug loop that sends bad tokens will start getting 429 on good ones for a minute.
-- `bru tokens` and `bru gateway` each sign up once, on top of `bru auth`'s two and one per drive. The sign-up budget is 10 a minute per IP ([sign-in.md](sign-in.md)).
+- Every Bruno folder but `auth` signs up once (`auth` twice), and each drive once. The sign-up budget is 10 a minute per IP ([sign-in.md](sign-in.md)), so `tokens/02` signs up in its pre-request script and, on a 429, waits about a minute and tries again.
+- The create dialog scrolls when its scope list is taller than the window (twelve scopes no longer fit a short one).
 - While the create dialog is open, the page behind it is out of the accessibility tree, so `click_button("Create token")` finds only the dialog's button. Tick a scope with `click_button("<description> (<scope>)", role="checkbox")`.
 - The clipboard needs `cdp("Browser.grantPermissions", permissions=["clipboardReadWrite", "clipboardSanitizedWrite"])` in headless Chromium.

@@ -173,7 +173,7 @@ export interface Connector {
   instance?: Instance
   /** Required: which upstream account is this? Drives multi-account dedupe. */
   identify(ctx: Ctx): Promise<Identity>
-  /** Mindspace token scopes, 'area:read|write|delete' -> description. */
+  /** Mindspace token scopes, 'area:read|write|delete|proxy|mcp' -> description. */
   scopes: Record<string, string>
   actions?: Record<string, Action<any, any>>
   streams?: Record<string, Stream>

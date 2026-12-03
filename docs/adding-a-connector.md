@@ -32,7 +32,7 @@ defineConnector({
 
 **`ctx` is all you get.** `ctx.fetch` and `ctx.json` are already signed with the connection's credential and refreshed when needed. Relative URLs resolve against `baseUrl`. Connector code never reads a secret.
 
-**Scopes** are Mindspace token scopes, `area:read|write|delete|proxy|mcp`. One connector may declare several areas (Google declares `gmail:*`, `calendar:*` and `drive:*`). The token UI is built from these.
+**Scopes** are Mindspace token scopes, `area:read|write|delete|proxy|mcp`. One connector may declare several areas (Google declares `gmail:*`, `calendar:*`, `drive:*` and `google:proxy`). The token UI is built from these.
 
 ## Auth strategies
 

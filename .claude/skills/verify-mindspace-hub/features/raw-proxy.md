@@ -13,9 +13,9 @@ A connector with `proxy` also gets `/v1/{connectorId}/{connectionId}/proxy/<upst
 - **Scope:** `<id>:proxy` (`google:proxy`). A token without it gets **403** `insufficient_scope`, and no token gets **401**. The checks run in this order:
   1. bearer token and scope
   2. the allowlist
-  3. the connection (404 if it isn't in the token's allowlist, this workspace or this connector)
+  3. a `connectionId` that isn't a UUID (400 `invalid_request`), then the connection (404 if it isn't in the token's allowlist, this workspace or this connector)
   4. the connection's status (409 for `needs_reconnect` or `disabled`)
-  5. the signed ctx, which refreshes the token on the way
+  5. the signed ctx, which refreshes the token on the way (503 `credential_unavailable` if it can't be loaded)
 - **Headers in.** Only `accept`, `accept-language`, `if-match`, `if-none-match`, `if-modified-since`, `if-unmodified-since` and `range` go upstream. The client's `Authorization`, `Cookie`, `X-Forwarded-*` and everything else are dropped, and `ctx.fetch` signs the request with the connection's credential.
 - **Headers and body out.**
   - The body streams back byte for byte.
@@ -89,3 +89,4 @@ verify.sh cli gateway pnpm exec vitest run --project unit apps/server/src/routes
 - `ctx.fetch`'s 30-second timeout covers the whole body, so a download that takes longer is cut off.
 - A Google-native file (a Doc or a Sheet) has no `alt=media` content; Drive answers 403 and the proxy passes it through. `files/<id>/export` isn't on the allowlist yet.
 - `HEAD` isn't routed; only `GET` reaches the upstream.
+- An upstream redirect doesn't pass through: `ctx.fetch` refuses redirects (the credential must not follow one to another origin), so a 3xx is **502** `upstream_unreachable`.

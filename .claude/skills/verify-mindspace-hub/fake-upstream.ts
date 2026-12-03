@@ -81,7 +81,7 @@ export function startFakeUpstream(port = 0) {
   const codes = new Map<string, { account: string; challenge: string | null; redirect: string; client: string }>()
   const tokens = new Map<string, string>() // access token -> account
   const calls = new Map<string, number>() // 'METHOD /provider/path' -> count, for GET /calls
-  const last = new Map<string, { contentType: string; body: string; headerNames: string[] }>() // the last request body per call, for GET /last
+  const last = new Map<string, { contentType: string; body: string; headerNames: string[] }>() // the last request per call, for GET /last
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, 'http://fake')

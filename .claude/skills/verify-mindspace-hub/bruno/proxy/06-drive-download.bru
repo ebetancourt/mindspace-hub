@@ -25,12 +25,13 @@ tests {
   });
 
   test("byte for byte: every value 0-255 in order", async function () {
-    const r = await require('axios').get(`${bru.getEnvVar('baseUrl')}/v1/google/${bru.getVar('googleConn')}/proxy/drive/v3/files/f1?alt=media`, { responseType: 'arraybuffer', headers: { authorization: `Bearer ${bru.getVar('token')}` } });
+    const r = await require('axios').get(`${bru.getEnvVar('baseUrl')}/v1/google/${bru.getVar('googleConn')}/proxy/drive/v3/files/f1?alt=media`, { responseType: 'arraybuffer', headers: { authorization: `Bearer ${bru.getVar('token')}`, cookie: `msh_session=${bru.getVar('session')}`, 'x-forwarded-for': '1.2.3.4' } });
     const b = Buffer.from(r.data);
     expect(b.length).to.equal(256);
     expect([...b].every((v, i) => v === i)).to.equal(true);
   });
 
+  // Both downloads send Cookie and X-Forwarded-For, so /last proves the stripping whichever reached the fake last.
   test("the upstream got the connection's token, not the client's Authorization or Cookie", async function () {
     const last = (await require('axios').get(`${bru.getEnvVar('upstream')}/last`, { params: { call: 'GET /google/drive/v3/files/f1' } })).data;
     expect(last.headerNames).to.include('authorization'); // the fake answers 401 to any token it didn't issue
