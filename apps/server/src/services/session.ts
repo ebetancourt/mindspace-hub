@@ -7,8 +7,9 @@ import type { BrowserPage, Ctx, SessionAuth } from '@mindspace-hub/sdk'
 import { type BrowserContext, chromium, type Page, type Request as PwRequest, request } from 'playwright-core'
 
 export type StorageState = Awaited<ReturnType<BrowserContext['storageState']>>
-/** What `credentials.ciphertext` decrypts to for session auth. */
-export type SessionSecret = { state: StorageState }
+/** What `credentials.ciphertext` decrypts to for session auth. `form`: the sign-in form's fields, when the
+ * person chose to keep them for unattended re-sign-in. */
+export type SessionSecret = { state: StorageState; form?: Record<string, string> }
 /** Applies the change from `before` to `after` to the stored state and returns the stored state. */
 export type SaveState = (before: StorageState, after: StorageState) => Promise<StorageState>
 
@@ -21,6 +22,8 @@ export type SessionOptions = {
   /** Relative URLs against the connector's baseUrl. */
   resolve: (url: string) => URL
   browserWsUrl?: string
+  /** Checks each ctx.fetch target first: the SSRF guard, for a session on an address the person typed (an instance). */
+  guard?: (url: URL) => Promise<void>
 }
 
 const TIMEOUT_MS = 30_000
@@ -39,6 +42,33 @@ export function onDomains(url: string | URL, domains: string[]): boolean {
   }
   const transport = u.protocol === 'https:' || (u.protocol === 'http:' && LOOPBACK.includes(u.hostname))
   return transport && domains.some((d) => u.hostname === d || u.hostname.endsWith(`.${d}`))
+}
+
+/** The session auth for one connection. With an instance, its host joins `domains`, and
+ * a path in loginUrl or signedIn.url is appended to the connection's base URL. */
+export function sessionAuthFor(auth: SessionAuth, baseUrl?: string): SessionAuth {
+  if (!baseUrl) return auth
+  const at = (url: string) => (url.startsWith('/') ? baseUrl.replace(/\/$/, '') + url : url)
+  return {
+    ...auth,
+    domains: [...auth.domains, new URL(baseUrl).hostname],
+    loginUrl: at(auth.loginUrl),
+    signedIn: 'url' in auth.signedIn ? { url: at(auth.signedIn.url) } : auth.signedIn,
+  }
+}
+
+/** Has the state an unexpired cookie of this name? `{cookie}` liveness. */
+export const hasCookie = (state: StorageState, name: string) =>
+  state.cookies.some((c) => c.name === name && (c.expires === -1 || c.expires > Date.now() / 1000))
+
+/** Aborts top-level navigations off `domains`. Subresources (CDNs, fonts) may load from anywhere public. */
+export function guardNavigation(context: BrowserContext, domains: string[]) {
+  // A route handler that throws is an unhandled rejection, which ends the process: never let it.
+  return context.route('**/*', (route) => {
+    const r = route.request()
+    const off = topLevel(r) && !onDomains(r.url(), domains)
+    return (off ? route.abort('blockedbyclient') : route.fallback()).catch(() => {}) // the page may be closing
+  })
 }
 
 /** Drops cookies and storage for anything off `domains`: a page's CDNs and trackers set them too. */
@@ -111,7 +141,9 @@ export function sessionCtx(o: SessionOptions): Pick<Ctx, 'fetch' | 'browser'> & 
 
   // Redirects come back to the caller as 3xx: following one is a new ctx.fetch, which checks the domain again.
   const fetchWithCookies = async (url: string, init?: RequestInit): Promise<Response> => {
-    const req = new Request(target(url), init)
+    const u = target(url)
+    await o.guard?.(u)
+    const req = new Request(u, init)
     const body = req.body ? Buffer.from(await req.arrayBuffer()) : undefined
     const api = await request.newContext({ storageState: state })
     try {
@@ -145,13 +177,7 @@ export function sessionCtx(o: SessionOptions): Pick<Ctx, 'fetch' | 'browser'> & 
         const run = async () => {
           const context = await browser.newContext({ storageState: state })
           context.setDefaultTimeout(TIMEOUT_MS)
-          // Top-level navigations stay on the domains. Subresources (CDNs, fonts) may load from anywhere public.
-          // A route handler that throws is an unhandled rejection, which ends the process: never let it.
-          await context.route('**/*', (route) => {
-            const r = route.request()
-            const off = topLevel(r) && !onDomains(r.url(), auth.domains)
-            return (off ? route.abort('blockedbyclient') : route.fallback()).catch(() => {}) // the page may be closing
-          })
+          await guardNavigation(context, auth.domains)
           const before = await context.storageState()
           const result = await fn(narrow(await context.newPage(), target, auth.domains, connectorId))
           await persist(before, await context.storageState())
@@ -168,10 +194,7 @@ export function sessionCtx(o: SessionOptions): Pick<Ctx, 'fetch' | 'browser'> & 
     /** Is the session still signed in? Checked before each use (ADR 0005). Throws when the site can't tell. */
     async alive() {
       const signedIn = auth.signedIn
-      if ('cookie' in signedIn) {
-        const now = Date.now() / 1000
-        return state.cookies.some((c) => c.name === signedIn.cookie && (c.expires === -1 || c.expires > now))
-      }
+      if ('cookie' in signedIn) return hasCookie(state, signedIn.cookie)
       // Open loginUrl: a live session is redirected to signedIn.url; a dead one is shown the login page (2xx).
       let url = auth.loginUrl
       for (let hop = 0; hop < 10; hop++) {

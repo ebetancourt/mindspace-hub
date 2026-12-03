@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api } from '../api.ts'
 import { useShellUser } from '../session.tsx'
+import { BrowserSignInRoute } from './browser-sign-in.tsx'
 
 const LOAD_FAILED = 'Connections could not be loaded. Reload the page to try again.'
 /** Set by the OAuth callback's redirect: /?connect_error=<reason>. */
@@ -19,6 +20,9 @@ export function ConnectionsRoute() {
   const list = api.query.useQuery('get', '/v1/connections')
   const queryClient = useQueryClient()
   const [actionError, setActionError] = useState<string>()
+  /** A browser sign-in in progress: the page shows its live view instead of the list. */
+  const [signIn, setSignIn] = useState<{ state: string; connectorId: string }>()
+  const user = useShellUser()
 
   // Back from the provider: say how it went, once, and drop the query.
   const catalogueData = catalogue.data
@@ -33,7 +37,8 @@ export function ConnectionsRoute() {
   }, [catalogueData])
 
   /** OAuth (no fields): go to the provider, which sends the person back to /v1/oauth/callback;
-   * connect and reconnect are one flow. API key: the dialog's fields, checked by the server. */
+   * connect and reconnect are one flow. API key: the dialog's fields, checked by the server.
+   * Browser session: the live sign-in view, after the dialog's address if the connector has one. */
   async function connect(connectorId: string, fields?: Record<string, string>): Promise<ConnectProblem | undefined> {
     setActionError(undefined)
     const name = names.get(connectorId) ?? connectorId
@@ -43,13 +48,14 @@ export function ConnectionsRoute() {
     const body = fields ? { connectorId, fields: hasInstance ? rest : fields, ...(hasInstance && { instance }) } : { connectorId }
     const res = await api.fetch.POST('/v1/connections', { body }).catch(() => undefined)
     if (res?.data && 'authorizeUrl' in res.data) return void location.assign(res.data.authorizeUrl)
+    if (res?.data && 'signIn' in res.data) return void setSignIn({ state: res.data.signIn.state, connectorId })
     if (res?.data) {
       toast.success(`${name} connected.`)
       await queryClient.invalidateQueries({ queryKey: ['get', '/v1/connections'] })
       return
     }
     const error = res?.error?.error
-    if (!fields) return void setActionError(error === 'not_configured' ? 'This server has no OAuth client for that service yet.' : CONNECT_FAILED)
+    if (!fields) return void setActionError(error === 'not_configured' ? "This server isn't set up to connect that service yet." : CONNECT_FAILED)
     if (error === 'invalid_fields' && res?.error && 'fields' in res.error) return { fields: res.error.fields }
     return { message: error === 'identify_failed' ? `${name} didn't accept these details. Check them and try again.` : CONNECT_FAILED }
   }
@@ -74,17 +80,31 @@ export function ConnectionsRoute() {
     await queryClient.invalidateQueries({ queryKey: ['get', '/v1/connections'] })
   }
 
+  if (signIn) {
+    const c = catalogue.data?.connectors.find((k) => k.id === signIn.connectorId)
+    const form = c?.auth.kind === 'session' && c.auth.fields
+    return (
+      <BrowserSignInRoute
+        state={signIn.state}
+        serviceName={c?.name ?? signIn.connectorId}
+        formFields={form ? formFields(form).map((f) => ({ ...f, type: /password/i.test(f.name) ? ('password' as const) : ('text' as const) })) : undefined}
+        onDone={() => setSignIn(undefined)}
+      />
+    )
+  }
+
   return (
     <ConnectionsPage
       connectors={(catalogue.data?.connectors ?? []).map((c) => ({
         id: c.id,
         name: c.name,
+        // The service's address comes first; connect() sends it as the body's `instance`. A browser session
+        // asks only for that here: the person signs in on the service's own page next.
         fields:
-          c.auth.kind === 'api_key'
+          c.auth.kind === 'api_key' || (c.auth.kind === 'session' && c.instance)
             ? [
-                // The service's address comes first; connect() sends it as the body's `instance`.
                 ...(c.instance ? [{ name: 'instance', label: c.instance.label, type: 'url' as const, defaultValue: c.instance.default, placeholder: c.instance.example, description: `For example ${c.instance.example}` }] : []),
-                ...formFields(c.auth.fields),
+                ...(c.auth.kind === 'api_key' ? formFields(c.auth.fields) : []),
               ]
             : undefined,
       }))}
@@ -110,7 +130,7 @@ export function ConnectionsRoute() {
         if (res?.response.status === 202) toast.success('Sync started. Follow it on the Sync activity page.')
         else setActionError('The sync did not start. Try again.')
       }}
-      user={useShellUser()}
+      user={user}
     />
   )
 }

@@ -3,7 +3,10 @@
 // `localhost` on the same port is the "off-domain" host, so a request that escapes the allowlist shows up
 // in `offDomainHits` instead of silently going nowhere.
 //
-//   GET  /login            signed in (cookie sid) -> 302 /account; otherwise a sign-in page
+//   GET  /login            signed in (cookie sid) -> 302 /account; otherwise a sign-in form (#email, #password)
+//   POST /login            email + password (PASSWORD): sets sid and 302 /account; carol@example.com gets 302 /mfa
+//                          first (MFA); anything else shows the form again with "Wrong email or password"
+//   GET  /mfa, POST /mfa   a code form (#code at the same place as #email); MFA_CODE finishes carol's sign-in
 //   GET  /account          <h1 id="who">{user}</h1>, or 302 /login
 //   GET  /api/me           {"user", "cookie"}: echoes the Cookie header it received
 //   GET  /set?name=&value= sets that cookie (a session cookie) and answers {"ok":true}
@@ -19,11 +22,27 @@ import type { AddressInfo } from 'node:net'
 export type FakeCookieSite = { origin: string; offOrigin: string; offDomainHits: string[]; close(): Promise<void> }
 
 /** Cookie value -> signed-in user. Any other sid is a dead session. */
-export const USERS: Record<string, string> = { 'sid-alice': 'alice', 'sid-bob': 'bob' }
+export const USERS: Record<string, string> = { 'sid-alice': 'alice', 'sid-bob': 'bob', 'sid-carol': 'carol' }
+/** Every account's password at POST /login, and carol's MFA code. */
+export const PASSWORD = 'open sesame'
+export const MFA_CODE = '424242'
+
+// Fixed boxes, so a live sign-in test can click them on the streamed page: email at (100,100), password at
+// (100,160) and the button at (100,220), each 300×40 CSS pixels.
+const box = (top: number) => `style="position:absolute;left:100px;top:${top}px;width:300px;height:40px;box-sizing:border-box"`
+const LOGIN_FORM = (error = '') =>
+  `<h1>Sign in to Fake</h1>${error && `<p role="alert">${error}</p>`}<form method="post" action="/login">` +
+  `<input id="email" name="email" type="email" aria-label="Email" ${box(100)}><input id="password" name="password" type="password" aria-label="Password" ${box(160)}>` +
+  `<button type="submit" ${box(220)}>Sign in</button></form>`
+const form = async (req: import('node:http').IncomingMessage) => {
+  let body = ''
+  for await (const chunk of req) body += chunk
+  return new URLSearchParams(body)
+}
 
 export async function startFakeCookieSite(port = 0): Promise<FakeCookieSite> {
   const offDomainHits: string[] = []
-  const handler: RequestListener = (req, res) => {
+  const handler: RequestListener = async (req, res) => {
     const host = req.headers.host ?? ''
     const url = new URL(req.url ?? '/', `http://${host}`)
     const off = `http://localhost:${url.port}`
@@ -37,8 +56,20 @@ export async function startFakeCookieSite(port = 0): Promise<FakeCookieSite> {
     const json = (body: object, headers: Record<string, string> = {}) =>
       res.writeHead(200, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body))
     switch (url.pathname) {
-      case '/login':
-        return user ? void res.writeHead(302, { location: '/account' }).end() : html('<form><input name="email"><button>Sign in</button></form>')
+      case '/login': {
+        if (req.method !== 'POST') return user ? void res.writeHead(302, { location: '/account' }).end() : html(LOGIN_FORM())
+        const f = await form(req)
+        const name = /^(alice|bob|carol)@example\.com$/.exec(f.get('email') ?? '')?.[1]
+        if (!name || f.get('password') !== PASSWORD) return html(LOGIN_FORM('Wrong email or password'))
+        if (name === 'carol') return void res.writeHead(302, { location: '/mfa', 'set-cookie': 'mfa=carol; Path=/; HttpOnly' }).end()
+        return void res.writeHead(302, { location: '/account', 'set-cookie': `sid=sid-${name}; Path=/; HttpOnly` }).end()
+      }
+      case '/mfa': {
+        const pending = /(?:^|;\s*)mfa=carol(?:;|$)/.test(cookie)
+        if (req.method !== 'POST') return html(`<h1>Enter your code</h1><form method="post" action="/mfa"><input id="code" name="code" aria-label="Code" ${box(100)}><button type="submit" ${box(160)}>Verify</button></form>`)
+        if (!pending || (await form(req)).get('code') !== MFA_CODE) return html('<p role="alert">Wrong code</p>')
+        return void res.writeHead(302, { location: '/account', 'set-cookie': 'sid=sid-carol; Path=/; HttpOnly' }).end()
+      }
       case '/account':
         return user ? html(`<h1 id="who">${user}</h1>`) : void res.writeHead(302, { location: '/login' }).end()
       case '/api/me':

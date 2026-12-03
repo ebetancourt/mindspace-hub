@@ -5,6 +5,6 @@ import { defineConfig, loadEnv } from 'vite'
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '../..', '')
   const api = `http://localhost:${env.PORT ?? 3060}`
-  // Same origin in dev, so the session cookie and CSRF rules match production.
-  return { plugins: [react(), tailwindcss()], server: { proxy: { '/v1': api, '/health': api } } }
+  // Same origin in dev, so the session cookie and CSRF rules match production. ws: the live sign-in's WebSocket.
+  return { plugins: [react(), tailwindcss()], server: { proxy: { '/v1': { target: api, ws: true }, '/health': api } } }
 })

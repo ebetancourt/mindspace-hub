@@ -141,7 +141,8 @@ defineConnector({
     loginUrl: 'https://booksy.com/en-us/login',
     domains: ['booksy.com'],             // cookies are kept, and navigation is allowed, only here
     signedIn: { cookie: 'session_id' },  // or { url: 'https://booksy.com/en-us/account' }
-    // Optional, for sites without MFA: the server re-signs in with saved fields.
+    // Optional: "Sign in for me" types these into the site's form, and, if the person keeps
+    // them, the server signs in again by itself when the session dies (sites without MFA).
     form: {
       fields: z.object({ email: z.string(), password: z.string() }),
       selectors: { email: '#email', password: '#password' },
@@ -157,6 +158,8 @@ defineConnector({
 - **Prefer `ctx.fetch`.** It already carries the session's cookies. Many sites serve the JSON their own front end uses, so call that directly.
 - **Use `ctx.browser(fn)` when the page needs JavaScript.** `fn` gets a `BrowserPage` with `goto`, `click`, `fill`, `text` and `json(urlPrefix, trigger)`, which captures the XHR response a single-page app loads. It has no cookie, storage or script access, and URLs off `domains` are refused.
 - List every host that sign-in passes through in `domains`, including an SSO provider.
+- **Per-site addresses** (a school's own portal): declare `instance` instead of `baseUrl`. The address's host joins `domains`, and `loginUrl` and `signedIn.url` may be paths on it, e.g. `loginUrl: '/login'`. Its `ctx.fetch` goes through the SSRF guard.
+- The person signs in in a live view of the site in the web app (#17). `packages/connectors/src/test-site` is a small example, used by the verify skill against its fake cookie site.
 - Never use this for Google. Its sessions are bound to the device, so use OAuth.
 
 ## Checklist

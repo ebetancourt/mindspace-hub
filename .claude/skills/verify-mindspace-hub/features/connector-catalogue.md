@@ -23,8 +23,9 @@
 
 `bruno/connectors/list-connectors.bru` pins today's catalogue exactly. It checks:
 - 200 JSON
-- the ids `google`, `todoist` and `karakeep`, in registry order
+- the ids `google`, `todoist`, `karakeep` and `test-site`, in registry order (`test-site` only because the verify instance sets `MINDSPACE_TEST_SITE=1`; production lists the first three)
 - Google and Todoist are `oauth2`; Karakeep is `api_key` with `fields` JSON Schema (`apiKey`: string, title "API key", description "In Karakeep: Settings → API Keys", required; the source also sets `maxLength` 512, which Bruno doesn't check); Google has surfaces `["actions", "streams", "proxy"]`, Todoist `["actions", "streams"]` ([sync.md](sync.md)) and Karakeep `["actions"]`
+- Test site is `session` with `fields` (`email`, `password`), `instance` `{label: 'Site address', example: 'https://site.example'}`, no scopes and no surfaces
 - Google's eight scopes (`google:proxy` among them), Todoist's three and Karakeep's one, each with a description
 - Karakeep's `instance`: `{label: 'Karakeep address', example: 'https://karakeep.example.com', default: 'https://cloud.karakeep.com'}`; Google has none (Bruno checks it; Todoist has none either)
 

@@ -1,16 +1,18 @@
-// The workspace's connections: connect (OAuth or API key), list, label, disconnect. Every
+// The workspace's connections: connect (OAuth, API key or browser sign-in), list, label, disconnect. Every
 // query runs under withTenant with the session's workspace, so another
 // workspace's row is a 404.
 import { createHash, randomBytes } from 'node:crypto'
 import { connectorById } from '@mindspace-hub/connectors'
 import { schema, withTenant } from '@mindspace-hub/db'
-import type { Connector, Identity, Instance, OAuth2Static } from '@mindspace-hub/sdk'
+import type { Connector, Ctx, Identity, Instance, OAuth2Static } from '@mindspace-hub/sdk'
 import { asc, eq } from 'drizzle-orm'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { App, Deps } from '../app.ts'
 import { scheduleSync, syncQueue, unscheduleSync } from '../jobs/sync.ts'
-import { type ApiKeySecret, buildCtxFromToken, credentialSafe, oauthClient, type OAuthSecret } from '../services/ctx.ts'
+import { type ApiKeySecret, buildCtxFromToken, credentialSafe, oauthClient, type OAuthSecret, sessionCtxFromState } from '../services/ctx.ts'
+import { type SessionSecret, sessionAuthFor } from '../services/session.ts'
+import { Input, type SignIn, startSignIn } from '../services/sign-in.ts'
 import { checkHost } from '../services/ssrf.ts'
 import { limiter, sessionOf } from './auth.ts'
 
@@ -18,6 +20,8 @@ const { connections, credentials } = schema
 
 /** A started OAuth connect, in Redis under oauth:<state> for 10 minutes, used once. */
 type Pending = { workspaceId: string; userId: string; connectorId: string; verifier: string }
+/** A started browser sign-in, in Redis under signin:<state> for 10 minutes, used once by the WebSocket. */
+type PendingSignIn = { workspaceId: string; userId: string; connectorId: string; baseUrl?: string }
 const STATE_TTL_S = 600
 
 const Connection = z.object({
@@ -68,7 +72,7 @@ export async function connectionRoutes(app: App, deps: Deps) {
    * updates its row (connect again, or reconnect) and another account adds one.
    * With an instance, the account is keyed by its base URL too (two servers can
    * reuse an id), and the base URL goes into settings for ctx.fetch. */
-  async function saveConnection(workspaceId: string, connector: Connector, identity: Identity, secret: OAuthSecret | ApiKeySecret, expiresAt: Date | null, grantedScopes: string[], baseUrl?: string) {
+  async function saveConnection(workspaceId: string, connector: Connector, identity: Identity, secret: OAuthSecret | ApiKeySecret | SessionSecret, expiresAt: Date | null, grantedScopes: string[], baseUrl?: string) {
     const sealed = deps.secrets.encrypt(secret)
     const externalAccountId = baseUrl ? `${baseUrl} ${identity.externalId}` : identity.externalId
     const settings = baseUrl ? { settings: { baseUrl } } : {}
@@ -101,12 +105,13 @@ export async function connectionRoutes(app: App, deps: Deps) {
         tags,
         summary: 'Connect an account',
         description:
-          'OAuth connectors: returns 200 `{authorizeUrl}` to send the person to; the provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`. API-key connectors: send `fields` (the catalogue\'s JSON Schema); the server checks them, runs identify() and returns 201 `{connection}`.',
+          'OAuth connectors: returns 200 `{authorizeUrl}` to send the person to; the provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`. API-key connectors: send `fields` (the catalogue\'s JSON Schema); the server checks them, runs identify() and returns 201 `{connection}`. Browser-session connectors: returns 202 `{signIn: {state}}`; the web app opens the WebSocket `/v1/connections/sign-in/{state}` within 10 minutes, from the same session, for the live sign-in view.',
         /** instance: the service's address, for a connector with an `instance` (catalogue). */
         body: z.object({ connectorId: z.string(), fields: z.record(z.string(), z.unknown()).optional(), instance: z.string().max(2048).optional() }),
         response: {
           200: z.object({ authorizeUrl: z.url() }),
           201: z.object({ connection: Connection }),
+          202: z.object({ signIn: z.object({ state: z.string() }) }),
           400: Err.extend({ fields: z.record(z.string(), z.string()).optional() }),
           401: Err,
           403: Err,
@@ -125,28 +130,43 @@ export async function connectionRoutes(app: App, deps: Deps) {
       // upstream, so a signed-in user gets 20 a minute.
       const limited = async () => !(await allow(`connect:user:${me.user.id}`, 20)) && reply.code(429).header('retry-after', 60).send({ error: 'rate_limited' })
 
+      /** The connection's base URL from the address the person typed, checked against the SSRF guard. */
+      const reachable = async (baseUrl: string | undefined) => {
+        if (!baseUrl) return true
+        try {
+          await checkHost(new URL(baseUrl).hostname)
+          return true
+        } catch (e) {
+          // One message for private and unresolvable alike, so it can't map internal DNS.
+          req.log.warn({ err: e, connector: connector.id }, 'instance refused')
+          void reply.code(400).send({ error: 'invalid_fields', fields: { instance: UNREACHABLE } })
+          return false
+        }
+      }
+      const at = connector.instance ? instanceBaseUrl(connector.instance, req.body.instance) : undefined
+      const baseUrl = at && 'baseUrl' in at ? at.baseUrl : undefined
+
+      if (auth.kind === 'session') {
+        if (!deps.env.BROWSER_WS_URL) return reply.code(404).send({ error: 'not_configured' })
+        if (at && 'error' in at) return reply.code(400).send({ error: 'invalid_fields', fields: { instance: at.error } })
+        if ((await limited()) || !(await reachable(baseUrl))) return reply
+        const state = randomBytes(32).toString('base64url')
+        const pending: PendingSignIn = { workspaceId: me.workspace.id, userId: me.user.id, connectorId: connector.id, ...(baseUrl && { baseUrl }) }
+        await deps.redis.set(`signin:${state}`, JSON.stringify(pending), 'EX', STATE_TTL_S)
+        return reply.code(202).send({ signIn: { state } })
+      }
+
       if (auth.kind === 'api_key') {
         const parsed = auth.fields.safeParse(req.body.fields ?? {})
-        const at = connector.instance ? instanceBaseUrl(connector.instance, req.body.instance) : undefined
         if (!parsed.success || (at && 'error' in at)) {
           const fields = Object.fromEntries(parsed.error?.issues.map((i) => [String(i.path[0] ?? ''), i.message]) ?? [])
           if (at && 'error' in at) fields.instance = at.error
           return reply.code(400).send({ error: 'invalid_fields', fields })
         }
-        if (await limited()) return reply
-        const baseUrl = at?.baseUrl
-        if (baseUrl) {
-          try {
-            await checkHost(new URL(baseUrl).hostname)
-          } catch (e) {
-            // One message for private and unresolvable alike, so it can't map internal DNS.
-            req.log.warn({ err: e, connector: connector.id }, 'instance refused')
-            return reply.code(400).send({ error: 'invalid_fields', fields: { instance: UNREACHABLE } })
-          }
-        }
+        if ((await limited()) || !(await reachable(baseUrl))) return reply
         let identity
         try {
-          identity = await identifyWith(connector, parsed.data, baseUrl)
+          identity = await identifyWith(connector, buildCtxFromToken(connector, parsed.data, baseUrl))
         } catch (e) {
           req.log.warn({ err: e, connector: connector.id }, 'identify failed')
           return reply.code(400).send({ error: 'identify_failed' })
@@ -213,7 +233,7 @@ export async function connectionRoutes(app: App, deps: Deps) {
         const secret: OAuthSecret = { accessToken: token.access_token, ...(token.refresh_token && { refreshToken: token.refresh_token }) }
         let identity
         try {
-          identity = await identifyWith(connector, secret)
+          identity = await identifyWith(connector, buildCtxFromToken(connector, secret))
         } catch (e) {
           req.log.warn({ err: e, connector: connector.id }, 'identify failed')
           return fail('identify')
@@ -228,6 +248,83 @@ export async function connectionRoutes(app: App, deps: Deps) {
       }
     },
   )
+
+  // The live sign-in for a browser-session connector (ADR 0005). Frames go out as binary JPEG messages; status
+  // goes out as JSON text: {type:'status', status}, then {type:'connected', connection} or {type:'error', error}.
+  // In: the JSON `Input` messages (sign-in.ts). Only the session and workspace that started it may open it, from
+  // this app's own origin (a page on another site could otherwise open it with the person's cookie).
+  const signIns = new WeakMap<FastifyRequest, PendingSignIn>()
+  app.route({
+    method: 'GET',
+    url: '/v1/connections/sign-in/:state',
+    schema: { hide: true, params: z.object({ state: z.string().max(64) }) },
+    preValidation: async (req, reply) => {
+      const me = await sessionOf(deps, req)
+      if (!me) return reply.code(401).send({ error: 'unauthenticated' })
+      if (req.ws && req.headers.origin !== new URL(deps.env.PUBLIC_URL).origin) return reply.code(403).send({ error: 'forbidden' })
+      // Single use: the WebSocket takes the state (a plain GET only looks), once it is the right person's.
+      const key = `signin:${(req.params as { state: string }).state}`
+      const raw = await deps.redis.get(key)
+      const pending = raw ? (JSON.parse(raw) as PendingSignIn) : undefined
+      const mine = pending?.userId === me.user.id && pending.workspaceId === me.workspace.id
+      if (!pending || !mine || (req.ws && (await deps.redis.getdel(key)) !== raw)) return reply.code(404).send({ error: 'not_found' })
+      signIns.set(req, pending)
+    },
+    handler: (_req, reply) => reply.code(426).send({ error: 'upgrade_required' }),
+    wsHandler: async (socket, req) => {
+      const pending = signIns.get(req)!
+      const connector = connectorById(pending.connectorId)!
+      const browserWsUrl = deps.env.BROWSER_WS_URL!
+      const open = () => socket.readyState === socket.OPEN
+      const send = (m: object) => open() && socket.send(JSON.stringify(m))
+      const fail = (error: string) => (send({ type: 'error', error }), socket.close(1000))
+      let run: SignIn
+      try {
+        run = await startSignIn({
+          browserWsUrl,
+          auth: sessionAuthFor(connector.auth as Extract<Connector['auth'], { kind: 'session' }>, pending.baseUrl),
+          onFrame: (jpeg) => open() && socket.send(jpeg),
+          onStatus: (status) => send({ type: 'status', status }),
+        })
+      } catch (e) {
+        req.log.error({ err: e, connector: connector.id }, 'sign-in browser failed to start')
+        return fail('browser_unavailable')
+      }
+      // Never logged: input may be a password.
+      socket.on('message', (data: Buffer, binary: boolean) => {
+        if (binary) return
+        let json: unknown
+        try {
+          json = JSON.parse(String(data))
+        } catch {
+          return
+        }
+        const msg = Input.safeParse(json)
+        if (msg.success) void run.input(msg.data)
+      })
+      socket.on('close', () => void run.close())
+      if (!open()) void run.close() // closed while the browser started
+      let signedIn
+      try {
+        signedIn = await run.done
+      } catch (e) {
+        const why = (e as Error).message
+        if (why !== 'cancelled') req.log.warn({ connector: connector.id, why: why.split('\n')[0] }, 'sign-in ended')
+        return fail(why === 'timed out' ? 'expired' : why === 'cancelled' ? 'cancelled' : 'browser_failed')
+      }
+      try {
+        const { ctx, state } = sessionCtxFromState(connector, signedIn.state, pending.baseUrl, browserWsUrl)
+        const identity = await identifyWith(connector, ctx)
+        const secret: SessionSecret = { state: state(), ...(signedIn.fields && { form: signedIn.fields }) }
+        const row = await saveConnection(pending.workspaceId, connector, identity, secret, null, [], pending.baseUrl)
+        send({ type: 'connected', connection: view(row) })
+        socket.close(1000)
+      } catch (e) {
+        req.log.warn({ err: e, connector: connector.id }, 'identify failed')
+        fail('identify_failed')
+      }
+    },
+  })
 
   app.get(
     '/v1/connections',
@@ -292,8 +389,8 @@ export async function connectionRoutes(app: App, deps: Deps) {
 
 /** Runs the connector's identify() with a fresh credential, and refuses an answer
  * with no account id (say, a 200 from a proxy page) before it reaches the upsert. */
-async function identifyWith(connector: Connector, secret: OAuthSecret | ApiKeySecret, baseUrl?: string): Promise<Identity> {
-  const id = await connector.identify(buildCtxFromToken(connector, secret, baseUrl))
+async function identifyWith(connector: Connector, ctx: Ctx): Promise<Identity> {
+  const id = await connector.identify(ctx)
   if (typeof id?.externalId !== 'string' || !id.externalId || typeof id.name !== 'string') throw new Error(`${connector.id}: identify() returned no account id`)
   return id
 }

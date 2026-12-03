@@ -41,15 +41,18 @@ export type ApiKeyAuth = {
  * credential. See docs/adr/0005-browser-sessions.md. */
 export type SessionAuth = {
   kind: 'session'
-  /** Where sign-in starts. Must be https and on one of `domains`. */
+  /** Where sign-in starts. Must be https and on one of `domains`. With an `instance`,
+   * a path (e.g. '/login') appended to the connection's base URL instead. */
   loginUrl: string
   /** Domains the session lives on, subdomains included, e.g. ['booksy.com'].
    * Cookies are kept for these only, and the browser may navigate only here, so
-   * list the identity provider too if sign-in redirects to one. */
+   * list the identity provider too if sign-in redirects to one. With an `instance`,
+   * the instance's host joins them, and this list may be empty. */
   domains: string[]
   /** How the server tells a live session from a dead one, at sign-in and before
    * each use: a cookie that exists only when signed in, or a URL prefix the
-   * browser lands on (instead of the login page) when it opens loginUrl. */
+   * browser lands on (instead of the login page) when it opens loginUrl. With an
+   * `instance`, the URL may be a path, as loginUrl. */
   signedIn: { cookie: string } | { url: string }
   /** Optional unattended re-sign-in, for sites without MFA or captchas. The
    * person enters these fields once; they are encrypted with the cookies, and
@@ -229,7 +232,7 @@ export function validateConnector(c: Connector): string[] {
     if (!(everyMs(s.every) >= 60_000)) at(`stream ${name}: every must be like '15m' and at least a minute`)
   }
   if (c.instance) errors.push(...validateInstance(c).map((e) => `${c.id}: ${e}`))
-  else if (c.auth.kind === 'session') errors.push(...validateSession(c.auth, c.baseUrl).map((e) => `${c.id}: ${e}`))
+  if (c.auth.kind === 'session') errors.push(...validateSession(c.auth, c.baseUrl, !!c.instance).map((e) => `${c.id}: ${e}`))
   if (c.proxy && !(`${c.id}:proxy` in c.scopes)) at(`proxy needs the "${c.id}:proxy" scope`)
   for (const p of c.proxy?.allow ?? []) if (!PROXY_ALLOW.test(p)) at(`proxy.allow "${p}" must match ${PROXY_ALLOW}`)
   if (c.mcp && !(`${c.id}:mcp` in c.scopes)) at(`mcp needs the "${c.id}:mcp" scope`)
@@ -254,9 +257,8 @@ function validateInstance(c: Connector): string[] {
   if (i.path !== undefined && !/^\/[^?#]*[^/?#]$/.test(i.path)) errors.push('instance.path must start with / and not end with /')
   if (c.baseUrl) errors.push('a connector with an instance takes its base URL from it: drop baseUrl')
   if (c.auth.kind === 'api_key' && 'instance' in c.auth.fields.shape) errors.push('a field named "instance" would clash with the instance address')
-  // ponytail: instance + OAuth (per-instance app registration) and instance + session
-  // (the instance's host as the session domain, for #19) wait for their first connector.
-  if (c.auth.kind !== 'api_key') errors.push(`instance is supported for api_key auth only so far, not ${c.auth.kind}`)
+  // ponytail: instance + OAuth (per-instance app registration) waits for its first connector.
+  if (c.auth.kind === 'oauth2') errors.push('instance is supported for api_key and session auth only so far, not oauth2')
   return errors
 }
 
@@ -273,13 +275,15 @@ export function inSessionDomains(url: string, domains: string[]): boolean {
   return u.protocol === 'https:' && domains.some((d) => u.hostname === d || u.hostname.endsWith(`.${d}`))
 }
 
-function validateSession(a: SessionAuth, baseUrl: string | undefined): string[] {
+/** With an instance, the instance's host joins `domains` and URLs may be paths on it. */
+function validateSession(a: SessionAuth, baseUrl: string | undefined, instance: boolean): string[] {
   const errors: string[] = []
-  if (a.domains.length === 0) errors.push('session auth needs at least one domain')
+  const ok = (url: string) => inSessionDomains(url, a.domains) || (instance && /^\/(?!\/)/.test(url))
+  if (a.domains.length === 0 && !instance) errors.push('session auth needs at least one domain')
   for (const d of a.domains) if (!DOMAIN.test(d)) errors.push(`session domain "${d}" must be a bare lowercase hostname`)
-  if (!inSessionDomains(a.loginUrl, a.domains)) errors.push('session loginUrl must be https and on one of its domains')
+  if (!ok(a.loginUrl)) errors.push(`session loginUrl must be https and on one of its domains${instance ? ', or a path on the instance' : ''}`)
   if (baseUrl && !inSessionDomains(baseUrl, a.domains)) errors.push('baseUrl must be https and on one of the session domains')
-  if ('url' in a.signedIn && !inSessionDomains(a.signedIn.url, a.domains)) errors.push('signedIn.url must be on one of the session domains')
+  if ('url' in a.signedIn && !ok(a.signedIn.url)) errors.push('signedIn.url must be on one of the session domains')
   if (a.form) {
     const fields = Object.keys(a.form.fields.shape).sort().join()
     if (Object.keys(a.form.selectors).sort().join() !== fields) errors.push('session form needs exactly one selector per field')

@@ -1,0 +1,26 @@
+meta {
+  name: The sign-in URL wants a WebSocket
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/v1/connections/sign-in/{{signInState}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{session}}
+}
+
+tests {
+  test("426 to plain HTTP, from the session that started it", function () {
+    expect(res.getStatus()).to.equal(426);
+    expect(res.getBody()).to.eql({ error: "upgrade_required" });
+  });
+  test("a plain GET leaves the single-use state for the WebSocket", function () {
+    const redis = (...a) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer').replace('-postgres-', '-redis-'), 'redis-cli', ...a]).toString().trim();
+    expect(redis('exists', `signin:${bru.getVar('signInState')}`)).to.equal('1');
+  });
+}

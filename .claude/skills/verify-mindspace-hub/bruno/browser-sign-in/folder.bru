@@ -1,0 +1,13 @@
+meta {
+  name: browser-sign-in
+}
+
+docs {
+  Starting a browser sign-in (#17) for the "Test site" session connector, whose
+  address is the fake cookie site that verify.sh up starts (fake-cookie-site.ts;
+  the verify instance sets MINDSPACE_TEST_SITE=1). POST /v1/connections answers
+  202 with a single-use state; the live view itself is a WebSocket at
+  /v1/connections/sign-in/{state}, which Bruno can't drive: the browser-sessions
+  drive and apps/server/src/routes/sign-in.test.ts do. Here: the state, its TTL,
+  and what the WebSocket's URL answers to plain HTTP. Run in order.
+}

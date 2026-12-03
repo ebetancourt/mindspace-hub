@@ -11,6 +11,9 @@ OFF=${MSV_OFFSET:-0}
 OFF=$((10#$OFF))                    # "010" is 10, not octal 8
 API_PORT=$((3160 + OFF)) WEB_PORT=$((5273 + OFF)) CDP_PORT=$((9333 + OFF)) PG_PORT=$((5560 + OFF)) REDIS_PORT=$((6490 + OFF))
 STORYBOOK_PORT=$((6106 + OFF)) BROWSER_PORT=$((3570 + OFF)) UPSTREAM_PORT=$((7160 + OFF))   # UPSTREAM: fake-upstream.ts, the fake Google, Todoist and Karakeep
+# COOKIE: fake-cookie-site.ts, the "Test site" connector's site. SIGNIN: a host Chromium (Playwright server) for the API's
+# live sign-in, because the browser service refuses loopback by design and so can't reach the fake site.
+COOKIE_PORT=$((7460 + OFF)) SIGNIN_PORT=$((7660 + OFF))
 NAME=mshub-verify$([[ $OFF == 0 ]] || echo "-$OFF")   # tmux session and browser-use daemon
 PROJECT=mindspace-hub-verify$([[ $OFF == 0 ]] || echo "-$OFF")
 T="=$NAME"                          # exact tmux target: a bare name would prefix-match another lane's session
@@ -30,15 +33,17 @@ run_dir() { cat "$STATE/run" 2>/dev/null || { echo "no instance $NAME: run '$0 u
 chrome_bin() { (cd "$ROOT/packages/ui" && node -e "import('playwright').then(p => console.log(p.chromium.executablePath()))"); }
 window() { tmux new-window -d -t "$T:" -n "$1" "$2"; }
 wait_for() { for _ in $(seq 1 90); do curl -fsS -o /dev/null "$2" 2>/dev/null && return 0; sleep 1; done; echo "timed out waiting for $1 ($2)" >&2; return 1; }
+wait_port() { for _ in $(seq 1 90); do owned "$2" && return 0; sleep 1; done; echo "timed out waiting for $1 (:$2)" >&2; return 1; }
 
 # What drives and snippets need to address this instance. `eval "$(verify.sh env)"` in your shell; cli exports it too.
 env_vars() {
   local k v
-  for k in NAME PROJECT API WEB CDP PG_PORT REDIS_PORT UPSTREAM STORYBOOK_PORT BROWSER_WS RUN; do
+  for k in NAME PROJECT API WEB CDP PG_PORT REDIS_PORT UPSTREAM STORYBOOK_PORT BROWSER_WS COOKIE_SITE SIGNIN_BROWSER_WS RUN; do
     case $k in
       NAME) v=$NAME ;; PROJECT) v=$PROJECT ;; API) v=http://127.0.0.1:$API_PORT ;; WEB) v=http://127.0.0.1:$WEB_PORT ;;
       CDP) v=http://127.0.0.1:$CDP_PORT ;; UPSTREAM) v=http://127.0.0.1:$UPSTREAM_PORT ;; PG_PORT) v=$PG_PORT ;; REDIS_PORT) v=$REDIS_PORT ;;
       STORYBOOK_PORT) v=$STORYBOOK_PORT ;; BROWSER_WS) v=ws://127.0.0.1:$BROWSER_PORT/ ;; RUN) v=$(cat "$STATE/run") ;;
+      COOKIE_SITE) v=http://127.0.0.1:$COOKIE_PORT ;; SIGNIN_BROWSER_WS) v=ws://127.0.0.1:$SIGNIN_PORT/ ;;
     esac
     printf 'export MSV_%s=%q\n' "$k" "$v"
   done
@@ -79,11 +84,16 @@ EOF
   # Dev-only SSRF allowlist: ctx.fetch and instance addresses may reach the loopback fake upstream.
   # Production leaves it unset, and every private address is refused (apps/server/src/services/ssrf.ts).
   echo "MINDSPACE_SSRF_ALLOW=127.0.0.0/8,::1/128" >>"$STATE/env"
+  # The "Test site" session connector, whose address the drives point at fake-cookie-site.ts.
+  echo "MINDSPACE_TEST_SITE=1" >>"$STATE/env"
   compose up -d --wait   # postgres, redis and the browser service (built on first use)
   (set -a; . "$STATE/env"; cd "$ROOT" && pnpm db:migrate) >"$run/migrate.log" 2>&1
   tmux new-session -d -s "$NAME" -n shell -c "$ROOT"
-  window api "cd '$ROOT/apps/server' && node --env-file='$STATE/env' src/server.ts 2>&1 | tee '$run/api.log'"
+  # The API signs in with the host Chromium (the environment beats --env-file); cli keeps the browser service.
+  window api "cd '$ROOT/apps/server' && BROWSER_WS_URL=ws://127.0.0.1:$SIGNIN_PORT/ node --env-file='$STATE/env' src/server.ts 2>&1 | tee '$run/api.log'"
   window fake-upstream "node '$SKILL/fake-upstream.ts' $UPSTREAM_PORT 2>&1 | tee '$run/fake-upstream.log'"
+  window fake-cookie-site "node '$SKILL/fake-cookie-site.ts' $COOKIE_PORT 2>&1 | tee '$run/fake-cookie-site.log'"
+  window signin-browser "cd '$ROOT/apps/server' && node -e \"import('playwright-core').then(({ chromium }) => chromium.launchServer({ host: '127.0.0.1', port: $SIGNIN_PORT, wsPath: '/' })).then((s) => console.log('sign-in browser on', s.wsEndpoint()))\" 2>&1 | tee '$run/signin-browser.log'"
   window worker "cd '$ROOT/apps/server' && node --env-file='$STATE/env' src/worker.ts 2>&1 | tee '$run/worker.log'"
   window web "cd '$ROOT/apps/web' && PORT=$API_PORT pnpm exec vite --host 127.0.0.1 --port $WEB_PORT --strictPort 2>&1 | tee '$run/web.log'"
   # Linux (CI and dev machines): Ubuntu's AppArmor blocks Chromium's user-namespace sandbox, so run unsandboxed as Playwright does. It only loads this instance's loopback pages.
@@ -93,7 +103,9 @@ EOF
   wait_for web "http://127.0.0.1:$WEB_PORT/"
   wait_for chromium "http://127.0.0.1:$CDP_PORT/json/version"
   wait_for fake-upstream "http://127.0.0.1:$UPSTREAM_PORT/health"
-  echo "up: $NAME. api :$API_PORT, web :$WEB_PORT, chromium CDP :$CDP_PORT, postgres :$PG_PORT, redis :$REDIS_PORT, browser service :$BROWSER_PORT, fake upstream :$UPSTREAM_PORT"
+  wait_for fake-cookie-site "http://127.0.0.1:$COOKIE_PORT/login"
+  wait_port signin-browser "$SIGNIN_PORT"
+  echo "up: $NAME. api :$API_PORT, web :$WEB_PORT, chromium CDP :$CDP_PORT, postgres :$PG_PORT, redis :$REDIS_PORT, browser service :$BROWSER_PORT, fake upstream :$UPSTREAM_PORT, fake cookie site :$COOKIE_PORT, sign-in browser :$SIGNIN_PORT"
   echo "evidence: $run"
 }
 
@@ -122,6 +134,8 @@ doctor() {
   check "web proxies /v1 to this api" "curl -fsS http://127.0.0.1:$WEB_PORT/v1/connectors | grep -q connectors"
   check "chromium CDP :$CDP_PORT owned by this instance" "owned $CDP_PORT"
   check "fake upstream :$UPSTREAM_PORT owned by this instance" "owned $UPSTREAM_PORT && curl -fsS http://127.0.0.1:$UPSTREAM_PORT/health"
+  check "fake cookie site :$COOKIE_PORT owned by this instance" "owned $COOKIE_PORT && curl -fsS http://127.0.0.1:$COOKIE_PORT/login"
+  check "sign-in browser :$SIGNIN_PORT owned by this instance" "owned $SIGNIN_PORT"
   # A window closes when its process exits (tmux's default remain-on-exit off), so the window existing means the worker is alive.
   check "worker running and listening" "tmux list-windows -t '$T' -F '#{window_name}' | grep -qx worker && grep -q 'worker listening' \"\$(run_dir)/worker.log\""
   local built; built=$(cat "$STATE/build" 2>/dev/null || echo none)
@@ -164,7 +178,7 @@ bru() {
   docker exec "$PROJECT-redis-1" sh -c "redis-cli --scan --pattern 'ratelimit:*' | xargs -r redis-cli del" >/dev/null
   # developer sandbox: bruno/connections seeds rows as the owner role through docker exec (child_process).
   # --disable-cookies: requests send their cookies by hand, as a browser would; the jar would add stale ones.
-  "${BRU[@]}" run "${1:-.}" -r --sandbox developer --disable-cookies --env verify --env-var "baseUrl=http://127.0.0.1:$API_PORT" --env-var "pgContainer=$PROJECT-postgres-1" --env-var "upstream=http://127.0.0.1:$UPSTREAM_PORT" \
+  "${BRU[@]}" run "${1:-.}" -r --sandbox developer --disable-cookies --env verify --env-var "baseUrl=http://127.0.0.1:$API_PORT" --env-var "pgContainer=$PROJECT-postgres-1" --env-var "upstream=http://127.0.0.1:$UPSTREAM_PORT" --env-var "cookieSite=http://127.0.0.1:$COOKIE_PORT" \
     --reporter-json "$run/bruno-${tag:-all}.json" --reporter-junit "$run/bruno-${tag:-all}.xml" 2>&1 | grep -v -e 'Progress: ' -e '^Packages: ' | tee "$run/bruno-${tag:-all}.log"
   return "${PIPESTATUS[0]}"
 }
