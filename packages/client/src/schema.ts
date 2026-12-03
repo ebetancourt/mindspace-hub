@@ -874,7 +874,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                    scopes: ("gmail:read" | "gmail:write" | "calendar:read" | "calendar:write" | "drive:read" | "drive:write" | "todoist:read" | "todoist:write" | "todoist:delete")[];
+                    scopes: ("gmail:read" | "gmail:write" | "calendar:read" | "calendar:write" | "drive:read" | "drive:write" | "todoist:read" | "todoist:write" | "todoist:delete" | "karakeep:read")[];
                     connectionIds?: string[];
                     /** Format: date-time */
                     expiresAt?: string;
@@ -1587,11 +1587,48 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Default Response */
-            200: {
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                    };
+                };
             };
         };
     };

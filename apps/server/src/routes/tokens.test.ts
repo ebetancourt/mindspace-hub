@@ -2,6 +2,7 @@
 // role, with Redis for the failed-lookup limit. Connections are seeded as the
 // owner (no route creates them yet). Needs DATABASE_URL, MIGRATION_DATABASE_URL
 // and REDIS_URL (docker compose up -d && pnpm db:migrate).
+import { connectors } from '@mindspace-hub/connectors'
 import { createDb, schema } from '@mindspace-hub/db'
 import { eq, inArray } from 'drizzle-orm'
 import { Redis } from 'ioredis'
@@ -15,6 +16,8 @@ const redisUrl = process.env.REDIS_URL
 const run = `${Date.now()}`
 // Rate-limit windows outlive a run, so each run uses its own IPs.
 const ip = (n: number) => `10.${(Date.now() / 1000) & 255}.${n}.${Math.floor(Math.random() * 250)}`
+
+const catalogueScopes = connectors.flatMap((c) => Object.keys(c.scopes)).length
 
 describe.skipIf(!url || !ownerUrl || !redisUrl)('API tokens', { timeout: 60_000 }, () => {
   const db = createDb(url!)
@@ -184,7 +187,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('API tokens', { timeout: 60_000 
     expect((await create('a', { name: 'x', scopes: ['admin:everything'] })).statusCode).toBe(400)
     expect((await create('a', { name: 'x', scopes: [] })).statusCode).toBe(400)
     expect((await create('a', { name: ' ', scopes: ['gmail:read'] })).statusCode).toBe(400)
-    expect((await create('a', { name: 'x', scopes: Array(10).fill('gmail:read') })).statusCode).toBe(400) // more than the catalogue has
+    expect((await create('a', { name: 'x', scopes: Array(catalogueScopes + 1).fill('gmail:read') })).statusCode).toBe(400) // more than the catalogue has
   })
 
   test('failed lookups are rate-limited per IP: 10 a minute', async () => {

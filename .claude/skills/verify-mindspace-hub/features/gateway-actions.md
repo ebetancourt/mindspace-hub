@@ -30,7 +30,7 @@ The folder is self-contained. `01`–`03` sign up a fresh account and create a t
 - `unknown-route.bru`: expects 404
 - `missing-token.bru`: no token and a bad connection id, expects **401** (auth runs before validation)
 
-It should report 11 requests and 11 tests passing. The `verify` environment provides a fixed UUID, `googleConnectionId`.
+It should report 12 requests and 12 tests passing. The `verify` environment provides a fixed UUID, `googleConnectionId`.
 
 The **501** past the connection lookup, and the allowlist's 404, need a real connection, which no route creates yet (#7, #8). `apps/server/src/routes/tokens.test.ts` seeds connections as the owner and proves both (see [api-tokens.md](api-tokens.md)).
 
