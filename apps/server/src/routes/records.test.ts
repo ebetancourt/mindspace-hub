@@ -71,6 +71,11 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('records API', { timeout: 60_000
     const second = (await get(a.token, `${path}?limit=2&cursor=${first.cursor}`)).json()
     expect(second).toMatchObject({ records: [{ externalId: 'm3', data: { id: 'm3' }, deletedAt: null }], hasMore: false })
 
+    // The database's clock, between the two syncs, to the millisecond.
+    const pause = () => new Promise((r) => setTimeout(r, 5))
+    await pause()
+    const [{ mid }] = (await owner.execute(sql`select to_char(clock_timestamp() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as mid`)) as unknown as [{ mid: string }]
+    await pause()
     await save(a, a.google, 'gmail', [{ externalId: 'm1', data: {}, deleted: true }, { externalId: 'm4', data: { id: 'm4' } }])
     const later = (await get(a.token, `${path}?cursor=${second.cursor}`)).json()
     expect(ids(later)).toEqual(['-m1', 'm4'])
@@ -80,9 +85,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('records API', { timeout: 60_000
     await save(a, a.google, 'gmail', [{ externalId: 'm1', data: {}, deleted: true }]) // the provider repeats a delete
     expect((await get(a.token, `${path}?cursor=${later.cursor}`)).json().records).toEqual([])
 
-    const since = (await get(a.token, `${path}?updatedSince=${later.records[0].updatedAt}`)).json()
-    expect(ids(since)).toContain('m4')
-    expect(ids(since)).not.toContain('m2')
+    expect(ids((await get(a.token, `${path}?updatedSince=${mid}`)).json())).toEqual(['-m1', 'm4'])
     const crafted = (c: unknown) => Buffer.from(JSON.stringify(c)).toString('base64url')
     for (const bad of ['nope', crafted(['99999999999999999999', 'x']), crafted(['1', 'a\u0000b']), crafted([1, 'x'])]) {
       expect((await get(a.token, `${path}?cursor=${bad}`)).json()).toEqual({ error: 'invalid_cursor' })

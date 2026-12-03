@@ -225,7 +225,7 @@ export function validateConnector(c: Connector): string[] {
   }
   for (const [name, s] of Object.entries(c.streams ?? {})) {
     if (!ID.test(name)) at(`stream ${name}: name must match ${ID}`)
-    if (!(s.scope in c.scopes)) at(`stream ${name} uses undeclared scope "${s.scope}"`)
+    if (!Object.hasOwn(c.scopes, s.scope)) at(`stream ${name} uses undeclared scope "${s.scope}"`)
     if (!(everyMs(s.every) >= 60_000)) at(`stream ${name}: every must be like '15m' and at least a minute`)
   }
   if (c.instance) errors.push(...validateInstance(c).map((e) => `${c.id}: ${e}`))

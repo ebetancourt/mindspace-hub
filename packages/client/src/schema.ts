@@ -522,7 +522,7 @@ export interface paths {
         };
         /**
          * A connection's synced records of one stream, oldest change first
-         * @description Requires the stream's read scope (e.g. `gmail:read`). Records come in the order they last changed, deletions (tombstones) included. Pass `cursor` from the previous page to continue. It is returned on the last page too, so keep it to fetch only what changes later. `updatedSince` starts from a time instead.
+         * @description Requires the stream's read scope (e.g. `gmail:read`). Records come in the order they last changed, deletions (tombstones) included. Pass `cursor` from the previous page to continue. It is returned on the last page too, so keep it to fetch only what changes later. `updatedSince` starts from a time instead; it may repeat a record whose `updatedAt` you pass back (times are returned to the millisecond), while `cursor` resumes exactly.
          */
         get: operations["listRecords"];
         put?: never;
