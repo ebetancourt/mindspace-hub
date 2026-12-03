@@ -147,7 +147,11 @@ export async function startSignIn(o: SignInOptions): Promise<SignIn> {
       case 'wheel':
         return page.mouse.wheel(m.dx, m.dy)
       case 'key':
-        return page.keyboard[m.action](m.key)
+        // Playwright knows the US layout only: a character outside it (é, ß, Cyrillic) is typed as text.
+        return page.keyboard[m.action](m.key).catch((e: Error) => {
+          if (!/Unknown key/.test(e.message) || [...m.key].length !== 1) throw e
+          if (m.action === 'down') return page.keyboard.insertText(m.key)
+        })
       case 'text':
         return page.keyboard.insertText(m.text)
       case 'cancel':
@@ -175,7 +179,8 @@ export async function startSignIn(o: SignInOptions): Promise<SignIn> {
   // In order: a click is move, down, up, and a password is its keys one after another.
   let queue = Promise.resolve()
   return {
-    input: (m) => (queue = queue.then(() => input(m)).catch(() => {})),
+    // Cancel skips the line: it must work while "Sign in for me" is still filling.
+    input: (m) => (m.type === 'cancel' ? input(m).catch(() => {}) : (queue = queue.then(() => input(m)).catch(() => {}))),
     done,
     close: async () => (fail(new Error('cancelled')), close()),
   }

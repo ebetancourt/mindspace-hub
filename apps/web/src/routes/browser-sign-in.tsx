@@ -12,6 +12,7 @@ const errors = (name: string): Record<string, string> => ({
   expired: 'The sign-in took longer than 10 minutes. Start again.',
   identify_failed: `You signed in, but Mindspace Hub couldn't tell which ${name} account it is. Try again.`,
   browser_unavailable: "The sign-in browser isn't available right now. Try again in a few minutes.",
+  too_many: 'You already have two sign-ins open. Finish or cancel one, then start again.',
 })
 const INTERRUPTED = 'The sign-in was interrupted. Start again.'
 
@@ -57,7 +58,7 @@ export function BrowserSignInRoute({ state, serviceName, formFields, onDone }: {
     return () => (clearTimeout(opening), socket?.close())
   }, [state])
 
-  const send = (m: SignInInput | { type: 'cancel' } | { type: 'form'; fields: Record<string, string>; remember: boolean }) =>
+  const send = (m: SignInInput | { type: 'form'; fields: Record<string, string>; remember: boolean }) =>
     ws.current?.readyState === WebSocket.OPEN && ws.current.send(JSON.stringify(m))
 
   return (
@@ -68,7 +69,8 @@ export function BrowserSignInRoute({ state, serviceName, formFields, onDone }: {
       frame={frame}
       viewport={VIEWPORT}
       onInput={send}
-      onCancel={() => (status === 'failed' || !send({ type: 'cancel' }) ? onDone() : undefined)}
+      // Leaving unmounts this route, which closes the socket: the server closes the browser, even mid-opening.
+      onCancel={onDone}
       formFields={formFields}
       onSignInForMe={(fields, remember) => send({ type: 'form', fields, remember })}
       user={user}

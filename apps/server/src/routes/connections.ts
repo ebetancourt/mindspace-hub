@@ -254,6 +254,11 @@ export async function connectionRoutes(app: App, deps: Deps) {
   // In: the JSON `Input` messages (sign-in.ts). Only the session and workspace that started it may open it, from
   // this app's own origin (a page on another site could otherwise open it with the person's cookie).
   const signIns = new WeakMap<FastifyRequest, PendingSignIn>()
+  // Each open sign-in holds a browser on the shared service for up to 10 minutes.
+  // ponytail: per API process; count in Redis when the API runs more than one.
+  const openSignIns = new Map<string, number>()
+  const MAX_PER_USER = 2
+  const MAX_TOTAL = 20
   app.route({
     method: 'GET',
     url: '/v1/connections/sign-in/:state',
@@ -278,18 +283,31 @@ export async function connectionRoutes(app: App, deps: Deps) {
       const open = () => socket.readyState === socket.OPEN
       const send = (m: object) => open() && socket.send(JSON.stringify(m))
       const fail = (error: string) => (send({ type: 'error', error }), socket.close(1000))
+      const mine = openSignIns.get(pending.userId) ?? 0
+      const total = [...openSignIns.values()].reduce((a, b) => a + b, 0)
+      if (mine >= MAX_PER_USER || total >= MAX_TOTAL) return fail(mine >= MAX_PER_USER ? 'too_many' : 'browser_unavailable')
+      openSignIns.set(pending.userId, mine + 1)
+      // Freed when the browser has closed, not when the socket does: a close handshake can take a while.
+      const release = () => {
+        const left = (openSignIns.get(pending.userId) ?? 1) - 1
+        if (left) openSignIns.set(pending.userId, left)
+        else openSignIns.delete(pending.userId)
+      }
       let run: SignIn
       try {
         run = await startSignIn({
           browserWsUrl,
           auth: sessionAuthFor(connector.auth as Extract<Connector['auth'], { kind: 'session' }>, pending.baseUrl),
-          onFrame: (jpeg) => open() && socket.send(jpeg),
+          // A client that doesn't keep up misses frames instead of growing this process's buffer; the next frame repaints.
+          onFrame: (jpeg) => open() && socket.bufferedAmount < 1 << 20 && socket.send(jpeg),
           onStatus: (status) => send({ type: 'status', status }),
         })
       } catch (e) {
+        release()
         req.log.error({ err: e, connector: connector.id }, 'sign-in browser failed to start')
         return fail('browser_unavailable')
       }
+      run.done.then(release, release)
       // Never logged: input may be a password.
       socket.on('message', (data: Buffer, binary: boolean) => {
         if (binary) return
@@ -320,7 +338,7 @@ export async function connectionRoutes(app: App, deps: Deps) {
         send({ type: 'connected', connection: view(row) })
         socket.close(1000)
       } catch (e) {
-        req.log.warn({ err: e, connector: connector.id }, 'identify failed')
+        req.log.warn({ err: e, connector: connector.id }, 'sign-in identify or save failed')
         fail('identify_failed')
       }
     },
