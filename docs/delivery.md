@@ -84,6 +84,7 @@ Each finding should have a file and line, a severity (`important`, `nit`), and t
   - the owner's go-ahead (given per stack, or as a standing approval for a wave)
 - **Bottom-up, with merge commits:** merge layer 1 into `main`. Head branches auto-delete on merge, so GitHub retargets layer 2 to `main`. Then merge layer 2, and so on.
 - **When `main` moves under an open stack:** from the top branch, run `git rebase --update-refs origin/main`. Conflicts in `packages/client/*` are expected when parallel lanes change routes: take either side, then re-run `pnpm gen`. Re-run the step 2 gate, push each layer with `--force-with-lease`, and re-verify any layer whose behaviour could change.
+- **When parallel lanes conflict with each other:** the parent rebases them into one linear stack (a merge train), regenerates the client per layer, re-runs the full gate on the top layer and on each lane's bottom layer, then merges bottom-up as CI passes.
 - **After each merge:** tick the issue's box in the build plan (move it to Done when its wave completes). Start any wave whose dependencies have now all merged.
 
 ## 7. Close the lane
