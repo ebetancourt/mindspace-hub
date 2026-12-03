@@ -5,8 +5,10 @@ import Fastify, { type FastifyServerOptions } from 'fastify'
 import { jsonSchemaTransform, serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod'
 import { connectors } from '@mindspace-hub/connectors'
 import { validateConnector } from '@mindspace-hub/sdk'
+import type { Queue } from 'bullmq'
 import type { Redis } from 'ioredis'
 import type { Env } from './env.ts'
+import type { SyncJob } from './jobs/sync.ts'
 import type { Secrets } from './services/secrets.ts'
 import { authRoutes, csrfProtection } from './routes/auth.ts'
 import { connectionRoutes } from './routes/connections.ts'
@@ -21,6 +23,9 @@ export type Deps = {
   /** Rate-limit counts, OAuth connect state and stored idempotent responses, shared by every API instance. */
   redis: Redis
   secrets: Secrets
+  /** Where connect, disconnect and Sync now put sync jobs. Default: the `sync` queue on `redis`.
+   * Tests pass their own, so a running worker never picks up their jobs. */
+  syncQueue?: Queue<SyncJob>
   env: Pick<Env, 'PUBLIC_URL' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET' | 'BROWSER_WS_URL'>
 }
 

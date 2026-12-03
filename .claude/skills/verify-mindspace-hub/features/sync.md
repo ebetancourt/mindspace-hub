@@ -29,11 +29,11 @@ The drive is [drives/sync.py](drives/sync.py). It shows the empty page, connects
 
 `bruno/sync/` connects Todoist through the fake consent page, waits for the first runs (`sync-runs`), clicks Sync now (202), waits for the second runs and checks the cursor and tombstone in Postgres, then the refusals: 409 for a paused connection, 400 for Karakeep, 404 for another workspace's connection (both routes) and 401 signed out.
 
-`apps/server/src/jobs/sync.test.ts` proves the cursor persisting across runs (and pages committing with their records), tombstones, a failure writing a failed run and `last_error` and keeping the last good cursor, the worker refusing a job whose workspace doesn't own the connection, skipping a paused connection or a running stream, one scheduler per stream upserted on reconnect and removed on disconnect, and the routes. `packages/connectors/src/streams.test.ts` runs each stream against the fake upstream: full sync, incremental, an expired cursor, and an upstream failure.
+`apps/server/src/jobs/sync.test.ts` proves the cursor persisting across runs (and pages committing with their records), tombstones, a failure writing a failed run and `last_error` and keeping the last good cursor, the worker refusing a job whose workspace doesn't own the connection, skipping a paused connection or a running stream, one scheduler per stream upserted on reconnect and removed on disconnect, and the routes (Sync now's jobs, and a second click deduplicated). `connect.test.ts` checks that an OAuth connect schedules Google's three streams. `packages/connectors/src/streams.test.ts` runs each stream against the fake upstream: full sync, incremental, an expired cursor, and an upstream failure.
 
 ## Gotchas
 
 - The worker doesn't reload: after changing a connector or `jobs/sync.ts`, `down` then `up`.
-- `pnpm test` against a verify instance adds jobs to its queue (connect tests schedule their connections), and its worker runs them; they fail harmlessly once the test's fake upstream has stopped, or are refused once the test has deleted its workspace.
+- Server tests pass `Deps.syncQueue` a queue of their own (`testQueue()` in `apps/server/src/testing.ts`). With the default `sync` queue, a verify instance's worker (another `SECRETS_KEY`) would run their connections' jobs and mark them `error` mid-test.
 - A run left `running` by a crashed worker shows as Running until it is an hour old, when a new run may start.
 - Real providers are `verified-unreachable` here: Gmail, Calendar and Drive need a Google account with the restricted scopes, Todoist a real account (owner checklist in the PR).

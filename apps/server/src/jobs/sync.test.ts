@@ -4,14 +4,13 @@
 import { randomBytes } from 'node:crypto'
 import { createDb, schema } from '@mindspace-hub/db'
 import { apiKey, type Connector, defineConnector, type Stream, stream, z } from '@mindspace-hub/sdk'
-import { Queue } from 'bullmq'
-import { and, eq, inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { Redis } from 'ioredis'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { buildApp, type App } from '../app.ts'
 import { createSecrets } from '../services/secrets.ts'
-import { signedInAccount } from '../testing.ts'
-import { RefusedJob, runSync, scheduleSync, schedulerId, type SyncJob, unscheduleSync } from './sync.ts'
+import { signedInAccount, testQueue } from '../testing.ts'
+import { RefusedJob, runSync, scheduleSync, schedulerId, unscheduleSync } from './sync.ts'
 
 const url = process.env.DATABASE_URL
 const ownerUrl = process.env.MIGRATION_DATABASE_URL
@@ -136,7 +135,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('sync', () => {
   })
 
   test('connect schedules one job scheduler per stream, and disconnect removes them', async () => {
-    const queue = new Queue<SyncJob>(`sync-test-${randomBytes(4).toString('hex')}`, { connection: redis })
+    const queue = testQueue(redis)
     try {
       await scheduleSync(queue, testConnector, 'ws', 'conn')
       await scheduleSync(queue, testConnector, 'ws', 'conn') // reconnect: same scheduler
@@ -146,21 +145,24 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('sync', () => {
       await unscheduleSync(queue, testConnector, 'conn')
       expect(await queue.getJobSchedulersCount()).toBe(0)
     } finally {
-      await queue.obliterate({ force: true })
-      await queue.close()
+      await queue.drop()
     }
   })
 
   describe('routes', () => {
     let app: App
+    const syncQueue = testQueue(redis)
     const csrf = 'csrf-token'
     const call = (method: 'GET' | 'POST', path: string, session?: string) =>
       app.inject({ method, url: path, headers: { 'x-csrf-token': csrf }, cookies: { msh_csrf: csrf, ...(session && { msh_session: session }) } })
 
     beforeAll(async () => {
-      app = await buildApp({}, { db, redis, secrets, env: { PUBLIC_URL: 'http://localhost:5173', MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } })
+      app = await buildApp({}, { db, redis, secrets, syncQueue, env: { PUBLIC_URL: 'http://localhost:5173', MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } })
     })
-    afterAll(() => app.close())
+    afterAll(async () => {
+      await app.close()
+      await syncQueue.drop()
+    })
 
     /** A workspace with one connection of a registry connector. */
     async function seeded(connectorId: string, status: 'active' | 'needs_reconnect' = 'active') {
@@ -199,8 +201,13 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('sync', () => {
       expect((await call('POST', `/v1/connections/${broken.id}/sync`, broken.session)).json()).toEqual({ error: 'needs_reconnect' })
       const karakeep = await seeded('karakeep')
       expect((await call('POST', `/v1/connections/${karakeep.id}/sync`, karakeep.session)).json()).toEqual({ error: 'no_streams' })
-      // Leave nothing for a running worker to pick up.
-      await owner.delete(schema.connections).where(and(eq(schema.connections.id, a.id), eq(schema.connections.workspaceId, a.workspaceId)))
+      expect((await syncQueue.getJobs(['waiting'])).map((j) => j.data).sort((x, y) => x.stream.localeCompare(y.stream))).toEqual([
+        { workspaceId: a.workspaceId, connectionId: a.id, stream: 'projects' },
+        { workspaceId: a.workspaceId, connectionId: a.id, stream: 'tasks' },
+      ])
+      // A second click while those still wait adds nothing.
+      expect((await call('POST', `/v1/connections/${a.id}/sync`, a.session)).statusCode).toBe(202)
+      expect(await syncQueue.getJobCountByTypes('waiting')).toBe(2)
     })
   })
 })

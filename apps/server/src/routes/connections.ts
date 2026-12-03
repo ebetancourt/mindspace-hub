@@ -89,7 +89,7 @@ export async function connectionRoutes(app: App, deps: Deps) {
     })
     // After the commit, so the first run finds the connection. A reconnect upserts the same schedulers.
     // A failure here leaves the account connected; connecting it again schedules it.
-    await scheduleSync(syncQueue(deps.redis), connector, workspaceId, row.id).catch((err) => app.log.error({ err, connectionId: row.id }, 'scheduling sync failed'))
+    await scheduleSync(syncQueue(deps), connector, workspaceId, row.id).catch((err) => app.log.error({ err, connectionId: row.id }, 'scheduling sync failed'))
     return row
   }
 
@@ -284,7 +284,7 @@ export async function connectionRoutes(app: App, deps: Deps) {
       if (!row) return reply.code(404).send({ error: 'not_found' })
       // A scheduler left behind by a failure here is dropped by the worker on its next run (the job is refused).
       const connector = connectorById(row.connectorId)
-      if (connector) await unscheduleSync(syncQueue(deps.redis), connector, row.id).catch((err) => req.log.error({ err, connectionId: row.id }, 'unscheduling sync failed'))
+      if (connector) await unscheduleSync(syncQueue(deps), connector, row.id).catch((err) => req.log.error({ err, connectionId: row.id }, 'unscheduling sync failed'))
       return reply.code(204).send(null)
     },
   )

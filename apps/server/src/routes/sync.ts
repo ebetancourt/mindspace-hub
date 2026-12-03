@@ -82,7 +82,7 @@ export async function syncRoutes(app: App, deps: Deps) {
       const connector = connectorById(conn.connectorId)
       if (!connector?.streams) return reply.code(400).send({ error: 'no_streams' })
       if (conn.status === 'needs_reconnect' || conn.status === 'disabled') return reply.code(409).send({ error: conn.status })
-      return reply.code(202).send({ streams: await syncNow(syncQueue(deps.redis), connector, me.workspace.id, conn.id) })
+      return reply.code(202).send({ streams: await syncNow(syncQueue(deps), connector, me.workspace.id, conn.id) })
     },
   )
 }

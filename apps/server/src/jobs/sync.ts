@@ -147,8 +147,9 @@ async function startRun(db: Db, { workspaceId, connectionId, stream }: SyncJob) 
 }
 
 const queues = new WeakMap<Redis, Queue<SyncJob>>()
-/** The API's handle on the sync queue, made on first use (spec generation has no Redis). */
-export function syncQueue(redis: Redis): Queue<SyncJob> {
+/** The API's handle on the sync queue: deps.syncQueue, or one made on first use (spec generation has no Redis). */
+export function syncQueue({ redis, syncQueue }: { redis: Redis; syncQueue?: Queue<SyncJob> }): Queue<SyncJob> {
+  if (syncQueue) return syncQueue
   let q = queues.get(redis)
   if (!q) queues.set(redis, (q = new Queue<SyncJob>(SYNC_QUEUE, { connection: redis })))
   return q

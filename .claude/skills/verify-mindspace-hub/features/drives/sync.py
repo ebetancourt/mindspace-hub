@@ -6,9 +6,8 @@ CARDS = "[...document.querySelectorAll('main [data-slot=card]')].map(c => c.quer
 
 
 def rows(name):
-    """The run table of one connection's card, as 'Data Status Records' strings."""
-    return js(f"""[...document.querySelectorAll('table[aria-label="Recent syncs of {name}"] tbody tr')]
-      .map(r => [...r.cells].slice(0, 3).map(c => c.textContent).join(' '))""")
+    """A JS expression: the run table of one connection's card, as 'Data Status Records' strings, newest first."""
+    return f"""[...document.querySelectorAll('table[aria-label="Recent syncs of {name}"] tbody tr')].map(r => [...r.cells].slice(0, 3).map(c => c.textContent).join(' '))"""
 
 
 def wait_sql(sql, want, timeout=30):
@@ -58,8 +57,7 @@ assert psql(f"select string_agg(external_id, ',' order by external_id) from reco
 
 open_app("/activity")
 until(CARDS, ["Todoist Healthy"], 15)
-until(f"""[...document.querySelectorAll('table[aria-label="Recent syncs of Todoist (ada@todoist.example)"] tbody tr')].length""", 2, 15)
-assert sorted(rows("Todoist (ada@todoist.example)")) == ["Projects Done 3", "Tasks Done 3"], rows("Todoist (ada@todoist.example)")
+until(f"{rows('Todoist (ada@todoist.example)')}.sort().join()", "Projects Done 3,Tasks Done 3", 15)
 shot("sync-healthy")
 
 # Sync now: the next run starts from the saved cursor, adds one task and deletes another.
@@ -68,8 +66,8 @@ until("[...document.querySelectorAll('[data-sonner-toast]')].map(t => t.textCont
 wait_sql(f"select count(*) filter (where status = 'ok') from sync_runs where connection_id = '{todoist}'", "4")
 assert psql(f"select string_agg(stream || ':' || (cursor->>'syncToken'), ',' order by stream) from sync_state where connection_id = '{todoist}'") == "projects:st-2,tasks:st-2"
 assert psql(f"select string_agg(external_id || ':' || (deleted_at is not null), ',' order by external_id) from records where connection_id = '{todoist}' and stream = 'tasks'") == "t1:true,t2:false,t3:false,t4:false"
-until(f"""[...document.querySelectorAll('table[aria-label="Recent syncs of Todoist (ada@todoist.example)"] tbody tr')].length""", 4, 15)
-assert rows("Todoist (ada@todoist.example)")[:2] in (["Tasks Done 2", "Projects Done 2"], ["Projects Done 2", "Tasks Done 2"]), rows("Todoist (ada@todoist.example)")
+# The page polls every 5 seconds, so it may first show the new runs as Running.
+until(f"{rows('Todoist (ada@todoist.example)')}.map(r => r.split(' ').slice(1).join(' ')).join()", "Done 2,Done 2,Done 3,Done 3", 15)
 shot("sync-after-sync-now")
 
 # Google: three streams. A healthy account, then one whose upstream fails every sync.

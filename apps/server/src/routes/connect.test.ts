@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vit
 import { fakeAccountId, startFakeUpstream } from '../../../../.claude/skills/verify-mindspace-hub/fake-upstream.ts'
 import type { App } from '../app.ts'
 import { createSecrets } from '../services/secrets.ts'
-import { signedInAccount } from '../testing.ts'
+import { signedInAccount, testQueue } from '../testing.ts'
 
 const url = process.env.DATABASE_URL
 const ownerUrl = process.env.MIGRATION_DATABASE_URL
@@ -59,6 +59,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connect', { timeout: 30_000 }, 
     return res.headers.location
   }
 
+  const syncQueue = testQueue(redis)
   const rows = () => owner.select().from(schema.connections).where(eq(schema.connections.workspaceId, me.workspaceId))
 
   beforeAll(async () => {
@@ -74,7 +75,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connect', { timeout: 30_000 }, 
     process.env.MINDSPACE_SSRF_ALLOW = '127.0.0.0/8,::1/128' // the fake upstream is on loopback
     // The registry reads the URL overrides at import, so import after setting them.
     const { buildApp } = await import('../app.ts')
-    app = await buildApp({}, { db, redis, secrets, env: { PUBLIC_URL, MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } })
+    app = await buildApp({}, { db, redis, secrets, syncQueue, env: { PUBLIC_URL, MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } })
     me = await signedInAccount(owner, 'connect')
   })
 
@@ -84,6 +85,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connect', { timeout: 30_000 }, 
   afterAll(async () => {
     await owner.delete(schema.workspaces).where(eq(schema.workspaces.id, me.workspaceId))
     await app.close()
+    await syncQueue.drop()
     await fake.close()
     await db.$client.end()
     await owner.$client.end()
@@ -126,6 +128,9 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connect', { timeout: 30_000 }, 
     expect(cred!.ciphertext).not.toMatch(/rt-ada/)
     expect(secrets.decrypt(cred!)).toEqual({ accessToken: expect.stringMatching(/^at-/), refreshToken: 'rt-ada@example.com' })
     expect(cred!.expiresAt!.getTime()).toBeGreaterThan(Date.now() + 3500_000)
+    // Sync is scheduled: one job scheduler per Google stream (features/sync.md).
+    const scheduled = (await syncQueue.getJobSchedulers()).map((s) => s.key)
+    expect(scheduled.sort()).toEqual(['calendar', 'drive', 'gmail'].map((stream) => `${ada.id}:${stream}`)) // schedulerId(); importing jobs/sync.ts here would load the registry too early
 
     expect(await connect('google', 'bob@example.com')).toBe('/?connected=google')
     expect((await rows()).map((r) => r.displayName).sort()).toEqual(['ada@example.com', 'bob@example.com'])
