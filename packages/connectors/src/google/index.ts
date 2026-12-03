@@ -21,7 +21,8 @@ export default defineConnector({
     authorizeParams: { access_type: 'offline', prompt: 'consent select_account' },
   }),
   // Every URL is relative, so MINDSPACE_GOOGLE_BASE_URL can point the connector at a fake upstream.
-  // www.googleapis.com serves Gmail, Calendar and Drive alike under their service paths.
+  // www.googleapis.com serves Gmail, Calendar and Drive alike under their service paths (Gmail's reference
+  // uses gmail.googleapis.com; www.googleapis.com/gmail/v1 routes to the same API).
   baseUrl: 'https://www.googleapis.com',
   identify: async (ctx) => {
     const me = await ctx.json<{ sub: string; email: string }>('/oauth2/v3/userinfo')
