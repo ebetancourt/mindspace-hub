@@ -63,6 +63,21 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connections API', () => {
     expect((await call('DELETE', `/v1/connections/${ws.a.conn}`, undefined, undefined, { confirm: 'true' })).statusCode).toBe(401)
   })
 
+  test('a valid API token is refused: these routes take the web session only, like token management', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/v1/tokens',
+      headers: { 'x-csrf-token': csrf },
+      cookies: { msh_csrf: csrf, msh_session: ws.a.session },
+      payload: { name: 'agent', scopes: ['gmail:read'] },
+    })
+    expect(created.statusCode).toBe(201)
+    const bearer = { authorization: `Bearer ${created.json().secret}` }
+    expect((await call('GET', '/v1/connections', ws.a.session, undefined, bearer)).statusCode).toBe(401)
+    expect((await call('PATCH', `/v1/connections/${ws.a.conn}`, ws.a.session, { label: 'x' }, bearer)).statusCode).toBe(401)
+    expect((await call('DELETE', `/v1/connections/${ws.a.conn}`, ws.a.session, undefined, { ...bearer, confirm: 'true' })).statusCode).toBe(401)
+  })
+
   test('a workspace lists only its own connections, with no secrets', async () => {
     const res = await call('GET', '/v1/connections', ws.a.session)
     expect(res.statusCode).toBe(200)

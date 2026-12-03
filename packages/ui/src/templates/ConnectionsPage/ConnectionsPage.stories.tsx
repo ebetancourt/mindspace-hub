@@ -66,10 +66,6 @@ export const Paused: Story = {
 
 export const Empty: Story = {}
 
-export const Paused: Story = {
-  args: { connections: [{ ...google, status: 'disabled', detail: 'Paused by you.' }] },
-}
-
 export const Loading: Story = { args: { loading: true } }
 
 export const LoadFailed: Story = { args: { error: 'Connections could not be loaded. Reload the page to try again.' } }
