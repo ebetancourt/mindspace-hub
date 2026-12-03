@@ -3,7 +3,7 @@
 // reads and writes Postgres under RLS. They never call each other.
 import { connectorById } from '@mindspace-hub/connectors'
 import { type Db, schema, type Tx, withTenant } from '@mindspace-hub/db'
-import { type Connector, everyMs } from '@mindspace-hub/sdk'
+import { type Connector, everyMs, type SyncRecord } from '@mindspace-hub/sdk'
 import { type Job, Queue } from 'bullmq'
 import { and, eq, gt, lt, sql } from 'drizzle-orm'
 import type { Redis } from 'ioredis'
@@ -85,21 +85,7 @@ export async function runSync(deps: SyncDeps, job: Pick<Job<SyncJob>, 'data'>): 
       const result = await stream.run(ctx, cursor)
       cursor = result.cursor ?? null
       await tenant(async (tx) => {
-        for (const r of result.records) {
-          const deletedAt = r.deleted ? new Date() : null
-          await tx
-            .insert(schema.records)
-            .values({ connectionId, workspaceId, stream: streamName, externalId: r.externalId, data: r.data ?? {}, deletedAt })
-            // A tombstone keeps the record's last data.
-            .onConflictDoUpdate({
-              target: [schema.records.connectionId, schema.records.stream, schema.records.externalId],
-              set: r.deleted ? { deletedAt } : { data: r.data ?? {}, deletedAt: null, updatedAt: new Date() },
-            })
-        }
-        await tx
-          .insert(schema.syncState)
-          .values({ connectionId, workspaceId, stream: streamName, cursor })
-          .onConflictDoUpdate({ target: [schema.syncState.connectionId, schema.syncState.stream], set: { cursor, updatedAt: new Date() } })
+        await savePage(tx, { connectionId, workspaceId, stream: streamName }, result.records, cursor)
         await tx.update(schema.syncRuns).set({ recordCount: sql`${schema.syncRuns.recordCount} + ${result.records.length}` }).where(eq(schema.syncRuns.id, run.id))
       })
       records += result.records.length
@@ -147,7 +133,42 @@ export async function runSync(deps: SyncDeps, job: Pick<Job<SyncJob>, 'data'>): 
 }
 
 /** A job the worker will never run: its workspace doesn't own the connection, or the stream is gone. */
+/** One page in one transaction: its records (deletes as tombstones) and the cursor that follows them. */
+export async function savePage(tx: Tx, { connectionId, workspaceId, stream }: { connectionId: string; workspaceId: string; stream: string }, records: SyncRecord[], cursor: unknown) {
+  await lockRecords(tx, connectionId, stream, 'write')
+  // clock_timestamp(), not now(): taken under the lock, so it sorts after everything a reader has seen.
+  const updatedAt = sql`clock_timestamp()`
+  for (const r of records) {
+    const deletedAt = r.deleted ? updatedAt : null
+    await tx
+      .insert(schema.records)
+      .values({ connectionId, workspaceId, stream, externalId: r.externalId, data: r.data ?? {}, deletedAt, updatedAt })
+      // A tombstone keeps the record's last data, and moves it up the read API's order like any change.
+      .onConflictDoUpdate({
+        target: [schema.records.connectionId, schema.records.stream, schema.records.externalId],
+        set: r.deleted ? { deletedAt, updatedAt } : { data: r.data ?? {}, deletedAt: null, updatedAt },
+      })
+  }
+  await tx
+    .insert(schema.syncState)
+    .values({ connectionId, workspaceId, stream, cursor })
+    .onConflictDoUpdate({ target: [schema.syncState.connectionId, schema.syncState.stream], set: { cursor, updatedAt: new Date() } })
+}
+
 export class RefusedJob extends Error {}
+
+/**
+ * Orders sync writes against reads of one stream's records. A page's transaction takes it
+ * exclusively before stamping updated_at; the read API takes it shared. So a page can't commit
+ * a timestamp older than one a reader already returned, and a reader resuming from the last
+ * (updated_at, external_id) it saw misses nothing.
+ */
+export const lockRecords = (tx: Tx, connectionId: string, stream: string, mode: 'read' | 'write') =>
+  tx.execute(
+    mode === 'write'
+      ? sql`select pg_advisory_xact_lock(hashtext(${`records:${connectionId}:${stream}`}))`
+      : sql`select pg_advisory_xact_lock_shared(hashtext(${`records:${connectionId}:${stream}`}))`,
+  )
 
 /** Writes a `running` row unless one for this stream started within STALE_MS; an older
  * one is a crashed worker's, and is closed as failed. The transaction-scoped advisory

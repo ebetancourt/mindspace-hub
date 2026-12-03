@@ -1,0 +1,36 @@
+meta {
+  name: Records - a token with todoist:read (and one with gmail:read only)
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/v1/tokens
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "name": "Bruno records", "scopes": ["todoist:read"] }
+}
+
+script:post-response {
+  const axios = require('axios');
+  bru.setVar('readToken', res.getBody().secret);
+  const other = await axios.post(`${bru.getEnvVar('baseUrl')}/v1/tokens`, { name: 'Bruno gmail only', scopes: ['gmail:read'] },
+    { headers: { cookie: `msh_csrf=${bru.getVar('csrf')}; msh_session=${bru.getVar('session')}`, 'x-csrf-token': bru.getVar('csrf') } });
+  bru.setVar('gmailToken', other.data.secret);
+}
+
+tests {
+  test("201, both tokens made", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(bru.getVar('readToken')).to.match(/^msh_/);
+    expect(bru.getVar('gmailToken')).to.match(/^msh_/);
+  });
+}

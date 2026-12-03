@@ -16,7 +16,7 @@ One file per user-facing feature. Each file covers what the feature is, how a us
 | Browser sessions: browser service, cookie-jar `ctx.fetch`, `ctx.browser` | Terminal (no HTTP or web surface yet) | `cli` | [browser-sessions.md](browser-sessions.md) |
 | OAuth connect and reconnect `POST /v1/connections`, `/v1/oauth/callback`, against the fake upstream | HTTP, Web | `bru`, `drive` | [connect-oauth.md](connect-oauth.md) |
 | API-key connect `POST /v1/connections {fields, instance}` (Karakeep), the instance address and the SSRF guard, against the fake upstream | HTTP, Web | `bru`, `drive` | [connect-api-key.md](connect-api-key.md) |
-| Background sync (the worker, streams, schedulers), `GET /v1/connections/{id}/sync-runs`, `POST /v1/connections/{id}/sync`, `/activity` | HTTP, Web, Postgres, Redis | `bru`, `drive` | [sync.md](sync.md) |
+| Background sync (the worker, streams, schedulers), `GET /v1/connections/{id}/sync-runs`, `POST /v1/connections/{id}/sync`, `/activity`, the records API `GET /v1/connections/{id}/records/{stream}` | HTTP, Web, Postgres, Redis | `bru`, `drive` | [sync.md](sync.md) |
 
 A feature with a web surface keeps its browse recipe in `drives/<feature>.py`, linked from its file, so `verify.sh drive --all` and CI run it. Every web route except `/sign-in` and `/sign-up` needs a session, so drives start with `sign_in()`.
 

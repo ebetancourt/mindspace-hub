@@ -87,6 +87,7 @@ Path parameters (`/tasks/:id`) aren't supported yet; pass IDs in `input`. Non-GE
 ```ts
 streams: {
   tasks: stream({
+    scope: 'todoist:read',
     every: '15m',
     run: async (ctx, cursor) => ({ records: [{ externalId, data }], cursor: next, done: true }),
   }),
@@ -101,6 +102,7 @@ The worker calls `run` with the saved cursor until `done`, upserts `records` and
 - Throw on any other upstream error. The run is marked failed with the message, which the Sync activity page shows, so never put a secret in it.
 - Use relative URLs, so `MINDSPACE_<ID>_BASE_URL` can point the stream at the verify skill's fake upstream, and add the feed to `fake-upstream.ts`.
 - `every` is a number and `s`, `m`, `h` or `d`, at least a minute. Stream names are lowercase slugs.
+- `scope` is the declared `<area>:read` scope a token needs to read the stream's records (`GET /v1/connections/{id}/records/{stream}`).
 
 ## MCP proxy connectors
 

@@ -1,0 +1,19 @@
+meta {
+  name: Records - no token gets 401
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/v1/connections/{{todoistConn}}/records/tasks
+  body: none
+  auth: none
+}
+
+tests {
+  test("401 { error: 'unauthenticated' }", function () {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getBody()).to.eql({ error: 'unauthenticated' });
+    expect(res.getHeader('www-authenticate')).to.equal('Bearer');
+  });
+}
