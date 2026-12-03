@@ -122,7 +122,7 @@ async function run(deps: Deps, c: Connector, a: Action, idempotent: boolean, req
     // Stored once the action ran, whatever its outcome (a 5xx write may have landed), except an upstream
     // 401 or 429, which refused it outright: those free the key, as anything that stops it earlier does.
     store = (r: Reply) => {
-      const refused = [401, 429].includes((r.body as { upstreamStatus?: number } | null)?.upstreamStatus ?? 0)
+      const refused = r.status >= 400 && [401, 429].includes((r.body as { upstreamStatus?: number } | null)?.upstreamStatus ?? 0)
       return refused ? deps.redis.del(key!) : deps.redis.set(key!, JSON.stringify({ fingerprint, reply: r }), 'EX', DAY_S)
     }
   }
