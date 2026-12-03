@@ -16,9 +16,9 @@ A person creates an account with an email and password, or with Google. The acco
   - `GET /v1/auth/google` → Google → `GET /v1/auth/google/callback` → `/`. On failure it redirects to `/sign-in?error=google`, or to `/sign-in?error=email_taken` when the email already has an account. There is no account linking in v0. Both routes answer **404** `not_configured` without a sign-in client; the callback checks its rate limit first, so it can answer **429** before that.
 - **Cookies:**
   - `msh_session` is `HttpOnly; SameSite=Lax` and expires after an absolute 30 days. The database stores only its SHA-256, in `sessions.id_hash`.
-  - `msh_csrf` is readable by the page and is set on the first request of any path that has no `Authorization` header. The check has no path test, so `/%761/…` (which the router decodes to `/v1/`) is covered too.
+  - `msh_csrf` is readable by the page and is set on the first request of any path that has no `Authorization` header, except the gateway's action routes, which are `bearerOnly` and skip the CSRF hook entirely ([gateway-actions.md](gateway-actions.md)). The check has no path test, so `/%761/…` (which the router decodes to `/v1/`) is covered too.
   - Over https these cookies, and Google sign-in's short-lived `msh_google`, are `Secure` and carry the `__Host-` prefix.
-- **CSRF:** every `POST`, `PUT`, `PATCH` or `DELETE` without an `Authorization` header must send `X-CSRF-Token` equal to the `msh_csrf` cookie, or it gets **403** `csrf`. The web client adds the header itself (`apps/web/src/api.ts`).
+- **CSRF:** every `POST`, `PUT`, `PATCH` or `DELETE` without an `Authorization` header must send `X-CSRF-Token` equal to the `msh_csrf` cookie, or it gets **403** `csrf`. Gateway action routes are exempt: they never read the cookie, so a token-less write there gets **401**. The web client adds the header itself (`apps/web/src/api.ts`).
 - **Rate limits:** each auth `POST`, and the Google callback, allows 10 a minute per IP (a separate budget per route), and sign-in also allows 10 a minute per email. Beyond that the answer is **429** `rate_limited` with `Retry-After: 60`. The counts live in Redis under `ratelimit:*`, and each window starts at the first hit. The limits are independent, so an IP over its limit is refused for every email.
 - **Web:**
   - `/sign-in` and `/sign-up` render the `SignInPage` template.

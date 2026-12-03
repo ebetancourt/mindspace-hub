@@ -274,7 +274,7 @@ export async function connectionRoutes(app: App, deps: Deps) {
       const ws = await workspaceOf(req, reply)
       if (!ws) return reply
       if (req.headers.confirm !== 'true') return reply.code(400).send({ error: 'confirmation_required' })
-      // credentials, sync_state, sync_runs and records go with it (ON DELETE CASCADE).
+      // credentials, sync_state, sync_runs, records and audit_log go with it (ON DELETE CASCADE).
       const [row] = await withTenant(db, ws, (tx) => tx.delete(connections).where(eq(connections.id, req.params.id)).returning({ id: connections.id }))
       return row ? reply.code(204).send(null) : reply.code(404).send({ error: 'not_found' })
     },
