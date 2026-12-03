@@ -126,6 +126,11 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     proxiedPath = (await import('./gateway.ts')).proxiedPath
     const deps: Deps = { db, redis, secrets, env: { PUBLIC_URL, MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } }
     app = await buildApp({}, deps)
+    // Holds the reply in onSend past the reset upstream's 50 ms, so its body fails while onSend (the audit) runs.
+    app.addHook('onSend', async (req, _reply, payload) => {
+      if (req.url.endsWith('/proxy/files/reset')) await new Promise((ok) => setTimeout(ok, 200))
+      return payload
+    })
     const acmeConnector = acme(`http://127.0.0.1:${(acmeUpstream.address() as AddressInfo).port}`)
     mountConnector(app, deps, acmeConnector)
     mountProxy(app, deps, acmeConnector)
@@ -374,8 +379,11 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
       expect(proxiedPath(`/v1/acme/${conn.acme}/%70roxy/proxy/files/f1`, prefix)).toBeUndefined()
     })
 
-    test('an upstream that dies mid-body cuts the response off without taking the server down', async () => {
-      await proxy('/files/reset').catch(() => undefined)
+    test('an upstream that dies mid-body while the audit runs: an enveloped 500, one audit row, the server stays up', async () => {
+      const before = (await auditRows(conn.acme)).length
+      const reset = await proxy('/files/reset')
+      expect([reset.statusCode, reset.json().error]).toEqual([500, 'internal'])
+      expect((await auditRows(conn.acme)).length).toBe(before + 1)
       const res = await proxy('/files/bin')
       expect(res.statusCode).toBe(200)
       expect(res.headers['x-content-type-options']).toBe('nosniff')

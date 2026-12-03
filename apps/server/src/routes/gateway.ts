@@ -92,6 +92,7 @@ export function mountConnector(app: App, deps: Deps, c: Connector) {
 
 /** The envelope for errors the handler didn't produce: validation, and anything unexpected (never its message). */
 function envelope(err: { statusCode?: number; validation?: unknown; message: string }, req: FastifyRequest, reply: FastifyReply) {
+  reply.removeHeader('content-length').type('application/json; charset=utf-8') // a proxied body may have set them
   if (err.validation) return reply.code(400).send({ error: 'invalid_request', message: err.message })
   if ((err.statusCode ?? 500) < 500) return reply.code(err.statusCode!).send({ error: 'bad_request', message: err.message })
   req.log.error({ err }, 'gateway: unexpected error')
@@ -210,10 +211,13 @@ function upstreamFailure(e: unknown, retried: boolean): Reply {
 }
 
 /** onSend: one audit row per call that reached its connection. Written before the response goes out. */
+const audited = new WeakSet<FastifyRequest>()
 const audit = ({ db }: Deps, action: string) => async (req: FastifyRequest, reply: FastifyReply, payload: unknown) => {
   const t = req.bearer
   const conn = req.gatewayConnection
-  if (!t || !conn) return payload
+  // Once per call: a proxied body that fails mid-send makes Fastify send again through the error handler.
+  if (!t || !conn || audited.has(req)) return payload
+  audited.add(req)
   try {
     await withTenant(db, t.workspaceId, (tx) =>
       tx.insert(schema.auditLog).values({

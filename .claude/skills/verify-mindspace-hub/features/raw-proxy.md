@@ -23,7 +23,7 @@ A connector with `proxy` also gets `/v1/{connectorId}/{connectionId}/proxy/<upst
   - These headers pass: `content-type`, `content-length`, `content-disposition`, `content-language`, `content-range`, `accept-ranges`, `etag`, `last-modified` and `retry-after`. If the upstream compressed anyway, fetch decodes the body and `content-length` is dropped.
   - Added: `x-content-type-options: nosniff`, `content-security-policy: sandbox` and `cache-control: no-store`, because the content is served from Mindspace's origin.
   - Never passed: `Set-Cookie`, hop-by-hop headers, the upstream's caching headers, and anything else.
-  - An upstream that dies mid-body cuts the response off; the server logs it and stays up.
+  - An upstream that dies mid-body cuts the response off (or, before the headers went out, gets **500** `internal`); the server logs it and stays up, and the call still has one audit row.
 - **Status.** The upstream's status and body pass through, except a **401, which becomes 403** so it can't be read as a bad Mindspace token.
   - Unreachable gives **502** `upstream_unreachable`; a timeout gives **504** `upstream_timeout`.
   - There is no retry.
@@ -72,7 +72,7 @@ Unit proof: `gateway.test.ts` → `raw proxy` (6 tests), against a test-only con
 - The upstream sees the server-signed key, and not the client's `cookie`, forged key or `x-forwarded-for`.
 - 256 bytes pass byte for byte, without the upstream's `Set-Cookie` or unknown headers, with an audit row.
 - `proxiedPath` refuses a raw `#`, dot segments, encoded slashes, backslashes, `//`, a space and an encoded route prefix.
-- An upstream reset mid-body doesn't take the server down, and the next call answers with `nosniff`, `sandbox` and `no-store`.
+- An upstream reset mid-body while the audit row is written (a test-only `onSend` delay holds that window open) gives an enveloped **500** `internal` with one audit row, the server stays up, and the next call answers with `nosniff`, `sandbox` and `no-store`. With the stream's error listener removed this test fails with an uncaught `terminated`.
 - 404 passes through, 401 becomes 403, and 503 passes through.
 
 Run it with:
