@@ -66,7 +66,9 @@ export function BrowserSignInPage({ serviceName, status, error, frame, viewport,
     e.preventDefault()
     // A character goes as text, so one typed with AltGr or Option (@, €, é) arrives as typed; a Ctrl or Cmd shortcut stays a key, as does Space (it presses buttons).
     const shortcut = (e.ctrlKey || e.metaKey) && !e.getModifierState('AltGraph')
-    if ([...e.key].length === 1 && e.key !== ' ' && !shortcut) return void (action === 'down' && onInput({ type: 'text', text: e.key }))
+    // A shortcut's letter is still released when Ctrl or Cmd went up first.
+    if ([...e.key].length === 1 && e.key !== ' ' && !shortcut && !(action === 'up' && held.current.has(e.key)))
+      return void (action === 'down' && onInput({ type: 'text', text: e.key }))
     if (action === 'down') held.current.add(e.key)
     else held.current.delete(e.key)
     onInput({ type: 'key', action, key: e.key })
@@ -91,7 +93,7 @@ export function BrowserSignInPage({ serviceName, status, error, frame, viewport,
     <AppShell current="connections" user={user}>
       <PageHeader
         title={`Sign in to ${serviceName}`}
-        description={`Sign in on ${serviceName}'s own page below, the way you usually do. Mindspace Hub keeps you signed in and stores it encrypted. Your password goes only to ${serviceName}.`}
+        description={`Sign in on ${serviceName}'s own page below, the way you usually do. Mindspace Hub keeps you signed in and stores it encrypted. It doesn't keep your password unless you ask it to.`}
         actions={
           <Button ref={cancel} variant="outline" onClick={onCancel}>
             {status === 'failed' ? 'Back to connections' : 'Cancel'}

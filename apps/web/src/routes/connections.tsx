@@ -89,7 +89,7 @@ export function ConnectionsRoute() {
       <BrowserSignInRoute
         state={signIn.state}
         serviceName={c?.name ?? signIn.connectorId}
-        formFields={form ? formFields(form).map((f) => ({ ...f, type: /password/i.test(f.name) ? ('password' as const) : ('text' as const) })) : undefined}
+        formFields={form ? formFields(form).map((f) => ({ ...f, type: /email|user|login|name/i.test(f.name) ? ('text' as const) : ('password' as const) })) : undefined}
         onDone={() => setSignIn(undefined)}
       />
     )
