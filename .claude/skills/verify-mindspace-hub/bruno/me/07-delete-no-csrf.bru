@@ -1,0 +1,26 @@
+meta {
+  name: Delete without the CSRF header is refused
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/v1/me
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{accountSession}}
+}
+
+body:json {
+  { "confirm": true }
+}
+
+tests {
+  test("403 csrf", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody()).to.eql({ error: "csrf" });
+  });
+}

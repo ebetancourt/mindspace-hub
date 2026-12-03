@@ -96,7 +96,7 @@ browser-use runs the script against this instance's Chromium (`BU_CDP_URL`, daem
 
 - `open_app(path)`: navigates to the route and brings the tab to the foreground. Background tabs get no rendering frames, so `matchMedia` change events never fire.
 - `until(js_expr, want, timeout)`
-- `click_button(accessible_name)`: brings the tab to the foreground, then clicks through the accessibility tree. It survives a native `alert()`.
+- `click_button(accessible_name, role="button")`: brings the tab to the foreground and waits for two rendering frames (a click before the first is dropped), then clicks through the accessibility tree, skipping nodes a modal made inert. Pass `role="link"` for a link. It survives a native `alert()`.
 - `color_scheme('light'|'dark')`
 - `shot(name)`: saves `<name>.png` to the evidence directory.
 - `open_storybook(story_id, theme)`: opens one story in this instance's Storybook (:6106 plus the offset), first starting it in a `storybook` tmux window (log `storybook.log`) if it isn't up. Its theme comes from the toolbar global, not `color_scheme()`.

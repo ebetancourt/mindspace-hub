@@ -13,4 +13,4 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = { args: { current: 'activity', children: <PageHeader title="Sync activity" /> } }
 
-export const SignedIn: Story = { args: { ...Default.args, user: { email: 'ada@example.com', onSignOut: fn() } } }
+export const SignedIn: Story = { args: { ...Default.args, user: { email: 'ada@example.com', workspace: 'My workspace', onSignOut: fn() } } }

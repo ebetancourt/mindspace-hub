@@ -15,7 +15,7 @@ The look is stock [shadcn/ui](https://ui.shadcn.com): the `base-nova` style (Bas
 ## Theme
 
 - The tokens are shadcn's CSS variables in `src/styles.css` (`--background`, `--primary`, `--muted-foreground`, …). Use them through Tailwind classes such as `bg-background` and `text-muted-foreground`. Never use raw colours, except for the status dots below.
-- **One deviation from stock:** the light theme's `--destructive` is red-700. Stock red is 4:1 on the `destructive/10` fills that Badge, Button and Alert use, which fails WCAG AA.
+- **Two deviations from stock,** both for WCAG AA contrast on the `destructive/10` and `destructive/20` fills that Badge, Button and Alert use: the light theme's `--destructive` is red-700 (stock is 4:1), and the dark theme's is red-300 (stock red-400 is 4.2:1 over cards and dialogs).
 - Dark mode is a `.dark` class on `<html>`. The web app sets it from the OS preference, and Storybook's toolbar toggles it.
 - Status is always written in words. Stock shadcn has no success or warning colours, so `StatusBadge` gives `ok` and `warning` an outline badge with an emerald or amber dot, `error` the destructive badge, and `neutral` the secondary one.
 
@@ -23,7 +23,7 @@ The look is stock [shadcn/ui](https://ui.shadcn.com): the `base-nova` style (Bas
 
 - WCAG 2.2 AA. Base UI provides keyboard, focus and screen reader behaviour, so we don't hand-roll it.
 - Icons sit before their label and are `aria-hidden`. An icon-only button needs an accessible name.
-- Every story is also a test. The a11y addon runs axe on each one, and a violation fails `pnpm test` and CI. The automated check runs in the light theme, so check dark-theme contrast by hand when you change the theme.
+- Every story is also a test. The a11y addon runs axe on each one, in the light theme (`vitest.config.ts`) and again in the dark theme (`vitest.dark.config.ts`), and a violation fails `pnpm test` and CI.
 
 ## Structure
 
@@ -31,14 +31,14 @@ Imports only point downward.
 
 | Tier | What it is | Built |
 | --- | --- | --- |
-| **Primitives** (`src/components/ui`) | Stock shadcn components, written by the CLI. Leave them unedited so `shadcn diff` stays clean. | Alert, Badge, Button, Card, Empty, Field, Input, Label, Separator |
+| **Primitives** (`src/components/ui`) | Stock shadcn components, written by the CLI. Leave them unedited so `shadcn diff` stays clean. | Alert, Alert dialog, Badge, Button, Card, Dialog, Empty, Field, Input, Label, Separator, Sheet, Sidebar, Skeleton, Sonner, Table, Tooltip |
 | **Atoms** | Small product-specific pieces built on primitives. | StatusBadge |
 | **Blocks** | Primitives and atoms combined into a reusable unit with its own layout. | Banner, PageHeader |
-| **Templates** | Whole pages and the frame around them. They take data through props and fetch nothing. | AppShell, ConnectionsPage, SignInPage |
+| **Templates** | Whole pages and the frame around them. They take data through props and fetch nothing. | AccountPage, AppShell, ConnectionsPage, SignInPage |
 
 Use a primitive directly when it already does the job. Add an atom or block only when the same product meaning, such as connection status, would otherwise be repeated.
 
-Still to build: SyncActivityPage, ApiTokensPage, AccountPage, and the browser sign-in view ([ADR 0005](../../docs/adr/0005-browser-sessions.md)). Add the primitives they need from the shadcn registry: dialog, table, sonner, tooltip and sidebar.
+Still to build: SyncActivityPage, ApiTokensPage, and the browser sign-in view ([ADR 0005](../../docs/adr/0005-browser-sessions.md)). AppShell stays a plain `nav` rather than moving onto Sidebar: Sidebar needs a provider, a mobile sheet and a state cookie, which four links don't. Sonner's Toaster and Tooltip's TooltipProvider are not mounted in the web app yet; mount them when a page first uses them.
 
 ## Adding a shadcn component
 
@@ -62,6 +62,7 @@ packages/ui/
   src/atoms/ src/blocks/ src/templates/
   .storybook/            main.ts (adds Tailwind), preview.tsx (theme toolbar, a11y as errors, tier order)
   vitest.config.ts       runs every story as a test in headless Chromium
+  vitest.dark.config.ts  the same tests in the dark theme
 ```
 
 `pnpm storybook` serves Storybook on :6006.

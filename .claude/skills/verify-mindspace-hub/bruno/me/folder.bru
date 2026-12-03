@@ -1,0 +1,10 @@
+meta {
+  name: me
+}
+
+docs {
+  The account routes, PATCH and DELETE /v1/me (#11). Run the folder in order:
+  1 gets a csrf token, 2 signs up a fresh account (its own email and session
+  vars), 3-5 rename, 6-9 delete. Spends one sign-up. Bruno's cookie jar sends
+  the cookies the server set, so the CSRF header echoes the jar's token.
+}

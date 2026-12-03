@@ -13,7 +13,7 @@ A person creates an account with an email and password, or with Google. The acco
   - `POST /v1/auth/sign-out`: **204**. It deletes the session row and clears the cookie.
   - `GET /v1/me`: **200** `{user: {id, email, name}, workspace: {id, name}}`, or **401** `unauthenticated`. A request with an `Authorization` header is never authenticated by the cookie.
   - `GET /v1/auth/methods`: `{google: boolean}`.
-  - `GET /v1/auth/google` → Google → `GET /v1/auth/google/callback` → `/`. On failure it redirects to `/sign-in?error=google`, or to `/sign-in?error=email_taken` when the email already has an account. There is no account linking in v0. Both routes answer **404** `not_configured` without a sign-in client.
+  - `GET /v1/auth/google` → Google → `GET /v1/auth/google/callback` → `/`. On failure it redirects to `/sign-in?error=google`, or to `/sign-in?error=email_taken` when the email already has an account. There is no account linking in v0. Both routes answer **404** `not_configured` without a sign-in client; the callback checks its rate limit first, so it can answer **429** before that.
 - **Cookies:**
   - `msh_session` is `HttpOnly; SameSite=Lax` and expires after an absolute 30 days. The database stores only its SHA-256, in `sessions.id_hash`.
   - `msh_csrf` is readable by the page and is set on the first request of any path that has no `Authorization` header. The check has no path test, so `/%761/…` (which the router decodes to `/v1/`) is covered too.
@@ -22,8 +22,8 @@ A person creates an account with an email and password, or with Google. The acco
 - **Rate limits:** each auth `POST`, and the Google callback, allows 10 a minute per IP, and sign-in also allows 10 a minute per email. Beyond that the answer is **429** `rate_limited` with `Retry-After: 60`. The counts live in Redis under `ratelimit:*`, and each window starts at the first hit. The limits are independent, so an IP over its limit is refused for every email.
 - **Web:**
   - `/sign-in` and `/sign-up` render the `SignInPage` template.
-  - Every other route needs a session: signed out redirects to `/sign-in`, and signed in, `/sign-in` redirects to `/`.
-  - The AppShell sidebar shows the signed-in email and a **Sign out** button. If sign-out fails (for example a 429), an alert says "Sign-out did not finish. Try again in a minute." and the person stays signed in.
+  - Every other route needs a session: signed out redirects to `/sign-in`, and signed in, `/sign-in` and `/sign-up` redirect to `/`. `PATCH` and `DELETE /v1/me` are in [account-page.md](account-page.md).
+  - The AppShell sidebar shows the workspace name, the signed-in email and a **Sign out** button. If sign-out fails (for example a 429), an alert says "Sign-out did not finish. Try again in a minute." and the person stays signed in.
   - Error banners (`role=alert`):
     - "That email and password don't match." (401)
     - "An account with this email already exists. Sign in instead." (409)

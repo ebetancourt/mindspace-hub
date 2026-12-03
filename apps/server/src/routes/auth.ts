@@ -2,7 +2,7 @@
 // and sessions are not RLS tables, so every query here filters by the user.
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { schema, type Db } from '@mindspace-hub/db'
-import { and, asc, eq, gt, lt } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, lt, ne, notInArray } from 'drizzle-orm'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { App, Deps } from '../app.ts'
@@ -218,6 +218,59 @@ export async function authRoutes(app: App, deps: Deps) {
     '/v1/me',
     { schema: { operationId: 'getMe', tags, summary: 'The signed-in user and their current workspace', response: { 200: Me, 401: Err } } },
     async (req, reply) => (await sessionOf(deps, req)) ?? reply.code(401).send({ error: 'unauthenticated' }),
+  )
+
+  app.patch(
+    '/v1/me',
+    {
+      schema: {
+        operationId: 'updateMe',
+        tags,
+        summary: 'Change your name or the name of your current workspace',
+        body: z.object({ name: z.string().trim().max(100).optional(), workspaceName: z.string().trim().min(1).max(100).optional() }),
+        response: { 200: Me, 401: Err, 403: Err },
+      },
+    },
+    async (req, reply) => {
+      const me = await sessionOf(deps, req)
+      if (!me) return reply.code(401).send({ error: 'unauthenticated' })
+      const { name, workspaceName } = req.body
+      // ponytail: any member may rename the workspace; v0 has one owner per workspace, #27 adds roles.
+      await db.transaction(async (tx) => {
+        if (name !== undefined) await tx.update(users).set({ name: name || null }).where(eq(users.id, me.user.id))
+        if (workspaceName !== undefined) await tx.update(workspaces).set({ name: workspaceName }).where(eq(workspaces.id, me.workspace.id))
+      })
+      return (await sessionOf(deps, req))!
+    },
+  )
+
+  app.delete(
+    '/v1/me',
+    {
+      schema: {
+        operationId: 'deleteMe',
+        tags,
+        summary: 'Delete your account, and every workspace only you belong to with everything in it',
+        body: z.object({ confirm: z.literal(true) }),
+        response: { 204: z.null(), 401: Err, 403: Err },
+      },
+    },
+    async (req, reply) => {
+      const me = await sessionOf(deps, req)
+      if (!me) return reply.code(401).send({ error: 'unauthenticated' })
+      const id = me.user.id
+      await db.transaction(async (tx) => {
+        // Workspaces with no other member go too; their tenant rows cascade.
+        // ponytail: a shared workspace can lose its last owner, and upstream grants aren't revoked;
+        // #27 (roles) and #7/#8 (connections) must handle both.
+        const others = tx.select({ w: memberships.workspaceId }).from(memberships).where(ne(memberships.userId, id))
+        const solo = tx.select({ w: memberships.workspaceId }).from(memberships).where(and(eq(memberships.userId, id), notInArray(memberships.workspaceId, others)))
+        await tx.delete(workspaces).where(inArray(workspaces.id, solo))
+        await tx.delete(users).where(eq(users.id, id)) // memberships and sessions cascade
+      })
+      reply.clearCookie(c.session, { path: '/', secure: c.secure })
+      return reply.code(204).send(null)
+    },
   )
 
   app.get(

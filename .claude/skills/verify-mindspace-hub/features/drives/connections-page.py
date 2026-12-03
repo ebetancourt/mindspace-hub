@@ -2,7 +2,7 @@
 email = sign_in()   # every drive starts signed in
 until("document.querySelectorAll('main button').length", 2, 15)
 assert js("document.querySelector('h1').textContent") == "Connections"
-assert js("document.querySelector('nav[aria-label=Main] span.truncate').textContent") == email
+assert js("document.querySelector('nav[aria-label=Main] span.truncate:last-of-type').textContent") == email
 assert js("document.querySelector('header p').textContent") == "Accounts Mindspace Hub syncs for you. Connect as many accounts of each type as you need."
 assert js("[...document.querySelectorAll('nav[aria-label=Main] a')].map(a => [a.textContent, a.getAttribute('href')])") == [["Connections", "/"], ["Sync activity", "/activity"], ["API tokens", "/tokens"], ["Account", "/account"]]
 assert js("document.querySelector('nav[aria-label=Main] a[aria-current=page]').textContent") == "Connections"

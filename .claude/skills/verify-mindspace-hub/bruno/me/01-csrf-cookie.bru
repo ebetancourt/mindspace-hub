@@ -1,0 +1,24 @@
+meta {
+  name: Get the csrf cookie
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/connectors
+  body: none
+  auth: none
+}
+
+script:post-response {
+  // Bruno's cookie jar sends the cookies the server set, so the header must
+  // echo the jar's csrf: the one set now, or the one the auth folder captured.
+  const set = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith('msh_csrf='));
+  if (set) bru.setVar('csrf', set.split(';')[0].slice('msh_csrf='.length));
+}
+
+tests {
+  test("a csrf token to echo", function () {
+    expect(bru.getVar('csrf')).to.match(/^[A-Za-z0-9_-]{43}$/);
+  });
+}

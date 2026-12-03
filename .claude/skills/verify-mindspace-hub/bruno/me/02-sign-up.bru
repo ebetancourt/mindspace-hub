@@ -1,0 +1,36 @@
+meta {
+  name: Sign up a fresh account
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/sign-up
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "email": "{{accountEmail}}", "password": "correct horse battery" }
+}
+
+script:pre-request {
+  bru.setVar('accountEmail', `bruno-account-${Date.now()}@example.com`);
+}
+
+script:post-response {
+  const c = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith('msh_session='));
+  bru.setVar('accountSession', c?.split(';')[0].slice('msh_session='.length));
+}
+
+tests {
+  test("201 with My workspace", function () {
+    expect(res.getStatus()).to.equal(201);
+    expect(res.getBody().workspace.name).to.equal("My workspace");
+  });
+}

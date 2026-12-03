@@ -1,0 +1,28 @@
+meta {
+  name: Delete the account
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{baseUrl}}/v1/me
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{accountSession}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "confirm": true }
+}
+
+tests {
+  test("204 and clears the session cookie", function () {
+    expect(res.getStatus()).to.equal(204);
+    const c = [].concat(res.getHeader('set-cookie')).map(String).find((c) => c.startsWith('msh_session='));
+    expect(c).to.match(/^msh_session=;/);
+  });
+}

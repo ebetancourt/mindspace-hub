@@ -10,6 +10,7 @@ One file per user-facing feature. Each file covers what the feature is, how a us
 | Gateway action routes `/v1/{connector}/{connection}/…` | HTTP | `bru` | [gateway-actions.md](gateway-actions.md) |
 | Sign-up, sign-in and web sessions `/v1/auth/*`, `/v1/me`, `/sign-in` | HTTP, Web | `bru`, `drive` | [sign-in.md](sign-in.md) |
 | Connections page | Web | `drive` | [connections-page.md](connections-page.md) |
+| Account page and account routes `PATCH`/`DELETE /v1/me`, `/account` | HTTP, Web | `bru`, `drive` | [account-page.md](account-page.md) |
 
 A feature with a web surface keeps its browse recipe in `drives/<feature>.py`, linked from its file, so `verify.sh drive --all` and CI run it. Every web route except `/sign-in` and `/sign-up` needs a session, so drives start with `sign_in()`.
 
