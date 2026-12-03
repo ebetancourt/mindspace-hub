@@ -235,22 +235,26 @@ const audit = ({ db }: Deps, action: string) => async (req: FastifyRequest, repl
 
 /** Request headers a proxied call passes upstream. Everything else is dropped: Authorization, Cookie, Host, hop-by-hop. */
 const PASS_UP = ['accept', 'accept-language', 'if-match', 'if-none-match', 'if-modified-since', 'if-unmodified-since', 'range']
-/** Response headers passed back. Never Set-Cookie or hop-by-hop; Content-Length only when fetch hasn't decoded the body. */
-const PASS_DOWN = ['content-type', 'content-disposition', 'content-language', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'cache-control', 'expires', 'retry-after']
+/** Response headers passed back. Never Set-Cookie, hop-by-hop, Content-Encoding (fetch decodes) or caching headers (proxied data is private). */
+const PASS_DOWN = ['content-type', 'content-length', 'content-disposition', 'content-language', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'retry-after']
 
-/** The upstream path and query after /proxy, or undefined for one that could step outside it. */
-function proxiedPath(url: string) {
-  const at = url.indexOf('/proxy/') + '/proxy'.length // the first /proxy/ is the route's: nothing before it can contain one
-  const q = url.indexOf('?', at)
-  const path = q < 0 ? url.slice(at) : url.slice(at, q)
-  // Encoded or literal dot segments, encoded slashes and backslashes could reach another endpoint once resolved.
-  if (/%(2e|2f|5c)|\\/i.test(path) || path.split('/').slice(1).some((s) => s === '' || s === '.' || s === '..')) return
+/**
+ * The upstream path and query after `prefix` (the route's literal /v1/{id}/{connectionId}/proxy), or undefined
+ * for one that could reach something other than what the allowlist sees: the path must be exactly what
+ * `new URL` will send (no `#`, dot segments or characters it rewrites), with no encoded slash, dot or backslash.
+ */
+export function proxiedPath(url: string, prefix: string) {
+  if (!url.startsWith(`${prefix}/`)) return
+  const q = url.indexOf('?')
+  const path = q < 0 ? url.slice(prefix.length) : url.slice(prefix.length, q)
+  if (/%(2e|2f|5c)/i.test(path) || path.includes('//') || new URL(`http://x${path}`).pathname !== path) return
   return { path, query: q < 0 ? '' : url.slice(q) }
 }
 
 /** One connector's raw proxy: GET only, to paths its proxy.allow lists, needing `<id>:proxy`. */
 export function mountProxy(app: App, deps: Deps, c: Connector) {
   const { authenticate, connection } = bearer(deps)
+  const prefixOf = (req: FastifyRequest) => `/v1/${c.id}/${(req.params as { connectionId: string }).connectionId}/proxy`
   const allow = (c.proxy?.allow ?? []).map((p) => new RegExp(`^${p.slice('GET '.length).replace(/[.~-]/g, '\\$&').replaceAll('*', '[^/]+')}$`))
   app.route({
     method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], // so an unlisted method gets the 403, not a 404
@@ -261,7 +265,7 @@ export function mountProxy(app: App, deps: Deps, c: Connector) {
     onRequest: [
       authenticate(`${c.id}:proxy`),
       async (req, reply) => {
-        const p = proxiedPath(req.url)
+        const p = proxiedPath(req.url, prefixOf(req))
         if (req.method !== 'GET' || !p || !allow.some((re) => re.test(p.path))) {
           return reply.code(403).send({ error: 'proxy_path_not_allowed', message: `This connector's proxy allows: ${c.proxy?.allow.join(', ')}.` })
         }
@@ -276,8 +280,9 @@ export function mountProxy(app: App, deps: Deps, c: Connector) {
       if (stop) return send(stop)
       const ctx = await openCtx(deps, c, req)
       if (isReply(ctx)) return send(ctx)
-      const { path, query } = proxiedPath(req.url)!
-      const headers = new Headers()
+      const { path, query } = proxiedPath(req.url, prefixOf(req))!
+      // identity: bytes and Content-Length/Content-Range pass through as the upstream sent them, never decoded by fetch.
+      const headers = new Headers({ 'accept-encoding': 'identity' })
       for (const h of PASS_UP) if (typeof req.headers[h] === 'string') headers.set(h, req.headers[h])
       let res: Response
       try {
@@ -288,9 +293,16 @@ export function mountProxy(app: App, deps: Deps, c: Connector) {
         return send(upstreamFailure(e, false))
       }
       for (const h of PASS_DOWN) if (res.headers.has(h)) reply.header(h, res.headers.get(h))
-      if (res.headers.has('content-length') && !res.headers.has('content-encoding')) reply.header('content-length', res.headers.get('content-length'))
+      // An upstream that ignored identity: fetch decoded the body, so its length no longer applies.
+      if (res.headers.has('content-encoding')) reply.removeHeader('content-length')
+      // Upstream content is served from our origin: never sniffed, never run, never cached.
+      reply.header('x-content-type-options', 'nosniff').header('content-security-policy', 'sandbox').header('cache-control', 'no-store')
+      const body = res.body ? Readable.fromWeb(res.body as never) : null
+      // An upstream reset mid-body while onSend (the audit row) runs would otherwise be an unhandled 'error'
+      // and crash the process; Fastify still sees the destroyed stream and closes the response.
+      body?.on('error', (err) => req.log.warn({ err }, 'gateway: proxied body failed'))
       // An upstream 401 is 403, as for actions, so it can't be read as a bad Mindspace token. Every other status passes through.
-      return reply.code(res.status === 401 ? 403 : res.status).send(res.body ? Readable.fromWeb(res.body as never) : null)
+      return reply.code(res.status === 401 ? 403 : res.status).send(body)
     },
   })
 }

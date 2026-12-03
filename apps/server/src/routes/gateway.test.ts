@@ -32,6 +32,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
   let me: Awaited<ReturnType<typeof signedInAccount>>
   let token: string
   let tokenId: string
+  let proxiedPath: typeof import('./gateway.ts').proxiedPath
   const conn = { google: '', karakeep: '', acme: '' }
 
   // A write upstream that counts calls: POST /things echoes, DELETE /things answers 204, ?fail=<n> answers n,
@@ -41,6 +42,10 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
   const bytes = Buffer.from(Array.from({ length: 256 }, (_, i) => i))
   const acmeUpstream = createServer((req, res) => {
     hits.push(`${req.method} ${req.url}`)
+    if (req.url === '/files/reset') {
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': 1000 }).write(bytes)
+      return setTimeout(() => req.socket.destroy(), 50) // dies mid-body
+    }
     if (req.url === '/files/bin') return res.writeHead(200, { 'content-type': 'application/octet-stream', 'set-cookie': 'up=1', 'x-internal': 'y' }).end(bytes)
     if (req.url?.startsWith('/files/echo')) return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ url: req.url, headers: req.headers }))
     let body = ''
@@ -118,6 +123,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     // The registry reads the URL overrides at import, so import after setting them.
     const { buildApp } = await import('../app.ts')
     const { mountConnector, mountProxy } = await import('./gateway.ts')
+    proxiedPath = (await import('./gateway.ts')).proxiedPath
     const deps: Deps = { db, redis, secrets, env: { PUBLIC_URL, MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } }
     app = await buildApp({}, deps)
     const acmeConnector = acme(`http://127.0.0.1:${(acmeUpstream.address() as AddressInfo).port}`)
@@ -357,6 +363,24 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
       expect(res.headers['set-cookie']).toBeUndefined()
       expect(res.headers['x-internal']).toBeUndefined()
       expect((await auditRows(conn.acme)).at(-1)).toMatchObject({ action: 'acme.proxy', status: 200, tokenId })
+    })
+
+    test('a path is only proxied if it is exactly what will be sent (no #, dot segments, encoded slashes) under the route', () => {
+      const prefix = `/v1/acme/${conn.acme}/proxy`
+      expect(proxiedPath(`${prefix}/files/f1?alt=media`, prefix)).toEqual({ path: '/files/f1', query: '?alt=media' })
+      // Inject and Bruno normalise these away; a raw socket sends them as is.
+      for (const bad of ['/files/x#/y', '/files/./x', '/files/%2e%2e', '/files/a%2fb', '/files/a\\b', '/files//x', '/files/a b'])
+        expect([bad, proxiedPath(prefix + bad, prefix)]).toEqual([bad, undefined])
+      expect(proxiedPath(`/v1/acme/${conn.acme}/%70roxy/proxy/files/f1`, prefix)).toBeUndefined()
+    })
+
+    test('an upstream that dies mid-body cuts the response off without taking the server down', async () => {
+      await proxy('/files/reset').catch(() => undefined)
+      const res = await proxy('/files/bin')
+      expect(res.statusCode).toBe(200)
+      expect(res.headers['x-content-type-options']).toBe('nosniff')
+      expect(res.headers['content-security-policy']).toBe('sandbox')
+      expect(res.headers['cache-control']).toBe('no-store')
     })
 
     test('an upstream error passes through, a 401 as 403', async () => {

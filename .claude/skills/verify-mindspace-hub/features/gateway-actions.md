@@ -86,7 +86,7 @@ $V cli contracts pnpm exec vitest run --project unit packages/connectors --repor
 $V cli gateway pnpm exec vitest run --project unit apps/server/src/routes/gateway.test.ts --reporter=verbose
 ```
 
-Expect 19 tests passed, none skipped (the last 4 are the raw proxy's, see [raw-proxy.md](raw-proxy.md)): a read through the fake upstream with its audit row, a refresh on the way, Karakeep's own base URL, the upstream error mapping and read retry, a missing key (400, upstream not called), a replay (stored response, no second upstream call, 422 for another body, a 24-hour TTL), a failed write stored and not retried, an upstream 429 or 401 freeing the key, a 204 write answering `null` and a non-JSON 200 stored as 502, a concurrent request with the same key getting 409 (one upstream call), the validation envelope, confirmation, one audit row per call, 401 not `csrf` for a token-less write, and 409 for `needs_reconnect` and `disabled`.
+Expect 21 tests passed, none skipped (the last 6 are the raw proxy's, see [raw-proxy.md](raw-proxy.md)): a read through the fake upstream with its audit row, a refresh on the way, Karakeep's own base URL, the upstream error mapping and read retry, a missing key (400, upstream not called), a replay (stored response, no second upstream call, 422 for another body, a 24-hour TTL), a failed write stored and not retried, an upstream 429 or 401 freeing the key, a 204 write answering `null` and a non-JSON 200 stored as 502, a concurrent request with the same key getting 409 (one upstream call), the validation envelope, confirmation, one audit row per call, 401 not `csrf` for a token-less write, and 409 for `needs_reconnect` and `disabled`.
 
 The signed ctx and token refresh have their own unit proofs too:
 
