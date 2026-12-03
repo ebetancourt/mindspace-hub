@@ -113,3 +113,13 @@ def sign_in(email=None, password=PASSWORD):
     click_button("Create account")
     until("location.pathname + '|' + document.querySelector('h1')?.textContent", "/|Connections", 15)
     return email
+
+
+def psql(sql):
+    """Run SQL in this instance's Postgres as the owner role (bypasses RLS: seed and
+    check side effects only, never as a stand-in for a user action). Returns the
+    rows as tab-separated lines."""
+    import subprocess
+    out = subprocess.run(["docker", "exec", "-i", f"{os.environ['MSV_PROJECT']}-postgres-1", "psql", "-qU", "mindspace",
+                          "-d", "mindspace", "-v", "ON_ERROR_STOP=1", "-tAc", sql], check=True, capture_output=True, text=True)
+    return out.stdout.strip()

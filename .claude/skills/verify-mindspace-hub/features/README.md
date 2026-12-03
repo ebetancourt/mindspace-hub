@@ -9,7 +9,7 @@ One file per user-facing feature. Each file covers what the feature is, how a us
 | Connector catalogue `GET /v1/connectors` | HTTP | `bru` | [connector-catalogue.md](connector-catalogue.md) |
 | Gateway action routes `/v1/{connector}/{connection}/…` | HTTP | `bru` | [gateway-actions.md](gateway-actions.md) |
 | Sign-up, sign-in and web sessions `/v1/auth/*`, `/v1/me`, `/sign-in` | HTTP, Web | `bru`, `drive` | [sign-in.md](sign-in.md) |
-| Connections page | Web | `drive` | [connections-page.md](connections-page.md) |
+| Connections page and API `/v1/connections`: list, rename, disconnect | HTTP, Web | `bru`, `drive` | [connections-page.md](connections-page.md) |
 | Account page and account routes `PATCH`/`DELETE /v1/me`, `/account` | HTTP, Web | `bru`, `drive` | [account-page.md](account-page.md) |
 | API tokens `/v1/tokens`, the bearer middleware, `/tokens` | HTTP, Web | `bru`, `drive` | [api-tokens.md](api-tokens.md) |
 | Browser sessions: browser service, cookie-jar `ctx.fetch`, `ctx.browser` | Terminal (no HTTP or web surface yet) | `cli` | [browser-sessions.md](browser-sessions.md) |

@@ -1,0 +1,32 @@
+meta {
+  name: List this workspace's connections
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/connections
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+}
+
+tests {
+  test("200 with this workspace's two connections, oldest first", function () {
+    expect(res.getStatus()).to.equal(200);
+    const list = res.getBody().connections;
+    expect(list.map((c) => [c.id, c.connectorId, c.displayName, c.status])).to.eql([
+      [bru.getVar('googleConn'), 'google', 'ada@example.com', 'active'],
+      [bru.getVar('todoistConn'), 'todoist', 'ada@todoist.example', 'needs_reconnect'],
+    ]);
+  });
+  test("no other workspace's rows, and no credential fields", function () {
+    const body = JSON.stringify(res.getBody());
+    expect(body).to.not.include(bru.getVar('otherConn'));
+    expect(body).to.not.include('not-a-real-secret');
+    expect(Object.keys(res.getBody().connections[0]).sort()).to.eql(['connectorId', 'createdAt', 'displayName', 'id', 'label', 'lastError', 'lastSyncAt', 'status']);
+  });
+}

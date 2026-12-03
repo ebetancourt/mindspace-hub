@@ -141,7 +141,9 @@ bru() {
   local run tag; run=$(run_dir)
   tag=$(echo "${1:-all}" | tr '/.' '--' | sed 's/-bru$//; s/^-*//; s/-*$//')
   cd "$SKILL/bruno"
-  "${BRU[@]}" run "${1:-.}" -r --env verify --env-var "baseUrl=http://127.0.0.1:$API_PORT" \
+  # developer sandbox: bruno/connections seeds rows as the owner role through docker exec (child_process).
+  # --disable-cookies: requests send their cookies by hand, as a browser would; the jar would add stale ones.
+  "${BRU[@]}" run "${1:-.}" -r --sandbox developer --disable-cookies --env verify --env-var "baseUrl=http://127.0.0.1:$API_PORT" --env-var "pgContainer=$PROJECT-postgres-1" \
     --reporter-json "$run/bruno-${tag:-all}.json" --reporter-junit "$run/bruno-${tag:-all}.xml" 2>&1 | grep -v -e 'Progress: ' -e '^Packages: ' | tee "$run/bruno-${tag:-all}.log"
   return "${PIPESTATUS[0]}"
 }

@@ -1,0 +1,53 @@
+meta {
+  name: Sign up, then seed connections as the owner role
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/sign-up
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "email": "{{connEmail}}", "password": "correct horse battery" }
+}
+
+script:pre-request {
+  const axios = require('axios');
+  const r = await axios.get(`${bru.getEnvVar('baseUrl')}/v1/me`, { validateStatus: () => true });
+  const c = [].concat(r.headers['set-cookie'] || []).find((c) => c.startsWith('msh_csrf='));
+  bru.setVar('csrf', c.split(';')[0].slice('msh_csrf='.length));
+  bru.setVar('connEmail', `bruno-conn-${Date.now()}@example.com`);
+}
+
+script:post-response {
+  const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+  const c = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith('msh_session='));
+  bru.setVar('session', c?.split(';')[0].slice('msh_session='.length));
+  const ws = res.getBody().workspace.id;
+  const [google, todoist] = sql(`insert into connections (workspace_id, connector_id, external_account_id, display_name, status, created_at)
+    values ('${ws}', 'google', 'g-1', 'ada@example.com', 'active', now() - interval '1 minute'),
+           ('${ws}', 'todoist', 't-1', 'ada@todoist.example', 'needs_reconnect', now()) returning id`).split('\n');
+  sql(`insert into credentials (connection_id, workspace_id, ciphertext, key_version) values ('${todoist}', '${ws}', 'not-a-real-secret', 1)`);
+  sql(`insert into sync_state (connection_id, workspace_id, stream) values ('${todoist}', '${ws}', 'tasks')`);
+  sql(`insert into sync_runs (connection_id, workspace_id, stream, status) values ('${todoist}', '${ws}', 'tasks', 'ok')`);
+  const other = sql(`with w as (insert into workspaces (name) values ('bruno other') returning id)
+    insert into connections (workspace_id, connector_id, external_account_id, display_name) select id, 'google', 'o-1', 'other@example.com' from w returning id`);
+  bru.setVar('googleConn', google);
+  bru.setVar('todoistConn', todoist);
+  bru.setVar('otherConn', other);
+}
+
+tests {
+  test("201, and three connections seeded", function () {
+    expect(res.getStatus()).to.equal(201);
+    for (const v of ['googleConn', 'todoistConn', 'otherConn']) expect(bru.getVar(v)).to.match(/^[0-9a-f-]{36}$/);
+  });
+}
