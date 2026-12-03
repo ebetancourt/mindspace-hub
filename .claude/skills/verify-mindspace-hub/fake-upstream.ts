@@ -23,7 +23,7 @@
 //   A stream's request is told apart from an action's on the same path by its query (q=newer_than:30d,
 //   format=metadata, showDeleted=true, fields=…); without it the action's canned data answers.
 //   GET  /google/gmail/v1/users/me/{profile,messages,messages/<id>,history}   (a history id below 100 is 404: expired)
-//   GET  /google/calendar/v3/calendars/primary/events   (syncToken cs-expired is 410)
+//   GET  /google/calendar/v3/calendars/primary/events   (syncToken cs-expired is 410; cs-paged pages, needing syncToken with pageToken)
 //   GET  /google/drive/v3/{changes/startPageToken,files,changes}
 //   POST /todoist/sync   (form: sync_token, resource_types ["items"] or ["projects"])
 //   An account whose name starts with "syncfail" gets a 500 from every sync feed.
@@ -221,6 +221,8 @@ function syncFeed(provider: string, path: string, q: URLSearchParams, body: URLS
     if (path === '/calendar/v3/calendars/primary/events' && q.get('showDeleted') === 'true') {
       const sync = q.get('syncToken')
       if (sync === 'cs-expired') return [410, { error: { code: 410, message: 'Sync token is no longer valid, a full sync is required.' } }]
+      // An incremental sync over two pages: the page token travels with the sync token.
+      if (sync === 'cs-paged') return [200, q.get('pageToken') === 'p2' ? { items: [{ id: 'e9', status: 'cancelled' }], nextSyncToken: 'cs-9' } : { items: [{ id: 'e8', status: 'confirmed' }], nextPageToken: 'p2' }]
       if (sync) return [200, { items: [{ id: `e${n(sync, 'cs-') + 2}`, status: 'confirmed', summary: 'Added' }, { id: `e${n(sync, 'cs-')}`, status: 'cancelled' }], nextSyncToken: `cs-${n(sync, 'cs-') + 1}` }]
       if (q.get('pageToken') === 'p2') return [200, { items: [{ id: 'e2', status: 'confirmed', summary: 'Second' }], nextSyncToken: 'cs-1' }]
       return [200, { items: [{ id: 'e1', status: 'confirmed', summary: 'First' }], nextPageToken: 'p2' }]

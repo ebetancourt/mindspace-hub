@@ -104,9 +104,13 @@ def sign_in(email=None, password=PASSWORD):
     """Sign up a fresh account through the form and wait for Connections. Every
     web route except /sign-in and /sign-up needs a session, so drives start here.
     It uses sign-up, not sign-in, because `bru auth` spends 127.0.0.1's sign-in
-    budget for 60 seconds. Clears cookies first. Returns the email."""
+    budget for 60 seconds. Clears cookies and blocked URLs first. Returns the email."""
     email = email or f"drive-{int(time.time() * 1000)}@example.com"
     cdp("Network.clearBrowserCookies")  # signed in, /sign-up would redirect away mid-fill
+    # A drive that died after Network.setBlockedURLs leaves the block in this shared Chromium,
+    # failing every later drive's matching requests ("Failed to fetch").
+    cdp("Network.enable")
+    cdp("Network.setBlockedURLs", urls=[])
     open_app("/sign-up")
     wait_for_element("#email", 15)
     for attempt in (1, 2):

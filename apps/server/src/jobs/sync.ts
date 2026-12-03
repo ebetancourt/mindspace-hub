@@ -105,6 +105,8 @@ export async function runSync(deps: SyncDeps, job: Pick<Job<SyncJob>, 'data'>): 
       if (result.done) break
     }
   } catch (e) {
+    // ponytail: a page that can never commit (say, jsonb refusing a \u0000) fails every run at the
+    // same cursor, with the driver's message as last_error. Skip or quarantine records if that shows up.
     const error = String((e as Error)?.message ?? e).slice(0, 500)
     await tenant(async (tx) => {
       await tx.update(schema.syncRuns).set({ status: 'failed', error, finishedAt: new Date() }).where(eq(schema.syncRuns.id, run.id))
@@ -119,9 +121,17 @@ export async function runSync(deps: SyncDeps, job: Pick<Job<SyncJob>, 'data'>): 
   await tenant(async (tx) => {
     const now = new Date()
     await tx.update(schema.syncRuns).set({ status: 'ok', finishedAt: now }).where(eq(schema.syncRuns.id, run.id))
+    // Health is per connection, runs are per stream: stay failing while another stream's latest run failed.
+    const failing = await tx.execute(sql`
+      select 1 from (
+        select distinct on (stream) status from sync_runs
+        where connection_id = ${connectionId} and status <> 'running'
+        order by stream, started_at desc
+      ) latest where status = 'failed' limit 1`)
+    const healthy = failing.length === 0 && { lastError: null, status: sql`case when ${schema.connections.status} = 'error' then 'active' else ${schema.connections.status} end` }
     await tx
       .update(schema.connections)
-      .set({ lastSyncAt: now, lastError: null, status: sql`case when ${schema.connections.status} = 'error' then 'active' else ${schema.connections.status} end` })
+      .set({ lastSyncAt: now, ...healthy })
       .where(eq(schema.connections.id, connectionId))
     await tx.delete(schema.syncRuns).where(and(eq(schema.syncRuns.connectionId, connectionId), lt(schema.syncRuns.startedAt, new Date(now.getTime() - KEEP_RUNS_DAYS * 86_400_000))))
   })
@@ -131,8 +141,9 @@ export async function runSync(deps: SyncDeps, job: Pick<Job<SyncJob>, 'data'>): 
 /** A job the worker will never run: its workspace doesn't own the connection, or the stream is gone. */
 export class RefusedJob extends Error {}
 
-/** Writes a `running` row unless one for this stream started within STALE_MS. The
- * transaction-scoped advisory lock makes check-and-insert atomic across workers. */
+/** Writes a `running` row unless one for this stream started within STALE_MS; an older
+ * one is a crashed worker's, and is closed as failed. The transaction-scoped advisory
+ * lock makes check-and-insert atomic across workers. */
 async function startRun(db: Db, { workspaceId, connectionId, stream }: SyncJob) {
   return withTenant(db, workspaceId, async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${schedulerId({ connectionId, stream })}))`)
@@ -141,16 +152,16 @@ async function startRun(db: Db, { workspaceId, connectionId, stream }: SyncJob) 
       .from(schema.syncRuns)
       .where(and(eq(schema.syncRuns.connectionId, connectionId), eq(schema.syncRuns.stream, stream), eq(schema.syncRuns.status, 'running'), gt(schema.syncRuns.startedAt, new Date(Date.now() - STALE_MS))))
     if (busy.length) return undefined
+    await tx
+      .update(schema.syncRuns)
+      .set({ status: 'failed', error: 'interrupted: the worker stopped during this sync', finishedAt: new Date() })
+      .where(and(eq(schema.syncRuns.connectionId, connectionId), eq(schema.syncRuns.stream, stream), eq(schema.syncRuns.status, 'running')))
     const [run] = await tx.insert(schema.syncRuns).values({ workspaceId, connectionId, stream, status: 'running' }).returning({ id: schema.syncRuns.id })
     return run!
   })
 }
 
-const queues = new WeakMap<Redis, Queue<SyncJob>>()
+let shared: Queue<SyncJob> | undefined
 /** The API's handle on the sync queue: deps.syncQueue, or one made on first use (spec generation has no Redis). */
-export function syncQueue({ redis, syncQueue }: { redis: Redis; syncQueue?: Queue<SyncJob> }): Queue<SyncJob> {
-  if (syncQueue) return syncQueue
-  let q = queues.get(redis)
-  if (!q) queues.set(redis, (q = new Queue<SyncJob>(SYNC_QUEUE, { connection: redis })))
-  return q
-}
+export const syncQueue = ({ redis, syncQueue }: { redis: Redis; syncQueue?: Queue<SyncJob> }): Queue<SyncJob> =>
+  syncQueue ?? (shared ??= new Queue<SyncJob>(SYNC_QUEUE, { connection: redis }))

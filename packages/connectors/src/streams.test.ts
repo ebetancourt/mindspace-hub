@@ -64,6 +64,7 @@ describe('google', () => {
     expect(full).toEqual({ cursor: { syncToken: 'cs-1' }, records: ['e1', 'e2'] })
     expect(await drain(google.streams.calendar, ctx, full.cursor)).toEqual({ cursor: { syncToken: 'cs-2' }, records: ['e3', '-e1'] })
     expect(await google.streams.calendar.run(ctx, { syncToken: 'cs-expired' })).toEqual({ records: [], cursor: null, done: false })
+    expect(await drain(google.streams.calendar, ctx, { syncToken: 'cs-paged' })).toEqual({ cursor: { syncToken: 'cs-9' }, records: ['e8', '-e9'] })
   })
 
   test('drive: every file, then the changes feed from the token taken first', async () => {

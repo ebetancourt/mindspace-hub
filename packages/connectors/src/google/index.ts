@@ -293,7 +293,8 @@ export default defineConnector({
       every: '15m',
       run: async (ctx, cursor) => {
         const c = cursor as { syncToken?: string; pageToken?: string } | null
-        const q = new URLSearchParams({ maxResults: '250', showDeleted: 'true', ...(c?.pageToken ? { pageToken: c.pageToken } : c?.syncToken && { syncToken: c.syncToken }) })
+        // An incremental sync pages with its sync token and the page token together.
+        const q = new URLSearchParams({ maxResults: '250', showDeleted: 'true', ...(c?.syncToken && { syncToken: c.syncToken }), ...(c?.pageToken && { pageToken: c.pageToken }) })
         const page = await json<{ items?: { id: string; status?: string }[]; nextPageToken?: string; nextSyncToken?: string }>(
           ctx,
           `/calendar/v3/calendars/primary/events?${q}`,
@@ -301,7 +302,7 @@ export default defineConnector({
         )
         if (!page) return { records: [], cursor: null, done: false }
         const records = (page.items ?? []).map((e) => ({ externalId: e.id, data: e, deleted: e.status === 'cancelled' }))
-        if (page.nextPageToken) return { records, cursor: { pageToken: page.nextPageToken }, done: false }
+        if (page.nextPageToken) return { records, cursor: { syncToken: c?.syncToken, pageToken: page.nextPageToken }, done: false }
         return { records, cursor: { syncToken: page.nextSyncToken }, done: true }
       },
     }),

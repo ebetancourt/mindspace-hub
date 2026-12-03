@@ -159,6 +159,9 @@ bru() {
   local run tag; run=$(run_dir)
   tag=$(echo "${1:-all}" | tr '/.' '--' | sed 's/-bru$//; s/^-*//; s/-*$//')
   cd "$SKILL/bruno"
+  # The collection signs up 11 times, against a budget of 10 a minute per IP, so tokens/02 waits out the window; a
+  # drive's sign-up in the same minute only adds to that. Start every run with fresh rate-limit counters (this instance's Redis only).
+  docker exec "$PROJECT-redis-1" sh -c "redis-cli --scan --pattern 'ratelimit:*' | xargs -r redis-cli del" >/dev/null
   # developer sandbox: bruno/connections seeds rows as the owner role through docker exec (child_process).
   # --disable-cookies: requests send their cookies by hand, as a browser would; the jar would add stale ones.
   "${BRU[@]}" run "${1:-.}" -r --sandbox developer --disable-cookies --env verify --env-var "baseUrl=http://127.0.0.1:$API_PORT" --env-var "pgContainer=$PROJECT-postgres-1" --env-var "upstream=http://127.0.0.1:$UPSTREAM_PORT" \

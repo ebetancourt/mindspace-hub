@@ -25,6 +25,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('sync', () => {
 
   /** The stream under test; each test swaps in its own run(). */
   let run: Stream['run'] = async () => ({ records: [], cursor: null, done: true })
+  let more: Stream['run'] = async () => ({ records: [], cursor: null, done: true })
   const calls: unknown[] = []
   const testConnector = defineConnector({
     id: 'synctest',
@@ -41,6 +42,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('sync', () => {
           return run(ctx, cursor)
         },
       }),
+      more: stream({ every: '15m', run: (ctx, cursor) => more(ctx, cursor) }),
     },
   })
   const deps = { db, secrets, find: (id: string): Connector | undefined => (id === 'synctest' ? testConnector : undefined) }
@@ -112,6 +114,30 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('sync', () => {
     expect(await conn(job.data.connectionId)).toMatchObject({ status: 'active', lastError: null })
   })
 
+  test('a failing stream keeps the connection failing while its sibling streams succeed', async () => {
+    const { job } = await connection()
+    const other = { data: { ...job.data, stream: 'more' } }
+    run = async () => ({ records: [], cursor: null, done: true })
+    more = async () => Promise.reject(new Error('synctest: GET /more returned 403'))
+    await expect(runSync(deps, other)).rejects.toThrow('403')
+    await runSync(deps, job) // ok, after the failure
+    expect(await conn(job.data.connectionId)).toMatchObject({ status: 'error', lastError: 'synctest: GET /more returned 403' })
+    expect((await conn(job.data.connectionId)).lastSyncAt).not.toBeNull()
+    more = async () => ({ records: [], cursor: null, done: true })
+    await runSync(deps, other) // the failing stream recovers
+    expect(await conn(job.data.connectionId)).toMatchObject({ status: 'active', lastError: null })
+  })
+
+  test('a run left running by a crashed worker is closed as failed once stale, and the stream runs again', async () => {
+    const { job } = await connection()
+    await owner.insert(schema.syncRuns).values({ ...job.data, status: 'running', startedAt: new Date(Date.now() - 2 * 3600_000) })
+    run = async () => ({ records: [], cursor: null, done: true })
+    expect(await runSync(deps, job)).toEqual({ status: 'ok', records: 0 })
+    const r = await runs(job.data.connectionId)
+    expect(r.map((x) => x.status).sort()).toEqual(['failed', 'ok'])
+    expect(r.find((x) => x.status === 'failed')!.error).toMatch(/^interrupted/)
+  })
+
   test('the worker refuses a job whose workspace does not own the connection', async () => {
     const victim = await connection()
     const attacker = await connection()
@@ -139,9 +165,9 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('sync', () => {
     try {
       await scheduleSync(queue, testConnector, 'ws', 'conn')
       await scheduleSync(queue, testConnector, 'ws', 'conn') // reconnect: same scheduler
-      const [s] = await queue.getJobSchedulers()
-      expect(await queue.getJobSchedulersCount()).toBe(1)
-      expect(s).toMatchObject({ key: schedulerId({ connectionId: 'conn', stream: 'items' }), every: 15 * 60_000, template: { data: { workspaceId: 'ws', connectionId: 'conn', stream: 'items' } } })
+      const s = (await queue.getJobSchedulers()).find((x) => x.key === schedulerId({ connectionId: 'conn', stream: 'items' }))
+      expect(await queue.getJobSchedulersCount()).toBe(2)
+      expect(s).toMatchObject({ every: 15 * 60_000, template: { data: { workspaceId: 'ws', connectionId: 'conn', stream: 'items' } } })
       await unscheduleSync(queue, testConnector, 'conn')
       expect(await queue.getJobSchedulersCount()).toBe(0)
     } finally {
