@@ -12,8 +12,6 @@ assert js("document.querySelectorAll('[data-slot=card], [role=status], [role=ale
 for scheme in ("light", "dark"):
     color_scheme(scheme); shot(f"connections-{scheme}")
 color_scheme("light")
-click_button("Connect Google")
-assert dismiss_dialog() == "Connect: not built yet (docs/build-plan.md)"
 
 # Seed one connection per status, as the owner role (no connect flow builds them here; see the feature file).
 ws = psql(f"select m.workspace_id from memberships m join users u on u.id = m.user_id where u.email = '{email}'")
@@ -32,6 +30,8 @@ assert js("document.querySelector('[role=status]').textContent") == "Todoist (ad
 for scheme in ("light", "dark"):
     color_scheme(scheme); shot(f"connections-rows-{scheme}")
 color_scheme("light")
+click_button("Sync now")   # Connect and Reconnect are real (drives/connect-oauth.py); Sync waits for #14
+assert dismiss_dialog() == "Sync: not built yet (docs/build-plan.md)"
 
 # Rename: the dialog prefills the label; saving updates the card and the row.
 click_button("Rename Google · Personal (ada@example.com)")

@@ -1,0 +1,99 @@
+// A fake OAuth provider standing in for Google and Todoist, so a connect round
+// trip runs with no real account. `verify.sh up` starts it (window fake-oauth)
+// and points the connectors at it with MINDSPACE_<ID>_{CLIENT_ID,CLIENT_SECRET,
+// AUTHORIZE_URL,TOKEN_URL,BASE_URL}. apps/server's connect tests import it too.
+//   GET  /<provider>/authorize   consent page: an Account field, Allow and Deny
+//   POST /<provider>/token       authorization_code (client secret and PKCE checked) and refresh_token
+//   GET  /google/oauth2/v3/userinfo, GET /todoist/user   identify(), by bearer token
+// Google tokens expire in an hour and come with a refresh token, except for an
+// account whose name starts with "norefresh". Todoist tokens never expire.
+// Client ids are fake-<provider>-client, secrets fake-<provider>-secret.
+import { createHash, randomBytes } from 'node:crypto'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+/** A stable upstream account id for an account name. */
+export const fakeAccountId = (account: string) => createHash('sha256').update(account).digest('hex').slice(0, 12)
+
+export function startFakeOAuth(port = 0) {
+  const codes = new Map<string, { account: string; challenge: string | null; redirect: string; client: string }>()
+  const tokens = new Map<string, string>() // access token -> account
+
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url!, 'http://fake')
+    const [, provider = '', ...rest] = url.pathname.split('/')
+    const path = `/${rest.join('/')}`
+    const json = (status: number, body: object) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
+    console.log(req.method, url.pathname)
+    if (url.pathname === '/health') return json(200, { ok: true })
+    if (provider !== 'google' && provider !== 'todoist') return json(404, { error: 'not_found' })
+
+    if (req.method === 'GET' && path === '/authorize') {
+      const hidden = [...url.searchParams].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('')
+      return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(`<!doctype html><html lang="en"><title>Fake ${provider}</title>
+<main><h1>Sign in to fake ${provider}</h1><p>Scopes: <code id="scopes">${esc(url.searchParams.get('scope') ?? '')}</code></p>
+<form method="post" action="/${provider}/consent">${hidden}
+<label for="account">Account</label> <input id="account" name="account" value="ada@example.com">
+<button name="decision" value="allow">Allow</button> <button name="decision" value="deny">Deny</button></form></main></html>`)
+    }
+
+    const body = new URLSearchParams(
+      await new Promise<string>((ok) => {
+        let b = ''
+        req.on('data', (c) => (b += c)).on('end', () => ok(b))
+      }),
+    )
+
+    if (req.method === 'POST' && path === '/consent') {
+      const to = new URL(body.get('redirect_uri') ?? '')
+      to.searchParams.set('state', body.get('state') ?? '')
+      if (body.get('decision') === 'deny') to.searchParams.set('error', 'access_denied')
+      else {
+        const code = randomBytes(16).toString('hex')
+        codes.set(code, { account: body.get('account') ?? '', challenge: body.get('code_challenge'), redirect: to.origin + to.pathname, client: body.get('client_id') ?? '' })
+        to.searchParams.set('code', code)
+      }
+      return res.writeHead(302, { location: to.toString() }).end()
+    }
+
+    if (req.method === 'POST' && path === '/token') {
+      if (body.get('client_id') !== `fake-${provider}-client` || body.get('client_secret') !== `fake-${provider}-secret`) return json(401, { error: 'invalid_client' })
+      const issue = (account: string) => {
+        const access = `at-${randomBytes(8).toString('hex')}`
+        tokens.set(access, account)
+        if (provider === 'todoist') return { access_token: access, token_type: 'Bearer' }
+        return { access_token: access, token_type: 'Bearer', expires_in: 3600, scope: 'openid email', ...(!account.startsWith('norefresh') && { refresh_token: `rt-${account}` }) }
+      }
+      if (body.get('grant_type') === 'refresh_token') {
+        const account = /^rt-(.+)$/.exec(body.get('refresh_token') ?? '')?.[1]
+        return account ? json(200, issue(account)) : json(400, { error: 'invalid_grant' })
+      }
+      const code = body.get('code') ?? ''
+      const c = codes.get(code)
+      codes.delete(code)
+      if (!c || c.redirect !== body.get('redirect_uri') || c.client !== body.get('client_id')) return json(400, { error: 'invalid_grant' })
+      const verifier = body.get('code_verifier')
+      if (c.challenge && createHash('sha256').update(verifier ?? '').digest('base64url') !== c.challenge) return json(400, { error: 'invalid_grant' })
+      if (!c.challenge && verifier) return json(400, { error: 'invalid_request' })
+      return json(200, issue(c.account))
+    }
+
+    const account = tokens.get(req.headers.authorization?.replace(/^Bearer /, '') ?? '')
+    if (!account) return json(401, { error: 'invalid_token' })
+    if (provider === 'google' && path === '/oauth2/v3/userinfo') return json(200, { sub: fakeAccountId(account), email: account })
+    if (provider === 'todoist' && path === '/user') return json(200, { id: fakeAccountId(account), email: account })
+    json(404, { error: 'not_found' })
+  })
+
+  return new Promise<{ url: string; close: () => Promise<void> }>((ok) =>
+    server.listen(port, '127.0.0.1', () =>
+      ok({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => new Promise((done) => server.close(() => done())) }),
+    ),
+  )
+}
+
+if (import.meta.main) {
+  const { url } = await startFakeOAuth(Number(process.argv[2]))
+  console.log(`fake oauth listening on ${url}`)
+}

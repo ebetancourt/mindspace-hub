@@ -38,7 +38,7 @@ Imports only point downward.
 
 Use a primitive directly when it already does the job. Add an atom or block only when the same product meaning, such as connection status, would otherwise be repeated.
 
-Still to build: SyncActivityPage and the browser sign-in view ([ADR 0005](../../docs/adr/0005-browser-sessions.md)). AppShell stays a plain `nav` rather than moving onto Sidebar: Sidebar needs a provider, a mobile sheet and a state cookie, which four links don't. Sonner's Toaster and Tooltip's TooltipProvider are not mounted in the web app yet; mount them when a page first uses them.
+Still to build: SyncActivityPage and the browser sign-in view ([ADR 0005](../../docs/adr/0005-browser-sessions.md)). AppShell stays a plain `nav` rather than moving onto Sidebar: Sidebar needs a provider, a mobile sheet and a state cookie, which four links don't. AppShell mounts Sonner's Toaster. Tooltip's TooltipProvider is not mounted in the web app yet; mount it when a page first uses it.
 
 ## Adding a shadcn component
 

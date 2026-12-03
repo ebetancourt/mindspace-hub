@@ -1,0 +1,43 @@
+meta {
+  name: Consent at the fake provider, then the callback stores the connection
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}{{callbackPath}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{session}}
+}
+
+settings {
+  followRedirects: false
+}
+
+script:pre-request {
+  // The person picks an account and clicks Allow on the fake consent page (a form POST).
+  const axios = require('axios');
+  const authorize = new URL(bru.getVar('googleAuthorize'));
+  const form = new URLSearchParams([...authorize.searchParams, ['account', 'bruno@example.com'], ['decision', 'allow']]);
+  const r = await axios.post(`${authorize.origin}/google/consent`, form.toString(), { maxRedirects: 0, validateStatus: () => true, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+  const back = new URL(r.headers.location);
+  bru.setVar('callbackPath', back.pathname + back.search);
+}
+
+tests {
+  test("302 to /?connected=google", function () {
+    expect(res.getStatus()).to.equal(302);
+    expect(res.getHeader('location')).to.equal('/?connected=google');
+  });
+  test("one active connection for the account, with an encrypted credential", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    const ws = bru.getVar('workspaceId');
+    const row = sql(`select c.connector_id, c.display_name, c.status, cr.expires_at > now() + interval '50 minutes', position('rt-bruno' in cr.ciphertext)
+      from connections c join credentials cr on cr.connection_id = c.id where c.workspace_id = '${ws}'`);
+    expect(row).to.equal('google|bruno@example.com|active|t|0');
+  });
+}

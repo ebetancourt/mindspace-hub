@@ -108,11 +108,19 @@ def sign_in(email=None, password=PASSWORD):
     cdp("Network.clearBrowserCookies")  # signed in, /sign-up would redirect away mid-fill
     open_app("/sign-up")
     wait_for_element("#email", 15)
-    fill_input("#email", email)
-    fill_input("#password", password)
-    click_button("Create account")
-    until("location.pathname + '|' + document.querySelector('h1')?.textContent", "/|Connections", 15)
-    return email
+    for attempt in (1, 2):
+        fill_input("#email", email)
+        fill_input("#password", password)
+        click_button("Create account")
+        try:
+            until("location.pathname + '|' + document.querySelector('h1')?.textContent", "/|Connections", 15 if attempt == 2 else 6)
+            return email
+        except AssertionError:
+            # Rarely the click lands before the form is ready and nothing is sent (no POST in
+            # api.log). Retry once, but only then: not if it went through (the page left
+            # /sign-up) or was refused (an error banner, e.g. a 429).
+            if attempt == 2 or js("location.pathname") != "/sign-up" or js("!!document.querySelector('[role=alert]')"):
+                raise
 
 
 def psql(sql):

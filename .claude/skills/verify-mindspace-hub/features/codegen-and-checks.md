@@ -6,12 +6,12 @@ These are the commands every PR must pass. CI (`.github/workflows/ci.yml`) has t
 
 - `pnpm gen`: `apps/server/src/openapi.ts` writes `packages/client/openapi.json`, then `openapi-typescript` writes `packages/client/src/schema.ts`. A stale committed client fails CI.
 - `pnpm typecheck`: `tsc --noEmit` in every workspace. The root has TypeScript `^7`, and `packages/client` has `^5.9`, which `openapi-typescript` needs.
-- `pnpm test`: the `unit` project (`*.test.ts`: the connector contract, RLS isolation, secrets, signed ctx and token refresh, auth, API tokens, the connections API, browser-session ctx, and the browser service's egress), the `storybook` project (every story in headless Chromium with axe, where a violation fails), and `storybook-dark` (the same in the dark theme).
+- `pnpm test`: the `unit` project (`*.test.ts`: the connector contract, RLS isolation, secrets, signed ctx and token refresh, auth, API tokens, the connections API, OAuth connect, browser-session ctx, and the browser service's egress), the `storybook` project (every story in headless Chromium with axe, where a violation fails), and `storybook-dark` (the same in the dark theme).
 - `pnpm storybook`: Storybook on :6006, with tiers Primitives → Atoms → Blocks → Templates and a theme toolbar.
 
 ## How to get to it (user POV)
 
-Run them from the repo root. `pnpm test` needs Postgres (for RLS, the ctx refresh and the session tests), Redis (for the auth, API tokens and connections API tests) and Playwright's Chromium (for the stories, and launched locally by the session tests). The browser-service test needs the verify instance's `browser` service (`BROWSER_WS_URL`).
+Run them from the repo root. `pnpm test` needs Postgres (for RLS, the ctx refresh and the session tests), Redis (for the auth, API tokens, connections API and OAuth connect tests) and Playwright's Chromium (for the stories, and launched locally by the session tests). The browser-service test needs the verify instance's `browser` service (`BROWSER_WS_URL`).
 
 ## Driving it with verify.sh
 
@@ -24,8 +24,8 @@ $V cli gen-check bash -c 'pnpm gen >/dev/null && git diff --exit-code --stat -- 
 
 The proof is `cli.tsv` showing exit 0 for each command, plus:
 
-- `cli-test.log` lists as passed, not skipped, the `row-level security`, `buildCtx and refresh (database)`, `auth`, `API tokens`, `connections API`, `session ctx against a fake cookie site (database, Chromium)` and `the browser service reaches the internet, and nothing private` tests. The verbose reporter prints test names; the default one doesn't. After #16 the run is 62 files and 220 tests: every story runs twice, once per theme (CI's `check` job skips 2, because it has no browser service).
-- The RLS test really ran against the verify database: `select n_tup_ins, n_tup_del from pg_stat_user_tables where relname='workspaces'` (through `docker compose -p "${MSV_PROJECT:?}" exec -T postgres psql -U mindspace -d mindspace -tAc …`) rises by exactly 2 and 2 around an RLS-only run (`$V cli rls pnpm exec vitest run --project unit packages/db/src/rls.test.ts`). A full `pnpm test` moves it more, because the ctx, session, auth, API tokens and connections API tests create workspaces too. The counters add up across the instance's life, so compare before and after.
+- `cli-test.log` lists as passed, not skipped, the `row-level security`, `buildCtx and refresh (database)`, `auth`, `API tokens`, `connections API`, `OAuth connect`, `session ctx against a fake cookie site (database, Chromium)` and `the browser service reaches the internet, and nothing private` tests. The verbose reporter prints test names; the default one doesn't. After #16 the run is 62 files and 220 tests: every story runs twice, once per theme (CI's `check` job skips 2, because it has no browser service).
+- The RLS test really ran against the verify database: `select n_tup_ins, n_tup_del from pg_stat_user_tables where relname='workspaces'` (through `docker compose -p "${MSV_PROJECT:?}" exec -T postgres psql -U mindspace -d mindspace -tAc …`) rises by exactly 2 and 2 around an RLS-only run (`$V cli rls pnpm exec vitest run --project unit packages/db/src/rls.test.ts`). A full `pnpm test` moves it more, because the ctx, session, auth, API tokens, connections API and OAuth connect tests create workspaces too. The counters add up across the instance's life, so compare before and after.
 - `gen-check` printed no diff.
 
 Storybook, with a dark-theme screenshot of one story:
@@ -40,5 +40,5 @@ The drive is [drives/codegen-and-checks.py](drives/codegen-and-checks.py). `open
 
 - `pnpm gen` rewrites files. Run `gen-check` on a clean tree, or you'll diff your own edits.
 - The axe check runs in both themes (`packages/ui/vitest.dark.config.ts` sets the toolbar global's initial value). In Storybook, `color_scheme()` does nothing: its theme comes from the toolbar global (`&globals=theme:dark`), not from the OS preference.
-- Suites **skip** instead of failing when their env is missing: RLS and the ctx `(database)` block need `DATABASE_URL` and `MIGRATION_DATABASE_URL`, `auth` needs `DATABASE_URL` and `REDIS_URL`, `API tokens` and `connections API` need all three, the session `(database, Chromium)` block needs the two database URLs, and the browser-service test needs `BROWSER_WS_URL`. A green run with skips is not a proof. A bare `pnpm test` reads them from `.env`, which is your dev database; through `verify.sh cli` it uses the verify one.
+- Suites **skip** instead of failing when their env is missing: RLS and the ctx `(database)` block need `DATABASE_URL` and `MIGRATION_DATABASE_URL`, `auth` needs `DATABASE_URL` and `REDIS_URL`, `API tokens`, `connections API` and `OAuth connect` need all three, the session `(database, Chromium)` block needs the two database URLs, and the browser-service test needs `BROWSER_WS_URL`. A green run with skips is not a proof. A bare `pnpm test` reads them from `.env`, which is your dev database; through `verify.sh cli` it uses the verify one.
 - The CI diff ignores untracked files. A brand-new generated file would slip past `gen-check`, so check `git status` too.

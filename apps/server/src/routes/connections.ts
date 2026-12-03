@@ -1,13 +1,22 @@
-// The workspace's connections: list, label, disconnect. Every query runs under
-// withTenant with the session's workspace, so another workspace's row is a 404.
+// The workspace's connections: connect (OAuth), list, label, disconnect. Every
+// query runs under withTenant with the session's workspace, so another
+// workspace's row is a 404.
+import { createHash, randomBytes } from 'node:crypto'
+import { connectorById } from '@mindspace-hub/connectors'
 import { schema, withTenant } from '@mindspace-hub/db'
+import type { OAuth2Static } from '@mindspace-hub/sdk'
 import { asc, eq } from 'drizzle-orm'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { App, Deps } from '../app.ts'
-import { sessionOf } from './auth.ts'
+import { buildCtxFromToken, credentialSafe, oauthClient, type OAuthSecret } from '../services/ctx.ts'
+import { limiter, sessionOf } from './auth.ts'
 
-const { connections } = schema
+const { connections, credentials } = schema
+
+/** A started OAuth connect, in Redis under oauth:<state> for 10 minutes, used once. */
+type Pending = { workspaceId: string; userId: string; connectorId: string; verifier: string }
+const STATE_TTL_S = 600
 
 const Connection = z.object({
   id: z.uuid(),
@@ -43,12 +52,124 @@ export async function connectionRoutes(app: App, deps: Deps) {
   const { db } = deps
   const tags = ['Connections']
 
+  const allow = limiter(deps.redis)
+  const redirectUri = `${deps.env.PUBLIC_URL}/v1/oauth/callback`
+
   /** The session's workspace, or a 401. Web session only, like token management (#9): a bearer token gets 401 here. */
   async function workspaceOf(req: FastifyRequest, reply: FastifyReply) {
     const me = await sessionOf(deps, req)
     if (!me) void reply.code(401).send({ error: 'unauthenticated' })
     return me?.workspace.id
   }
+
+  // Connect and reconnect are one flow: the callback upserts on
+  // (workspace, connector, external_account_id), so the same account updates its row.
+  app.post(
+    '/v1/connections',
+    {
+      schema: {
+        operationId: 'connect',
+        tags,
+        summary: 'Start connecting an account: returns the URL to send the person to',
+        description: "OAuth connectors only. The provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`.",
+        body: z.object({ connectorId: z.string() }),
+        response: { 200: z.object({ authorizeUrl: z.url() }), 400: Err, 401: Err, 403: Err, 404: Err, 429: Err },
+      },
+    },
+    async (req, reply) => {
+      const me = await sessionOf(deps, req)
+      if (!me) return reply.code(401).send({ error: 'unauthenticated' })
+      const connector = connectorById(req.body.connectorId)
+      if (!connector) return reply.code(404).send({ error: 'unknown_connector' })
+      const auth = connector.auth
+      if (auth.kind !== 'oauth2' || !('tokenUrl' in auth)) return reply.code(400).send({ error: 'unsupported_auth' })
+      const client = oauthClient(connector)
+      if (!client) return reply.code(404).send({ error: 'not_configured' })
+      // Each start parks a key in Redis (noeviction), so a signed-in user can't flood it.
+      if (!(await allow(`connect:user:${me.user.id}`, 20))) return reply.code(429).header('retry-after', 60).send({ error: 'rate_limited' })
+
+      const state = randomBytes(32).toString('base64url')
+      const verifier = randomBytes(32).toString('base64url')
+      const pending: Pending = { workspaceId: me.workspace.id, userId: me.user.id, connectorId: connector.id, verifier }
+      await deps.redis.set(`oauth:${state}`, JSON.stringify(pending), 'EX', STATE_TTL_S)
+      return { authorizeUrl: authorizeUrl(auth, client.id, redirectUri, state, verifier) }
+    },
+  )
+
+  app.get(
+    '/v1/oauth/callback',
+    {
+      schema: {
+        operationId: 'finishConnect',
+        tags,
+        summary: 'The provider redirects here; stores the connection and redirects to the app',
+        querystring: z.object({ code: z.string().optional(), state: z.string().optional(), error: z.string().optional() }),
+      },
+    },
+    async (req, reply) => {
+      const fail = (why: string) => reply.redirect(`/?connect_error=${why}`)
+      // Every outcome is a redirect: this is a top-level navigation, so a raw 500 would strand the person.
+      try {
+        // Single use: a replayed or expired state finds nothing.
+        const raw = req.query.state ? await deps.redis.getdel(`oauth:${req.query.state}`) : null
+        const pending = raw ? (JSON.parse(raw) as Pending) : undefined
+        // The flow must finish in the session that started it, or someone could
+        // land their own account in another person's workspace (or the reverse).
+        const me = await sessionOf(deps, req)
+        if (!pending || !me || me.user.id !== pending.userId || me.workspace.id !== pending.workspaceId) return fail('state')
+        if (req.query.error || !req.query.code) return fail('denied')
+        const connector = connectorById(pending.connectorId)!
+        const auth = connector.auth as OAuth2Static
+        const client = oauthClient(connector)
+        if (!client) return fail('not_configured')
+
+        const body = new URLSearchParams({ grant_type: 'authorization_code', code: req.query.code, redirect_uri: redirectUri, client_id: client.id })
+        if (client.secret) body.set('client_secret', client.secret)
+        if (auth.pkce !== false) body.set('code_verifier', pending.verifier)
+        const res = await fetch(credentialSafe(connector, new URL(auth.tokenUrl)), {
+          method: 'POST',
+          body,
+          headers: { accept: 'application/json' },
+          redirect: 'error',
+          signal: AbortSignal.timeout(10_000),
+        }).catch(() => undefined)
+        const token = (await res?.json().catch(() => null)) as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string } | null
+        if (!res?.ok || typeof token?.access_token !== 'string') return fail('exchange')
+        // An expiring token with no refresh token would die within the hour.
+        if (token.expires_in && !token.refresh_token) return fail('no_refresh_token')
+
+        const secret: OAuthSecret = { accessToken: token.access_token, ...(token.refresh_token && { refreshToken: token.refresh_token }) }
+        let identity
+        try {
+          identity = await connector.identify(buildCtxFromToken(connector, secret))
+        } catch (e) {
+          req.log.warn({ err: e, connector: connector.id }, 'identify failed')
+          return fail('identify')
+        }
+        const granted = token.scope ? token.scope.split(/[ ,]+/).filter(Boolean) : auth.scopes
+        const expiresAt = token.expires_in ? new Date(Date.now() + token.expires_in * 1000) : null
+        const sealed = deps.secrets.encrypt(secret)
+        await withTenant(db, pending.workspaceId, async (tx) => {
+          const [row] = await tx
+            .insert(connections)
+            .values({ workspaceId: pending.workspaceId, connectorId: connector.id, externalAccountId: identity.externalId, displayName: identity.name, grantedScopes: granted })
+            .onConflictDoUpdate({
+              target: [connections.workspaceId, connections.connectorId, connections.externalAccountId],
+              set: { displayName: identity.name, grantedScopes: granted, status: 'active', lastError: null },
+            })
+            .returning({ id: connections.id })
+          await tx
+            .insert(credentials)
+            .values({ connectionId: row!.id, workspaceId: pending.workspaceId, ...sealed, expiresAt })
+            .onConflictDoUpdate({ target: credentials.connectionId, set: { ...sealed, expiresAt } })
+        })
+        return reply.redirect(`/?connected=${connector.id}`)
+      } catch (e) {
+        req.log.error({ err: e }, 'oauth callback failed') // e.g. a deadlock with a concurrent refresh; a new connect retries
+        return fail('server')
+      }
+    },
+  )
 
   app.get(
     '/v1/connections',
@@ -105,4 +226,20 @@ export async function connectionRoutes(app: App, deps: Deps) {
       return row ? reply.code(204).send(null) : reply.code(404).send({ error: 'not_found' })
     },
   )
+}
+
+function authorizeUrl(auth: OAuth2Static, clientId: string, redirectUri: string, state: string, verifier: string) {
+  const url = new URL(auth.authorizeUrl)
+  const q = url.searchParams
+  q.set('response_type', 'code')
+  q.set('client_id', clientId)
+  q.set('redirect_uri', redirectUri)
+  q.set('scope', auth.scopes.join(auth.scopeSeparator ?? ' '))
+  q.set('state', state)
+  if (auth.pkce !== false) {
+    q.set('code_challenge', createHash('sha256').update(verifier).digest('base64url'))
+    q.set('code_challenge_method', 'S256')
+  }
+  for (const [k, v] of Object.entries(auth.authorizeParams ?? {})) q.set(k, v)
+  return url.toString()
 }

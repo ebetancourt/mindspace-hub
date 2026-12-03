@@ -1,0 +1,47 @@
+meta {
+  name: Start connecting Google
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/connections
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "connectorId": "google" }
+}
+
+script:post-response {
+  bru.setVar('googleAuthorize', res.getBody().authorizeUrl);
+}
+
+tests {
+  test("200 with an authorize URL on the fake provider", function () {
+    expect(res.getStatus()).to.equal(200);
+    const u = new URL(res.getBody().authorizeUrl);
+    expect(u.pathname).to.equal('/google/authorize');
+  });
+  test("state, PKCE (S256), the client and the callback", function () {
+    const q = new URL(res.getBody().authorizeUrl).searchParams;
+    expect(q.get('state')).to.match(/^[\w-]{43}$/);
+    expect(q.get('code_challenge')).to.match(/^[\w-]{43}$/);
+    expect(q.get('code_challenge_method')).to.equal('S256');
+    expect(q.get('response_type')).to.equal('code');
+    expect(q.get('client_id')).to.equal('fake-google-client');
+    expect(q.get('redirect_uri')).to.match(/^http:\/\/127\.0\.0\.1:\d+\/v1\/oauth\/callback$/);
+  });
+  test("Google's scopes, offline access and the account chooser", function () {
+    const q = new URL(res.getBody().authorizeUrl).searchParams;
+    expect(q.get('scope').split(' ')).to.eql(['openid', 'email', 'profile', 'https://www.googleapis.com/auth/gmail.modify', 'https://www.googleapis.com/auth/calendar', 'https://www.googleapis.com/auth/drive']);
+    expect(q.get('access_type')).to.equal('offline');
+    expect(q.get('prompt')).to.equal('consent select_account');
+  });
+}

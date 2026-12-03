@@ -113,6 +113,13 @@ async function loadSecret({ db, secrets }: CtxDeps, connector: Connector, conn: 
   return result.secret
 }
 
+/** The connector's OAuth client from the env, one pair per connector: MINDSPACE_GOOGLE_CLIENT_ID, … */
+export function oauthClient(connector: Connector): { id: string; secret?: string } | undefined {
+  const prefix = `MINDSPACE_${connector.id.toUpperCase().replaceAll('-', '_')}_CLIENT_`
+  const id = process.env[`${prefix}ID`]
+  return id ? { id, secret: process.env[`${prefix}SECRET`] || undefined } : undefined
+}
+
 type Refreshed = { secret: OAuthSecret; expiresAt: Date | null } | { error: string }
 
 async function refresh(connector: Connector, current: OAuthSecret): Promise<Refreshed> {
@@ -120,13 +127,10 @@ async function refresh(connector: Connector, current: OAuthSecret): Promise<Refr
   if (auth.kind !== 'oauth2' || !('tokenUrl' in auth)) throw new Error(`${connector.id}: cannot refresh ${auth.kind} credentials`)
   if (!current.refreshToken) return { error: 'access token expired and there is no refresh token' }
 
-  // OAuth clients live in the env, one pair per connector: MINDSPACE_GOOGLE_CLIENT_ID, …
-  const prefix = `MINDSPACE_${connector.id.toUpperCase().replaceAll('-', '_')}_CLIENT_`
-  const clientId = process.env[`${prefix}ID`]
-  if (!clientId) throw new Error(`${prefix}ID is not set`)
-  const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: current.refreshToken, client_id: clientId })
-  const clientSecret = process.env[`${prefix}SECRET`]
-  if (clientSecret) body.set('client_secret', clientSecret)
+  const client = oauthClient(connector)
+  if (!client) throw new Error(`${connector.id}: no OAuth client configured`)
+  const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: current.refreshToken, client_id: client.id })
+  if (client.secret) body.set('client_secret', client.secret)
 
   // The row lock is held across this call, so it is bounded and never redirected.
   const res = await fetch(credentialSafe(connector, new URL(auth.tokenUrl)), {
@@ -199,7 +203,7 @@ function resolve(connector: Connector, url: string): URL {
   return credentialSafe(connector, target)
 }
 
-function credentialSafe(connector: Connector, target: URL): URL {
+export function credentialSafe(connector: Connector, target: URL): URL {
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)
   if (target.protocol !== 'https:' && !(target.protocol === 'http:' && loopback)) {
     throw new Error(`${connector.id}: refusing to send credentials to ${target.protocol}//${target.host}`)

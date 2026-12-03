@@ -1,0 +1,26 @@
+meta {
+  name: Callback with a forged state is refused
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/oauth/callback?code=anything&state=forged
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{session}}
+}
+
+settings {
+  followRedirects: false
+}
+
+tests {
+  test("302 to /?connect_error=state", function () {
+    expect(res.getStatus()).to.equal(302);
+    expect(res.getHeader('location')).to.equal('/?connect_error=state');
+  });
+}

@@ -19,7 +19,7 @@ A person creates an account with an email and password, or with Google. The acco
   - `msh_csrf` is readable by the page and is set on the first request of any path that has no `Authorization` header. The check has no path test, so `/%761/…` (which the router decodes to `/v1/`) is covered too.
   - Over https these cookies, and Google sign-in's short-lived `msh_google`, are `Secure` and carry the `__Host-` prefix.
 - **CSRF:** every `POST`, `PUT`, `PATCH` or `DELETE` without an `Authorization` header must send `X-CSRF-Token` equal to the `msh_csrf` cookie, or it gets **403** `csrf`. The web client adds the header itself (`apps/web/src/api.ts`).
-- **Rate limits:** each auth `POST`, and the Google callback, allows 10 a minute per IP, and sign-in also allows 10 a minute per email. Beyond that the answer is **429** `rate_limited` with `Retry-After: 60`. The counts live in Redis under `ratelimit:*`, and each window starts at the first hit. The limits are independent, so an IP over its limit is refused for every email.
+- **Rate limits:** each auth `POST`, and the Google callback, allows 10 a minute per IP (a separate budget per route), and sign-in also allows 10 a minute per email. Beyond that the answer is **429** `rate_limited` with `Retry-After: 60`. The counts live in Redis under `ratelimit:*`, and each window starts at the first hit. The limits are independent, so an IP over its limit is refused for every email.
 - **Web:**
   - `/sign-in` and `/sign-up` render the `SignInPage` template.
   - Every other route needs a session: signed out redirects to `/sign-in`, and signed in, `/sign-in` and `/sign-up` redirect to `/`. `PATCH` and `DELETE /v1/me` are in [account-page.md](account-page.md).
@@ -81,7 +81,7 @@ Google sign-in is **verified-unreachable** on the verify instance. It needs the 
 
 ## Gotchas
 
-- **`bru auth` uses up 127.0.0.1's sign-in budget for 60 seconds** (request 10). Its 429 comes from the per-IP limit, which is checked first; the per-email limit is proven only by `auth.test.ts`. Run browse drives that sign *in* first, or wait a minute; until then sign-in shows "Too many attempts". `sign_in()` uses the sign-up form, which has its own budget, so other drives are unaffected. That budget is also 10 a minute: a debug loop that signs up repeatedly spends it, and `sign_in()` then times out on the sign-up page.
+- **`bru auth` uses up 127.0.0.1's sign-in budget for 60 seconds** (request 10). Its 429 comes from the per-IP limit, which is checked first; the per-email limit is proven only by `auth.test.ts`. Run browse drives that sign *in* first, or wait a minute; until then sign-in shows "Too many attempts". `sign_in()` uses the sign-up form, which has its own budget, so other drives are unaffected. That budget is also 10 a minute: a debug loop that signs up repeatedly spends it, and `sign_in()` then fails on the sign-up page with "Too many attempts" showing.
 - The Vite proxy connects from 127.0.0.1, so every browser on the verify instance shares one IP budget. `trustProxy` comes with #18.
 - Each sign-in or sign-up takes about 0.3 s for scrypt. That is expected.
 - `cdp("Network.clearBrowserCookies")` starts a drive signed out. The browser-use daemon keeps cookies between calls.

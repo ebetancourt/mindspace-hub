@@ -59,6 +59,7 @@ A **connector** is code: a declaration in `packages/connectors`. A **connection*
 - Each connection has an editable `label` ("Work", "Personal") beside the upstream account name.
 - An API token can be limited to a list of `connection_ids`.
 - Google's authorize request sends `prompt=consent select_account`, so connecting a second time offers the account chooser.
+- Connecting is an OAuth authorization-code flow: `POST /v1/connections` returns the authorize URL and parks the state and PKCE verifier in Redis for 10 minutes; `GET /v1/oauth/callback` checks the state against the session that started it, exchanges the code, runs `identify()` and upserts. Reconnect is the same flow. See `apps/server/src/routes/connections.ts`.
 
 See [adding-a-connector.md](adding-a-connector.md) for the contract.
 
