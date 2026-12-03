@@ -23,7 +23,7 @@ defineConnector({
   scopes: { 'todoist:read': 'Read tasks', ... },    // every scope you use, declared
   actions: { ... },           // optional: typed routes
   streams: { ... },           // optional: background sync into `records`
-  proxy: { allow: [...] },    // optional: raw passthrough (needs '<id>:proxy')
+  proxy: { allow: ['GET /files/*'] },  // optional: raw GET passthrough, * = one segment (needs '<id>:proxy')
   mcp: { url },               // optional: MCP upstream (needs '<id>:mcp')
 })
 ```

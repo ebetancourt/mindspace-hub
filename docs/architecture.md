@@ -71,7 +71,7 @@ Each surface a connector declares becomes routes:
 | --- | --- | --- |
 | Actions | `{METHOD} /v1/{connectorId}/{connectionId}{path}` | Built: every step below (`apps/server/src/routes/gateway.ts`) |
 | Streams | Worker jobs, one scheduler per connection and stream | Job shape defined; processor not built |
-| Raw proxy | `/v1/{connectorId}/{connectionId}/proxy/*`, allowlisted, `<id>:proxy` scope | v0.1 |
+| Raw proxy | `/v1/{connectorId}/{connectionId}/proxy/*`, allowlisted, `<id>:proxy` scope | Built: GET only, `mountProxy` in `gateway.ts` |
 | MCP proxy | `/mcp/{connectionId}`, streamable HTTP passthrough, `<id>:mcp` scope | v0.1 |
 
 A request through the gateway goes through these steps:
@@ -88,6 +88,8 @@ A request through the gateway goes through these steps:
 The connector code never sees the credential.
 
 In practice the checks run in this order: bearer token and scope, input validation, the connection (404 if it isn't in the token's allowlist, this workspace or this connector), `Confirm: true` (400), the connection's status (409 for `needs_reconnect` or `disabled`), then the `Idempotency-Key`. A write's key is stored in Redis per workspace for 24 hours with a fingerprint of the method, URL and body: a replay gets the stored response with `Idempotent-Replayed: true`, a different request with the same key gets 422, and one still running gets 409. Only a call that reached `action.run` is stored, whatever its outcome, except an upstream 401 or 429, which refused the write outright and frees the key. Every error is `{error, message?, upstreamStatus?, retried?}`. An upstream failure keeps its status class (a 4xx stays that 4xx, except a 401, which becomes 403 so it can't be mistaken for a bad Mindspace token; a 5xx becomes 502; a timeout 504). A read is retried once on a transient failure and a write never is. The audit entry (`audit_log`) records the token, connection, action, status and latency, never the payload, for every call that reached its connection.
+
+The raw proxy reuses the bearer, connection, status and ctx steps, but has no input schema, idempotency or retry. It allows only `GET` to paths that match the connector's `proxy.allow` (`*` is one segment), and refuses dot segments and encoded slashes. It forwards a short allowlist of request headers, so the client's `Authorization` and `Cookie` never go upstream, streams the body back with a short allowlist of response headers, never `Set-Cookie`, and passes the upstream's status through, except a 401, which becomes 403. Proxied writes wait for idempotency over a streamed response.
 
 The MCP proxy forwards bytes and the `Mcp-Session-Id` header without parsing MCP, swapping the client's Mindspace token for the upstream credential. Filtering which tools a client may use needs parsing and comes later. A connector whose MCP URL the user types in must go through the same SSRF guard as every `ctx.fetch` (`services/ssrf.ts`): resolve the host, refuse private and link-local addresses, and connect to the checked IP.
 

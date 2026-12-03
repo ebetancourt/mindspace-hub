@@ -24,8 +24,8 @@
 `bruno/connectors/list-connectors.bru` pins today's catalogue exactly. It checks:
 - 200 JSON
 - the ids `google`, `todoist` and `karakeep`, in registry order
-- Google and Todoist are `oauth2`; Karakeep is `api_key` with `fields` JSON Schema (`apiKey`: string, title "API key", description "In Karakeep: Settings → API Keys", `maxLength` 512, required); all have surfaces `["actions"]`
-- Google's seven scopes, Todoist's three and Karakeep's one, each with a description
+- Google and Todoist are `oauth2`; Karakeep is `api_key` with `fields` JSON Schema (`apiKey`: string, title "API key", description "In Karakeep: Settings → API Keys", `maxLength` 512, required); Google has surfaces `["actions", "proxy"]`, the others `["actions"]`
+- Google's eight scopes (`google:proxy` among them), Todoist's three and Karakeep's one, each with a description
 - Karakeep's `instance`: `{label: 'Karakeep address', example: 'https://karakeep.example.com', default: 'https://cloud.karakeep.com'}`; Google has none (Bruno checks it; Todoist has none either)
 
 The pinning is deliberate. **Adding or changing a connector fails this request until you update it**, which keeps this file and the collection honest.

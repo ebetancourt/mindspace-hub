@@ -1,6 +1,7 @@
+import { Readable } from 'node:stream'
 import { connectors } from '@mindspace-hub/connectors'
 import { schema, withTenant } from '@mindspace-hub/db'
-import { type Action, type Connector, UpstreamError } from '@mindspace-hub/sdk'
+import { type Action, type Connector, type Ctx, UpstreamError } from '@mindspace-hub/sdk'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { App, Deps } from '../app.ts'
@@ -28,10 +29,14 @@ const PENDING_S = 300
  * so each connector appears in the OpenAPI spec and the generated client. Each call
  * runs the steps in docs/architecture.md (The gateway): bearer token and scope,
  * connection under RLS, input validation, confirmation and idempotency, the signed
- * ctx, action.run, then the audit row. Not built yet: the raw and MCP proxies.
+ * ctx, action.run, then the audit row. A connector with `proxy` also gets the raw proxy
+ * (mountProxy). Not built yet: the MCP proxy.
  */
 export async function gatewayRoutes(app: App, deps: Deps) {
-  for (const c of connectors) mountConnector(app, deps, c)
+  for (const c of connectors) {
+    mountConnector(app, deps, c)
+    if (c.proxy) mountProxy(app, deps, c)
+  }
 }
 
 /** One connector's actions. Exported so tests can mount a connector that isn't in the registry. */
@@ -80,16 +85,41 @@ export function mountConnector(app: App, deps: Deps, c: Connector) {
       preHandler: connection(c.id),
       onSend: audit(deps, `${c.id}.${name}`),
       handler: (req, reply) => run(deps, c, a, idempotent, req, reply),
-      // The envelope for errors the handler didn't produce: validation, and anything unexpected (never its message).
-      errorHandler: (err: { statusCode?: number; validation?: unknown; message: string }, req, reply) => {
-        if (err.validation) return reply.code(400).send({ error: 'invalid_request', message: err.message })
-        if ((err.statusCode ?? 500) < 500) return reply.code(err.statusCode!).send({ error: 'bad_request', message: err.message })
-        req.log.error({ err }, 'gateway: unexpected error')
-        return reply.code(500).send({ error: 'internal', message: 'The request failed.' })
-      },
+      errorHandler: envelope,
     })
   }
 }
+
+/** The envelope for errors the handler didn't produce: validation, and anything unexpected (never its message). */
+function envelope(err: { statusCode?: number; validation?: unknown; message: string }, req: FastifyRequest, reply: FastifyReply) {
+  if (err.validation) return reply.code(400).send({ error: 'invalid_request', message: err.message })
+  if ((err.statusCode ?? 500) < 500) return reply.code(err.statusCode!).send({ error: 'bad_request', message: err.message })
+  req.log.error({ err }, 'gateway: unexpected error')
+  return reply.code(500).send({ error: 'internal', message: 'The request failed.' })
+}
+
+/** A needs_reconnect or disabled connection gets 409 without calling upstream. */
+function unusable(conn: NonNullable<FastifyRequest['gatewayConnection']>): Reply | undefined {
+  if (conn.status !== 'needs_reconnect' && conn.status !== 'disabled') return
+  return fail(409, conn.status, conn.status === 'disabled' ? 'This connection is disabled.' : (conn.lastError ?? 'Connect the account again.'))
+}
+
+/** The connection's signed ctx, refreshing its token on the way, or the reply that stops the call. */
+async function openCtx(deps: Deps, c: Connector, req: FastifyRequest): Promise<Ctx | Reply> {
+  const conn = req.gatewayConnection!
+  try {
+    return await buildCtx(
+      { db: deps.db, secrets: deps.secrets, browserWsUrl: deps.env.BROWSER_WS_URL },
+      c,
+      { id: conn.id, workspaceId: req.bearer!.workspaceId, baseUrl: (conn.settings as { baseUrl?: string }).baseUrl },
+    )
+  } catch (e) {
+    if (e instanceof NeedsReconnect) return fail(409, 'needs_reconnect', e.message)
+    req.log.error({ err: e }, 'gateway: building ctx failed')
+    return fail(503, 'credential_unavailable', 'The connection’s credential could not be loaded. Try again.')
+  }
+}
+const isReply = (x: Ctx | Reply): x is Reply => 'status' in x && 'body' in x
 
 async function run(deps: Deps, c: Connector, a: Action, idempotent: boolean, req: FastifyRequest, reply: FastifyReply) {
   const t = req.bearer!
@@ -97,9 +127,8 @@ async function run(deps: Deps, c: Connector, a: Action, idempotent: boolean, req
   const send = (r: Reply) => reply.code(r.status).send(r.body)
 
   if (a.confirm && req.headers.confirm !== 'true') return send(fail(400, 'confirmation_required', 'This action needs the header Confirm: true.'))
-  if (conn.status === 'needs_reconnect' || conn.status === 'disabled') {
-    return send(fail(409, conn.status, conn.status === 'disabled' ? 'This connection is disabled.' : (conn.lastError ?? 'Connect the account again.')))
-  }
+  const stop = unusable(conn)
+  if (stop) return send(stop)
 
   let key: string | undefined
   let store: ((r: Reply) => Promise<unknown>) | undefined
@@ -127,18 +156,10 @@ async function run(deps: Deps, c: Connector, a: Action, idempotent: boolean, req
     }
   }
 
-  let ctx
-  try {
-    ctx = await buildCtx(
-      { db: deps.db, secrets: deps.secrets, browserWsUrl: deps.env.BROWSER_WS_URL },
-      c,
-      { id: conn.id, workspaceId: t.workspaceId, baseUrl: (conn.settings as { baseUrl?: string }).baseUrl },
-    )
-  } catch (e) {
+  const ctx = await openCtx(deps, c, req)
+  if (isReply(ctx)) {
     if (key) await deps.redis.del(key)
-    if (e instanceof NeedsReconnect) return send(fail(409, 'needs_reconnect', e.message))
-    req.log.error({ err: e }, 'gateway: building ctx failed')
-    return send(fail(503, 'credential_unavailable', 'The connection’s credential could not be loaded. Try again.'))
+    return send(ctx)
   }
 
   let result: Reply
@@ -208,4 +229,68 @@ const audit = ({ db }: Deps, action: string) => async (req: FastifyRequest, repl
     req.log.error({ err: e }, 'gateway: audit write failed') // the action already ran; don't turn its answer into an error
   }
   return payload
+}
+
+// ---- Raw proxy: /v1/{connectorId}/{connectionId}/proxy/* --------------------------------
+
+/** Request headers a proxied call passes upstream. Everything else is dropped: Authorization, Cookie, Host, hop-by-hop. */
+const PASS_UP = ['accept', 'accept-language', 'if-match', 'if-none-match', 'if-modified-since', 'if-unmodified-since', 'range']
+/** Response headers passed back. Never Set-Cookie or hop-by-hop; Content-Length only when fetch hasn't decoded the body. */
+const PASS_DOWN = ['content-type', 'content-disposition', 'content-language', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'cache-control', 'expires', 'retry-after']
+
+/** The upstream path and query after /proxy, or undefined for one that could step outside it. */
+function proxiedPath(url: string) {
+  const at = url.indexOf('/proxy/') + '/proxy'.length // the first /proxy/ is the route's: nothing before it can contain one
+  const q = url.indexOf('?', at)
+  const path = q < 0 ? url.slice(at) : url.slice(at, q)
+  // Encoded or literal dot segments, encoded slashes and backslashes could reach another endpoint once resolved.
+  if (/%(2e|2f|5c)|\\/i.test(path) || path.split('/').slice(1).some((s) => s === '' || s === '.' || s === '..')) return
+  return { path, query: q < 0 ? '' : url.slice(q) }
+}
+
+/** One connector's raw proxy: GET only, to paths its proxy.allow lists, needing `<id>:proxy`. */
+export function mountProxy(app: App, deps: Deps, c: Connector) {
+  const { authenticate, connection } = bearer(deps)
+  const allow = (c.proxy?.allow ?? []).map((p) => new RegExp(`^${p.slice('GET '.length).replace(/[.~-]/g, '\\$&').replaceAll('*', '[^/]+')}$`))
+  app.route({
+    method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], // so an unlisted method gets the 403, not a 404
+    url: `/v1/${c.id}/:connectionId/proxy/*`,
+    config: { bearerOnly: true },
+    exposeHeadRoute: false,
+    schema: { hide: true, params: z.object({ connectionId: z.uuid(), '*': z.string() }) },
+    onRequest: [
+      authenticate(`${c.id}:proxy`),
+      async (req, reply) => {
+        const p = proxiedPath(req.url)
+        if (req.method !== 'GET' || !p || !allow.some((re) => re.test(p.path))) {
+          return reply.code(403).send({ error: 'proxy_path_not_allowed', message: `This connector's proxy allows: ${c.proxy?.allow.join(', ')}.` })
+        }
+      },
+    ],
+    preHandler: connection(c.id),
+    onSend: audit(deps, `${c.id}.proxy`),
+    errorHandler: envelope,
+    handler: async (req, reply) => {
+      const send = (r: Reply) => reply.code(r.status).send(r.body)
+      const stop = unusable(req.gatewayConnection!)
+      if (stop) return send(stop)
+      const ctx = await openCtx(deps, c, req)
+      if (isReply(ctx)) return send(ctx)
+      const { path, query } = proxiedPath(req.url)!
+      const headers = new Headers()
+      for (const h of PASS_UP) if (typeof req.headers[h] === 'string') headers.set(h, req.headers[h])
+      let res: Response
+      try {
+        // ponytail: ctx.fetch's 30 s timeout covers the whole body, so a slower download is cut off. Pass a longer signal when one needs it.
+        res = await ctx.fetch(path + query, { headers })
+      } catch (e) {
+        if (!(e instanceof UpstreamError) && !isTimeout(e) && !isNetwork(e) && !(e instanceof BlockedAddress)) req.log.error({ err: e }, 'gateway: proxy failed')
+        return send(upstreamFailure(e, false))
+      }
+      for (const h of PASS_DOWN) if (res.headers.has(h)) reply.header(h, res.headers.get(h))
+      if (res.headers.has('content-length') && !res.headers.has('content-encoding')) reply.header('content-length', res.headers.get('content-length'))
+      // An upstream 401 is 403, as for actions, so it can't be read as a bad Mindspace token. Every other status passes through.
+      return reply.code(res.status === 401 ? 403 : res.status).send(res.body ? Readable.fromWeb(res.body as never) : null)
+    },
+  })
 }

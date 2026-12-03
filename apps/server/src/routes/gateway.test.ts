@@ -36,9 +36,13 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
 
   // A write upstream that counts calls: POST /things echoes, DELETE /things answers 204, ?fail=<n> answers n,
   // ?mode=empty answers 204, ?mode=html an HTML 200, ?mode=slow echoes after 300 ms.
+  // For the raw proxy: GET /files/bin answers every byte value, GET /files/echo the headers it got.
   const hits: string[] = []
+  const bytes = Buffer.from(Array.from({ length: 256 }, (_, i) => i))
   const acmeUpstream = createServer((req, res) => {
     hits.push(`${req.method} ${req.url}`)
+    if (req.url === '/files/bin') return res.writeHead(200, { 'content-type': 'application/octet-stream', 'set-cookie': 'up=1', 'x-internal': 'y' }).end(bytes)
+    if (req.url?.startsWith('/files/echo')) return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ url: req.url, headers: req.headers }))
     let body = ''
     req.on('data', (c) => (body += c)).on('end', async () => {
       const q = new URL(req.url!, 'http://x').searchParams
@@ -57,7 +61,8 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
       auth: apiKey({ fields: z.object({ key: z.string() }), header: 'X-Key', format: '{key}' }),
       baseUrl,
       identify: async () => ({ externalId: 'acme', name: 'acme' }),
-      scopes: { 'acme:write': 'Write things', 'acme:delete': 'Delete things' },
+      scopes: { 'acme:write': 'Write things', 'acme:delete': 'Delete things', 'acme:proxy': 'Raw reads' },
+      proxy: { allow: ['GET /files/*'] },
       actions: {
         createThing: action({
           method: 'POST',
@@ -112,10 +117,12 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     process.env.MINDSPACE_SSRF_ALLOW = '127.0.0.0/8,::1/128' // the fake upstreams are on loopback
     // The registry reads the URL overrides at import, so import after setting them.
     const { buildApp } = await import('../app.ts')
-    const { mountConnector } = await import('./gateway.ts')
+    const { mountConnector, mountProxy } = await import('./gateway.ts')
     const deps: Deps = { db, redis, secrets, env: { PUBLIC_URL, MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } }
     app = await buildApp({}, deps)
-    mountConnector(app, deps, acme(`http://127.0.0.1:${(acmeUpstream.address() as AddressInfo).port}`))
+    const acmeConnector = acme(`http://127.0.0.1:${(acmeUpstream.address() as AddressInfo).port}`)
+    mountConnector(app, deps, acmeConnector)
+    mountProxy(app, deps, acmeConnector)
     me = await signedInAccount(owner, 'gateway')
     const web = { 'x-csrf-token': 'c' }
     const cookies = { msh_csrf: 'c', msh_session: me.session }
@@ -140,7 +147,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     token = `msh_${me.workspaceId.replaceAll('-', '')}_${newToken()}`
     const [t] = await owner
       .insert(schema.apiTokens)
-      .values({ workspaceId: me.workspaceId, name: 'gateway test', tokenHash: sha256(token), scopes: ['gmail:read', 'calendar:read', 'karakeep:read', 'acme:write', 'acme:delete'] })
+      .values({ workspaceId: me.workspaceId, name: 'gateway test', tokenHash: sha256(token), scopes: ['gmail:read', 'calendar:read', 'karakeep:read', 'acme:write', 'acme:delete', 'acme:proxy'] })
       .returning()
     tokenId = t!.id
   })
@@ -310,5 +317,52 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     }
     await owner.update(schema.connections).set({ status: 'active', lastError: null }).where(and(eq(schema.connections.id, conn.acme)))
     expect(hits.length).toBe(n)
+  })
+
+  describe('raw proxy', () => {
+    const proxy = (path: string, opts: Parameters<typeof call>[2] & { method?: 'GET' | 'POST' | 'DELETE' } = {}) => call(opts.method ?? 'GET', `/v1/acme/${conn.acme}/proxy${path}`, opts)
+
+    test('a path, method or traversal outside proxy.allow gets 403 without calling the upstream', async () => {
+      const n = hits.length
+      for (const [method, path] of [
+        ['GET', '/things'],
+        ['GET', '/files/a/b'],
+        ['GET', '/files/%2e%2e'],
+        ['GET', '/files/..%2Fthings'],
+        ['GET', '/files//x'],
+        ['POST', '/files/bin'],
+        ['DELETE', '/files/bin'],
+      ] as const) {
+        const res = await proxy(path, { method, ...(method === 'POST' && { body: {} }) })
+        expect([method, path, res.statusCode, res.json().error]).toEqual([method, path, 403, 'proxy_path_not_allowed'])
+      }
+      expect(hits.length).toBe(n)
+    })
+
+    test("the client's Authorization and Cookie are dropped; the upstream gets the connection's credential", async () => {
+      const res = await proxy('/files/echo?x=1', { headers: { cookie: 'msh_session=s', 'x-key': 'forged', accept: 'application/json', 'x-forwarded-for': '1.2.3.4' } })
+      expect(res.statusCode).toBe(200)
+      const { url, headers } = res.json()
+      expect(url).toBe('/files/echo?x=1')
+      expect(headers['x-key']).toBe('k') // signed by the server, not the client's
+      expect(headers.accept).toBe('application/json')
+      for (const h of ['authorization', 'cookie', 'x-forwarded-for']) expect(headers).not.toHaveProperty(h)
+    })
+
+    test('a binary body passes through byte for byte, without the upstream’s Set-Cookie, and is audited', async () => {
+      const res = await proxy('/files/bin')
+      expect(res.statusCode).toBe(200)
+      expect(res.rawPayload.equals(bytes)).toBe(true)
+      expect(res.headers['content-type']).toBe('application/octet-stream')
+      expect(res.headers['set-cookie']).toBeUndefined()
+      expect(res.headers['x-internal']).toBeUndefined()
+      expect((await auditRows(conn.acme)).at(-1)).toMatchObject({ action: 'acme.proxy', status: 200, tokenId })
+    })
+
+    test('an upstream error passes through, a 401 as 403', async () => {
+      expect((await proxy('/files/x?fail=404')).statusCode).toBe(404)
+      expect((await proxy('/files/x?fail=401')).statusCode).toBe(403)
+      expect((await proxy('/files/x?fail=503')).statusCode).toBe(503)
+    })
   })
 })

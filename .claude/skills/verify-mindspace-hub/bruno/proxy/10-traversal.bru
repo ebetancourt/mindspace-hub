@@ -1,0 +1,22 @@
+meta {
+  name: An encoded ../ to step outside the allowlist
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/proxy/drive/v3/files/%2e%2e%2Fabout
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("403 proxy_path_not_allowed", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody().error).to.equal('proxy_path_not_allowed');
+  });
+}

@@ -1019,7 +1019,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                    scopes: ("gmail:read" | "gmail:write" | "calendar:read" | "calendar:write" | "calendar:delete" | "drive:read" | "drive:write" | "todoist:read" | "todoist:write" | "todoist:delete" | "karakeep:read")[];
+                    scopes: ("gmail:read" | "gmail:write" | "calendar:read" | "calendar:write" | "calendar:delete" | "drive:read" | "drive:write" | "google:proxy" | "todoist:read" | "todoist:write" | "todoist:delete" | "karakeep:read")[];
                     connectionIds?: string[];
                     /** Format: date-time */
                     expiresAt?: string;

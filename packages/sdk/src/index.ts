@@ -177,7 +177,11 @@ export interface Connector {
   scopes: Record<string, string>
   actions?: Record<string, Action<any, any>>
   streams?: Record<string, Stream>
-  /** Raw passthrough under /v1/{id}/{connectionId}/proxy/*. Opt-in, allowlisted. */
+  /**
+   * Raw passthrough under /v1/{id}/{connectionId}/proxy/*. Opt-in, allowlisted: each pattern is
+   * 'GET /path', where * matches one path segment. The query string passes through. Only GET for now:
+   * a proxied write would need idempotency for a streamed response.
+   */
   proxy?: { allow: string[] }
   /** MCP upstream proxied at /mcp/{connectionId}. */
   mcp?: { url: string }
@@ -189,6 +193,8 @@ export const defineConnector = <C extends Connector>(c: C) => c
 
 const ID = /^[a-z][a-z0-9-]*$/
 const SCOPE = /^[a-z][a-z0-9-]*:(read|write|delete|proxy|mcp)$/
+// 'GET /a/<star>/b': GET only, and segments of URL-safe characters (not starting with a dot) or a lone star.
+const PROXY_ALLOW = /^GET (\/([\w~-][\w.~-]*|\*))+$/
 
 export function validateConnector(c: Connector): string[] {
   const errors: string[] = []
@@ -211,6 +217,7 @@ export function validateConnector(c: Connector): string[] {
   if (c.instance) errors.push(...validateInstance(c).map((e) => `${c.id}: ${e}`))
   else if (c.auth.kind === 'session') errors.push(...validateSession(c.auth, c.baseUrl).map((e) => `${c.id}: ${e}`))
   if (c.proxy && !(`${c.id}:proxy` in c.scopes)) at(`proxy needs the "${c.id}:proxy" scope`)
+  for (const p of c.proxy?.allow ?? []) if (!PROXY_ALLOW.test(p)) at(`proxy.allow "${p}" must match ${PROXY_ALLOW}`)
   if (c.mcp && !(`${c.id}:mcp` in c.scopes)) at(`mcp needs the "${c.id}:mcp" scope`)
   return errors
 }

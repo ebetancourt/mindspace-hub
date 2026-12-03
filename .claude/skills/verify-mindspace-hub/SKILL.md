@@ -143,7 +143,7 @@ This kills only this instance's tmux session (API, worker, Vite, Chromium and th
 
 ## CI
 
-The `verify` job in `.github/workflows/ci.yml` runs this skill on every PR and every push to `main`: `up`, `doctor`, the browser service's egress test (`cli browser-service`, see [browser-sessions.md](features/browser-sessions.md)), `drive --all`, `bru` (the whole collection), then `down`. The drives go first because `bruno/auth` spends the sign-in rate limit for 60 seconds. It uploads `.verify-evidence/` as the artifact `verify-evidence` even when a step fails. Bruno and the drives still run after a failed `doctor`, so one run shows every failure. It installs tmux, lsof, uv and Playwright's Chromium itself. A new drive or Bruno request is in CI as soon as it is in this directory.
+The `verify` job in `.github/workflows/ci.yml` runs this skill on every PR and every push to `main`: `up`, `doctor`, the browser service's egress test (`cli browser-service`, see [browser-sessions.md](features/browser-sessions.md)), `drive --all`, `bru` (the whole collection), then `down`. The drives go first because `bruno/auth` spends the sign-in rate limit for 60 seconds. The collection also signs up more than the 10 accounts a minute one IP may make, so `tokens/02`, which runs last, waits out the window (`Retry-After`) on a 429. It uploads `.verify-evidence/` as the artifact `verify-evidence` even when a step fails. Bruno and the drives still run after a failed `doctor`, so one run shows every failure. It installs tmux, lsof, uv and Playwright's Chromium itself. A new drive or Bruno request is in CI as soon as it is in this directory.
 
 ## Feature map
 

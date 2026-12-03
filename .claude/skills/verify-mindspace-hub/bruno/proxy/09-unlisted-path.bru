@@ -1,0 +1,24 @@
+meta {
+  name: A path outside proxy.allow
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/proxy/gmail/v1/users/me/messages/m1/modify
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("403 proxy_path_not_allowed, and the upstream is not called", async function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody().error).to.equal('proxy_path_not_allowed');
+    const calls = (await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data;
+    expect(calls['GET /google/gmail/v1/users/me/messages/m1/modify']).to.equal(undefined);
+  });
+}

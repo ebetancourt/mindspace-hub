@@ -1,0 +1,19 @@
+meta {
+  name: Side effect: one audit row per proxied call that reached the connection
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("google.proxy rows: 200 x4 (06 calls twice), 404, 403 (the refused paths and the scope-less token never reached it)", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    const rows = sql(`select action || ' ' || status from audit_log where connection_id = '${bru.getVar('googleConn')}' order by created_at`).split('\n');
+    expect(rows).to.eql(['google.proxy 200', 'google.proxy 200', 'google.proxy 200', 'google.proxy 200', 'google.proxy 404', 'google.proxy 403']);
+  });
+}

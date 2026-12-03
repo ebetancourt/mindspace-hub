@@ -1,32 +1,42 @@
 meta {
-  name: Sign up
+  name: Sign up (waiting out the per-IP sign-up limit if the collection spent it)
   type: http
   seq: 2
 }
 
-post {
-  url: {{baseUrl}}/v1/auth/sign-up
-  body: json
+get {
+  url: {{baseUrl}}/v1/me
+  body: none
   auth: none
 }
 
 headers {
-  Cookie: msh_csrf={{csrf}}
-  X-CSRF-Token: {{csrf}}
+  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
 }
 
-body:json {
-  { "email": "{{email}}", "password": "{{password}}" }
-}
-
-script:post-response {
-  const c = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith('msh_session='));
+script:pre-request {
+  // tokens/ runs last in a whole-collection run, by then past the 10 sign-ups a minute
+  // one IP may make. On a 429, wait out the window (Retry-After) and sign up again.
+  const axios = require('axios');
+  const signUp = () =>
+    axios.post(`${bru.getEnvVar('baseUrl')}/v1/auth/sign-up`, { email: bru.getVar('email'), password: bru.getVar('password') }, {
+      validateStatus: () => true,
+      headers: { cookie: `msh_csrf=${bru.getVar('csrf')}`, 'x-csrf-token': bru.getVar('csrf') },
+    });
+  let r = await signUp();
+  if (r.status === 429) {
+    await new Promise((ok) => setTimeout(ok, (Number(r.headers['retry-after'] ?? 60) + 1) * 1000));
+    r = await signUp();
+  }
+  bru.setVar('signUpStatus', r.status);
+  const c = [].concat(r.headers['set-cookie'] || []).map(String).find((c) => c.startsWith('msh_session='));
   bru.setVar('session', c?.split(';')[0].slice('msh_session='.length));
+  bru.setVar('workspaceId', r.data?.workspace?.id);
 }
 
 tests {
-  test("201", function () {
-    expect(res.getStatus()).to.equal(201);
-    bru.setVar('workspaceId', res.getBody().workspace.id);
+  test("signed up (201), and the session works", function () {
+    expect(bru.getVar('signUpStatus')).to.equal(201);
+    expect(res.getStatus()).to.equal(200);
   });
 }

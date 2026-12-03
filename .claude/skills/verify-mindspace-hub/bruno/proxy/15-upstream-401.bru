@@ -1,0 +1,21 @@
+meta {
+  name: An upstream 401
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/proxy/drive/v3/files/f1?fail=401
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("403, so it can't be read as a bad Mindspace token", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+}

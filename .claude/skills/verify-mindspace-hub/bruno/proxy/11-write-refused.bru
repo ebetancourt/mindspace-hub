@@ -1,0 +1,24 @@
+meta {
+  name: A write to an allowed path
+  type: http
+  seq: 11
+}
+
+delete {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/proxy/drive/v3/files/f1
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("403 proxy_path_not_allowed: the proxy is read-only", async function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody().error).to.equal('proxy_path_not_allowed');
+    const calls = (await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data;
+    expect(calls['DELETE /google/drive/v3/files/f1']).to.equal(undefined);
+  });
+}

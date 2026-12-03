@@ -43,6 +43,7 @@ def click_button(name, role="button"):
         None,
     )
     assert node, f"no {role} named {name!r}"
+    cdp("DOM.scrollIntoViewIfNeeded", backendNodeId=node["backendDOMNodeId"])  # as a user scrolls to it, e.g. in a tall dialog
     q = cdp("DOM.getBoxModel", backendNodeId=node["backendDOMNodeId"])["model"]["content"]
     try:
         click_at_xy(sum(q[0::2]) / 4, sum(q[1::2]) / 4)

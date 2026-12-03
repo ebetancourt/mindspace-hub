@@ -1,0 +1,11 @@
+meta {
+  name: proxy
+}
+
+docs {
+  The raw proxy (#20) against the fake upstream: /v1/google/<conn>/proxy/<path>,
+  read-only, limited to Google's proxy.allow. 1-3 sign up and create a token
+  with google:proxy (`token`) and one with drive:read only (`readToken`); 4-5
+  connect Google through the OAuth round trip. The fake's GET /calls and
+  GET /last prove what reached it, and with which headers.
+}
