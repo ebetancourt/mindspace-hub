@@ -1,0 +1,33 @@
+meta {
+  name: Sync runs after connecting: the first run of each stream
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/v1/connections/{{todoistConn}}/sync-runs
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{session}}
+}
+
+script:pre-request {
+  // The worker runs in the background: wait for it.
+  const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-tAc', q]).toString().trim();
+  for (let i = 0; i < 60 && Number(sql(`select count(*) from sync_runs where connection_id = '${bru.getVar('todoistConn')}' and status = 'ok'`)) < 2; i++) await new Promise((r) => setTimeout(r, 500));
+}
+
+tests {
+  test("200, one ok run per stream with the fake's three records each", function () {
+    expect(res.getStatus()).to.equal(200);
+    const runs = res.getBody().runs;
+    expect(runs.map((r) => r.stream + ':' + r.status + ':' + r.recordCount).sort()).to.eql(['projects:ok:3', 'tasks:ok:3']);
+    for (const r of runs) {
+      expect(r.error).to.equal(null);
+      expect(Date.parse(r.finishedAt)).to.be.at.least(Date.parse(r.startedAt));
+    }
+  });
+}

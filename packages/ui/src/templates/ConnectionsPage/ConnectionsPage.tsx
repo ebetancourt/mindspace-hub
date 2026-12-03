@@ -35,6 +35,8 @@ export type ConnectionView = {
   status: ConnectionStatus
   /** e.g. "Last synced 4 minutes ago." */
   detail: string
+  /** False for a connection with nothing to sync: no Sync now button. */
+  syncable?: boolean
 }
 
 /** One field of an API-key connect form, from the catalogue's JSON Schema. */
@@ -155,10 +157,13 @@ export function ConnectionsPage({ connections, connectors, onConnect, onReconnec
                         Reconnect {c.connectorName}
                       </Button>
                     ) : (
-                      <Button size="sm" variant="outline" onClick={() => onSync(c.id)}>
-                        <RefreshCw aria-hidden />
-                        Sync now
-                      </Button>
+                      c.syncable !== false &&
+                      c.status !== 'disabled' && (
+                        <Button size="sm" variant="outline" aria-label={`Sync now ${title(c)} (${c.account})`} onClick={() => onSync(c.id)}>
+                          <RefreshCw aria-hidden />
+                          Sync now
+                        </Button>
+                      )
                     )}
                     <Button size="sm" variant="ghost" aria-label={`Rename ${title(c)} (${c.account})`} onClick={() => (setRenaming(c), setOpen('rename'))}>
                       Rename

@@ -9,6 +9,7 @@ import { asc, eq } from 'drizzle-orm'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { App, Deps } from '../app.ts'
+import { scheduleSync, syncQueue, unscheduleSync } from '../jobs/sync.ts'
 import { type ApiKeySecret, buildCtxFromToken, credentialSafe, oauthClient, type OAuthSecret } from '../services/ctx.ts'
 import { checkHost } from '../services/ssrf.ts'
 import { limiter, sessionOf } from './auth.ts'
@@ -71,7 +72,7 @@ export async function connectionRoutes(app: App, deps: Deps) {
     const sealed = deps.secrets.encrypt(secret)
     const externalAccountId = baseUrl ? `${baseUrl} ${identity.externalId}` : identity.externalId
     const settings = baseUrl ? { settings: { baseUrl } } : {}
-    return withTenant(db, workspaceId, async (tx) => {
+    const row = await withTenant(db, workspaceId, async (tx) => {
       const [row] = await tx
         .insert(connections)
         .values({ workspaceId, connectorId: connector.id, externalAccountId, displayName: identity.name, grantedScopes, ...settings })
@@ -86,6 +87,10 @@ export async function connectionRoutes(app: App, deps: Deps) {
         .onConflictDoUpdate({ target: credentials.connectionId, set: { ...sealed, expiresAt } })
       return row!
     })
+    // After the commit, so the first run finds the connection. A reconnect upserts the same schedulers.
+    // A failure here leaves the account connected; connecting it again schedules it.
+    await scheduleSync(syncQueue(deps.redis), connector, workspaceId, row.id).catch((err) => app.log.error({ err, connectionId: row.id }, 'scheduling sync failed'))
+    return row
   }
 
   app.post(
@@ -274,9 +279,13 @@ export async function connectionRoutes(app: App, deps: Deps) {
       const ws = await workspaceOf(req, reply)
       if (!ws) return reply
       if (req.headers.confirm !== 'true') return reply.code(400).send({ error: 'confirmation_required' })
-      // credentials, sync_state, sync_runs, records and audit_log go with it (ON DELETE CASCADE).
-      const [row] = await withTenant(db, ws, (tx) => tx.delete(connections).where(eq(connections.id, req.params.id)).returning({ id: connections.id }))
-      return row ? reply.code(204).send(null) : reply.code(404).send({ error: 'not_found' })
+      // credentials, sync_state, sync_runs, records and audit_log go with it (ON DELETE CASCADE), and its sync schedulers after.
+      const [row] = await withTenant(db, ws, (tx) => tx.delete(connections).where(eq(connections.id, req.params.id)).returning({ id: connections.id, connectorId: connections.connectorId }))
+      if (!row) return reply.code(404).send({ error: 'not_found' })
+      // A scheduler left behind by a failure here is dropped by the worker on its next run (the job is refused).
+      const connector = connectorById(row.connectorId)
+      if (connector) await unscheduleSync(syncQueue(deps.redis), connector, row.id).catch((err) => req.log.error({ err, connectionId: row.id }, 'unscheduling sync failed'))
+      return reply.code(204).send(null)
     },
   )
 }

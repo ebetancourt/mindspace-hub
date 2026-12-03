@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Route, Switch } from 'wouter'
 import { AccountRoute } from './routes/account.tsx'
+import { ActivityRoute } from './routes/activity.tsx'
 import { ConnectionsRoute } from './routes/connections.tsx'
 import { SignInRoute } from './routes/sign-in.tsx'
 import { TokensRoute } from './routes/tokens.tsx'
@@ -15,8 +16,7 @@ const applyTheme = () => document.documentElement.classList.toggle('dark', dark.
 applyTheme()
 dark.addEventListener('change', applyTheme)
 
-// Every route except sign-in needs a session. Pages not built yet
-// (/activity) still show Connections.
+// Every route except sign-in needs a session.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={new QueryClient()}>
@@ -30,6 +30,11 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/account">
           <RequireSession>
             <AccountRoute />
+          </RequireSession>
+        </Route>
+        <Route path="/activity">
+          <RequireSession>
+            <ActivityRoute />
           </RequireSession>
         </Route>
         <Route path="/tokens">

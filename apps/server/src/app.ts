@@ -13,6 +13,7 @@ import { connectionRoutes } from './routes/connections.ts'
 import { connectorRoutes } from './routes/connectors.ts'
 import { gatewayRoutes } from './routes/gateway.ts'
 import { healthRoutes } from './routes/health.ts'
+import { syncRoutes } from './routes/sync.ts'
 import { tokenRoutes } from './routes/tokens.ts'
 
 export type Deps = {
@@ -49,6 +50,7 @@ export async function buildApp(opts: FastifyServerOptions, deps: Deps) {
   await app.register(tokenRoutes, deps)
   await app.register(connectionRoutes, deps)
   await app.register(gatewayRoutes, deps)
+  await app.register(syncRoutes, deps)
   return app
 }
 

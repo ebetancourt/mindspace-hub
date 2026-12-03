@@ -34,11 +34,11 @@ Imports only point downward.
 | **Primitives** (`src/components/ui`) | Stock shadcn components, written by the CLI. Leave them unedited so `shadcn diff` stays clean. | Alert, Alert dialog, Badge, Button, Card, Checkbox, Dialog, Empty, Field, Input, Label, Native select, Separator, Sheet, Sidebar, Skeleton, Sonner, Table, Tooltip |
 | **Atoms** | Small product-specific pieces built on primitives. | StatusBadge |
 | **Blocks** | Primitives and atoms combined into a reusable unit with its own layout. | Banner, PageHeader |
-| **Templates** | Whole pages and the frame around them. They take data through props and fetch nothing. | AccountPage, ApiTokensPage, AppShell, ConnectionsPage, SignInPage |
+| **Templates** | Whole pages and the frame around them. They take data through props and fetch nothing. | AccountPage, ApiTokensPage, AppShell, ConnectionsPage, SignInPage, SyncActivityPage |
 
 Use a primitive directly when it already does the job. Add an atom or block only when the same product meaning, such as connection status, would otherwise be repeated.
 
-Still to build: SyncActivityPage and the browser sign-in view ([ADR 0005](../../docs/adr/0005-browser-sessions.md)). AppShell stays a plain `nav` rather than moving onto Sidebar: Sidebar needs a provider, a mobile sheet and a state cookie, which four links don't. AppShell mounts Sonner's Toaster. Tooltip's TooltipProvider is not mounted in the web app yet; mount it when a page first uses it.
+Still to build: the browser sign-in view ([ADR 0005](../../docs/adr/0005-browser-sessions.md)). AppShell stays a plain `nav` rather than moving onto Sidebar: Sidebar needs a provider, a mobile sheet and a state cookie, which four links don't. AppShell mounts Sonner's Toaster. Tooltip's TooltipProvider is not mounted in the web app yet; mount it when a page first uses it.
 
 ## Adding a shadcn component
 

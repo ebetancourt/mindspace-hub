@@ -1,0 +1,23 @@
+meta {
+  name: Signed out gets 401
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/v1/connections/{{todoistConn}}/sync-runs
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}
+  X-CSRF-Token: {{csrf}}
+}
+
+tests {
+  test("401 { error: 'unauthenticated' }", function () {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getBody()).to.eql({ error: 'unauthenticated' });
+  });
+}

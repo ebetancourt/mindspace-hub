@@ -1,4 +1,4 @@
-import { action, defineConnector, oauth2, z } from '@mindspace-hub/sdk'
+import { action, defineConnector, oauth2, stream, z } from '@mindspace-hub/sdk'
 
 // Todoist API v1: https://developer.todoist.com/api/v1/ (tasks: /api/v1/tasks, projects: /api/v1/projects).
 // New OAuth apps get 1-hour access tokens with rotating refresh tokens; buildCtx refreshes and stores the new one.
@@ -153,4 +153,22 @@ export default defineConnector({
       },
     }),
   },
+  streams: {
+    tasks: sync('items'),
+    projects: sync('projects'),
+  },
 })
+
+/** One resource type from the sync endpoint: '*' gets everything, then each sync token gets what changed since. */
+function sync(resource: 'items' | 'projects') {
+  return stream({
+    every: '15m',
+    run: async (ctx, cursor) => {
+      const syncToken = (cursor as { syncToken: string } | null)?.syncToken ?? '*'
+      const body = new URLSearchParams({ sync_token: syncToken, resource_types: JSON.stringify([resource]) })
+      const res = await ctx.json<{ sync_token: string } & Partial<Record<typeof resource, { id: string; is_deleted?: boolean }[]>>>('/sync', { method: 'POST', body })
+      const records = (res[resource] ?? []).map((r) => ({ externalId: String(r.id), data: r, deleted: !!r.is_deleted }))
+      return { records, cursor: { syncToken: res.sync_token }, done: true }
+    },
+  })
+}

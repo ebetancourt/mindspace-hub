@@ -1,0 +1,36 @@
+meta {
+  name: Sync runs after Sync now: newest first, from the saved cursor
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/connections/{{todoistConn}}/sync-runs
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{session}}
+}
+
+script:pre-request {
+  // The worker runs in the background: wait for it.
+  const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-tAc', q]).toString().trim();
+  for (let i = 0; i < 60 && Number(sql(`select count(*) from sync_runs where connection_id = '${bru.getVar('todoistConn')}' and status = 'ok'`)) < 4; i++) await new Promise((r) => setTimeout(r, 500));
+}
+
+tests {
+  test("200, four ok runs, the newest (one added, one deleted) first", function () {
+    expect(res.getStatus()).to.equal(200);
+    const runs = res.getBody().runs;
+    expect(runs.map((r) => r.status + ':' + r.recordCount)).to.eql(['ok:2', 'ok:2', 'ok:3', 'ok:3']);
+  });
+  test("the cursor moved on, and the deleted task is a tombstone", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-tAc', q]).toString().trim();
+    const id = bru.getVar('todoistConn');
+    expect(sql(`select string_agg(stream || ':' || (cursor->>'syncToken'), ',' order by stream) from sync_state where connection_id = '${id}'`)).to.equal('projects:st-2,tasks:st-2');
+    expect(sql(`select string_agg(external_id || ':' || (deleted_at is not null), ',' order by external_id) from records where connection_id = '${id}' and stream = 'tasks'`)).to.equal('t1:true,t2:false,t3:false,t4:false');
+    expect(sql(`select status || ':' || (last_sync_at is not null) from connections where id = '${id}'`)).to.equal('active:true');
+  });
+}

@@ -12,7 +12,7 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 | Postgres / Redis | compose project `mindspace-hub-verify` on :5560 / :6490, fresh and migrated each `up` | `mindspace-hub` on :5460 / :6390 |
 | API / worker | :3160, env in `.verify/mshub-verify/env` (random `SECRETS_KEY`; Google and Todoist pointed at the fake upstream with `MINDSPACE_<ID>_{CLIENT_ID,CLIENT_SECRET,AUTHORIZE_URL,TOKEN_URL,BASE_URL}`, and the dev-only SSRF allowlist `MINDSPACE_SSRF_ALLOW=127.0.0.0/8,::1/128` so ctx.fetch and Karakeep's instance address may reach the loopback fake) | :3060 from `.env` |
 | Web (Vite) | :5273, proxying `/v1` to :3160 | :5173 |
-| Fake upstream | `fake-upstream.ts` on :7160, standing in for Google and Todoist ([connect-oauth.md](features/connect-oauth.md)) and Karakeep ([connect-api-key.md](features/connect-api-key.md)) | real providers, from `.env` |
+| Fake upstream | `fake-upstream.ts` on :7160, standing in for Google and Todoist ([connect-oauth.md](features/connect-oauth.md)), their sync feeds ([sync.md](features/sync.md)) and Karakeep ([connect-api-key.md](features/connect-api-key.md)) | real providers, from `.env` |
 | Browser | headless Chromium (Playwright's build) on CDP :9333, at 1280×900, profile in `.verify/mshub-verify/chrome` | your Chrome is never attached |
 | Browser service (the product's, for browser sessions) | compose service `browser` on :3570 (`BROWSER_WS_URL`), image `mindspace-hub-browser:1.65.0` | `browser` on :3470 |
 
@@ -143,7 +143,7 @@ This kills only this instance's tmux session (API, worker, Vite, Chromium and th
 
 ## CI
 
-The `verify` job in `.github/workflows/ci.yml` runs this skill on every PR and every push to `main`: `up`, `doctor`, the browser service's egress test (`cli browser-service`, see [browser-sessions.md](features/browser-sessions.md)), `drive --all`, `bru` (the whole collection), then `down`. The drives go first because `bruno/auth` spends the sign-in rate limit for 60 seconds. The collection signs up 10 times, the per-IP limit for a minute, so with the drives' sign-ups just before it the last folder, `tokens/02`, can get a 429: it then waits out the window (`Retry-After`) and signs up again. It uploads `.verify-evidence/` as the artifact `verify-evidence` even when a step fails. Bruno and the drives still run after a failed `doctor`, so one run shows every failure. It installs tmux, lsof, uv and Playwright's Chromium itself. A new drive or Bruno request is in CI as soon as it is in this directory.
+The `verify` job in `.github/workflows/ci.yml` runs this skill on every PR and every push to `main`: `up`, `doctor`, the browser service's egress test (`cli browser-service`, see [browser-sessions.md](features/browser-sessions.md)), `drive --all`, `bru` (the whole collection), then `down`. The drives go first because `bruno/auth` spends the sign-in rate limit for 60 seconds. The collection signs up 11 times, more than the per-IP limit of 10 a minute, so the last folder, `tokens/02`, gets a 429: it then waits out the window (`Retry-After`) and signs up again. It uploads `.verify-evidence/` as the artifact `verify-evidence` even when a step fails. Bruno and the drives still run after a failed `doctor`, so one run shows every failure. It installs tmux, lsof, uv and Playwright's Chromium itself. A new drive or Bruno request is in CI as soon as it is in this directory.
 
 ## Feature map
 

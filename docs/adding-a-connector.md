@@ -95,6 +95,13 @@ streams: {
 
 The worker calls `run` with the saved cursor until `done`, upserts `records` and writes a `sync_runs` row. If a connector needs real queries over its data, give it its own tables in `packages/db` rather than querying jsonb.
 
+- The first call gets `null`: do a full sync. Each page's records and cursor are saved together, so a crash resumes from the last page.
+- Return `{ externalId, data, deleted: true }` for something deleted upstream: it becomes a tombstone that keeps its last data.
+- When the provider says the cursor has expired (Gmail's 404, Calendar's 410), return `{ records: [], cursor: null, done: false }` to start over.
+- Throw on any other upstream error. The run is marked failed with the message, which the Sync activity page shows, so never put a secret in it.
+- Use relative URLs, so `MINDSPACE_<ID>_BASE_URL` can point the stream at the verify skill's fake upstream, and add the feed to `fake-upstream.ts`.
+- `every` is a number and `s`, `m`, `h` or `d`, at least a minute. Stream names are lowercase slugs.
+
 ## MCP proxy connectors
 
 ```ts

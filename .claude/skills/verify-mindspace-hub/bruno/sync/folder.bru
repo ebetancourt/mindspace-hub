@@ -1,0 +1,13 @@
+meta {
+  name: sync
+}
+
+docs {
+  Background sync and its routes (#14), against the instance's real worker and
+  the fake upstream. 01 signs up and connects Todoist through the fake consent
+  page (connecting schedules its streams and the first run starts at once), then
+  seeds a paused Todoist, a Karakeep (no streams) and another workspace's
+  connection. 02 waits for the first runs, 03 is Sync now, 04 waits for the
+  second runs and checks the cursor and tombstones in Postgres. The rest are
+  the refusals. Run in order.
+}
