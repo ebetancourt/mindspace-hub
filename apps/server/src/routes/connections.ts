@@ -4,12 +4,13 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { connectorById } from '@mindspace-hub/connectors'
 import { schema, withTenant } from '@mindspace-hub/db'
-import type { Connector, Identity, OAuth2Static } from '@mindspace-hub/sdk'
+import type { Connector, Identity, Instance, OAuth2Static } from '@mindspace-hub/sdk'
 import { asc, eq } from 'drizzle-orm'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { App, Deps } from '../app.ts'
 import { type ApiKeySecret, buildCtxFromToken, credentialSafe, oauthClient, type OAuthSecret } from '../services/ctx.ts'
+import { checkHost } from '../services/ssrf.ts'
 import { limiter, sessionOf } from './auth.ts'
 
 const { connections, credentials } = schema
@@ -63,16 +64,20 @@ export async function connectionRoutes(app: App, deps: Deps) {
   }
 
   /** Upsert on (workspace, connector, external_account_id), so the same account
-   * updates its row (connect again, or reconnect) and another account adds one. */
-  async function saveConnection(workspaceId: string, connector: Connector, identity: Identity, secret: OAuthSecret | ApiKeySecret, expiresAt: Date | null, grantedScopes: string[]) {
+   * updates its row (connect again, or reconnect) and another account adds one.
+   * With an instance, the account is keyed by its base URL too (two servers can
+   * reuse an id), and the base URL goes into settings for ctx.fetch. */
+  async function saveConnection(workspaceId: string, connector: Connector, identity: Identity, secret: OAuthSecret | ApiKeySecret, expiresAt: Date | null, grantedScopes: string[], baseUrl?: string) {
     const sealed = deps.secrets.encrypt(secret)
+    const externalAccountId = baseUrl ? `${baseUrl} ${identity.externalId}` : identity.externalId
+    const settings = baseUrl ? { settings: { baseUrl } } : {}
     return withTenant(db, workspaceId, async (tx) => {
       const [row] = await tx
         .insert(connections)
-        .values({ workspaceId, connectorId: connector.id, externalAccountId: identity.externalId, displayName: identity.name, grantedScopes })
+        .values({ workspaceId, connectorId: connector.id, externalAccountId, displayName: identity.name, grantedScopes, ...settings })
         .onConflictDoUpdate({
           target: [connections.workspaceId, connections.connectorId, connections.externalAccountId],
-          set: { displayName: identity.name, grantedScopes, status: 'active', lastError: null },
+          set: { displayName: identity.name, grantedScopes, status: 'active', lastError: null, ...settings },
         })
         .returning(columns)
       await tx
@@ -92,7 +97,8 @@ export async function connectionRoutes(app: App, deps: Deps) {
         summary: 'Connect an account',
         description:
           'OAuth connectors: returns 200 `{authorizeUrl}` to send the person to; the provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`. API-key connectors: send `fields` (the catalogue\'s JSON Schema); the server checks them, runs identify() and returns 201 `{connection}`.',
-        body: z.object({ connectorId: z.string(), fields: z.record(z.string(), z.unknown()).optional() }),
+        /** instance: the service's address, for a connector with an `instance` (catalogue). */
+        body: z.object({ connectorId: z.string(), fields: z.record(z.string(), z.unknown()).optional(), instance: z.string().max(2048).optional() }),
         response: {
           200: z.object({ authorizeUrl: z.url() }),
           201: z.object({ connection: Connection }),
@@ -116,19 +122,31 @@ export async function connectionRoutes(app: App, deps: Deps) {
 
       if (auth.kind === 'api_key') {
         const parsed = auth.fields.safeParse(req.body.fields ?? {})
-        if (!parsed.success) {
-          const fields = Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0] ?? ''), i.message]))
+        const at = connector.instance ? instanceBaseUrl(connector.instance, req.body.instance) : undefined
+        if (!parsed.success || (at && 'error' in at)) {
+          const fields = Object.fromEntries(parsed.error?.issues.map((i) => [String(i.path[0] ?? ''), i.message]) ?? [])
+          if (at && 'error' in at) fields.instance = at.error
           return reply.code(400).send({ error: 'invalid_fields', fields })
         }
         if (await limited()) return reply
+        const baseUrl = at?.baseUrl
+        if (baseUrl) {
+          try {
+            await checkHost(new URL(baseUrl).hostname)
+          } catch (e) {
+            // One message for private and unresolvable alike, so it can't map internal DNS.
+            req.log.warn({ err: e, connector: connector.id }, 'instance refused')
+            return reply.code(400).send({ error: 'invalid_fields', fields: { instance: UNREACHABLE } })
+          }
+        }
         let identity
         try {
-          identity = await identifyWith(connector, parsed.data)
+          identity = await identifyWith(connector, parsed.data, baseUrl)
         } catch (e) {
           req.log.warn({ err: e, connector: connector.id }, 'identify failed')
           return reply.code(400).send({ error: 'identify_failed' })
         }
-        const row = await saveConnection(me.workspace.id, connector, identity, parsed.data, null, [])
+        const row = await saveConnection(me.workspace.id, connector, identity, parsed.data, null, [], baseUrl)
         return reply.code(201).send({ connection: view(row) })
       }
 
@@ -265,10 +283,28 @@ export async function connectionRoutes(app: App, deps: Deps) {
 
 /** Runs the connector's identify() with a fresh credential, and refuses an answer
  * with no account id (say, a 200 from a proxy page) before it reaches the upsert. */
-async function identifyWith(connector: Connector, secret: OAuthSecret | ApiKeySecret): Promise<Identity> {
-  const id = await connector.identify(buildCtxFromToken(connector, secret))
+async function identifyWith(connector: Connector, secret: OAuthSecret | ApiKeySecret, baseUrl?: string): Promise<Identity> {
+  const id = await connector.identify(buildCtxFromToken(connector, secret, baseUrl))
   if (typeof id?.externalId !== 'string' || !id.externalId || typeof id.name !== 'string') throw new Error(`${connector.id}: identify() returned no account id`)
   return id
+}
+
+const UNREACHABLE = "Mindspace Hub can't reach that address. Use the service's public https address."
+
+/** The connection's base URL from the address the person typed: https (or http to
+ * loopback, which only a dev allowlist lets through), no credentials, plus `path`. */
+function instanceBaseUrl(instance: Instance, raw = ''): { baseUrl: string } | { error: string } {
+  if (!raw.trim()) return { error: `Enter the ${instance.label.toLowerCase()}` }
+  let u: URL
+  try {
+    u = new URL(raw.trim())
+  } catch {
+    return { error: `Enter a full address, like ${instance.example}` }
+  }
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)
+  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && loopback)) return { error: 'The address must start with https://' }
+  if (u.username || u.password) return { error: 'Leave the user name and password out of the address' }
+  return { baseUrl: `${u.origin}${u.pathname.replace(/\/+$/, '')}${instance.path ?? ''}` }
 }
 
 function authorizeUrl(auth: OAuth2Static, clientId: string, redirectUri: string, state: string, verifier: string) {

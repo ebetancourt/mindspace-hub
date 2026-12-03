@@ -18,7 +18,7 @@ defineConnector({
   id: 'todoist',              // lowercase slug: URL segment and scope namespace
   name: 'Todoist',
   auth: oauth2({ ... }),      // or apiKey({ ... }), see below
-  baseUrl: 'https://api.todoist.com/api/v1',
+  baseUrl: 'https://api.todoist.com/api/v1',   // or instance: { … } for self-hosted services, below
   identify: async (ctx) => ({ externalId, name }),  // required
   scopes: { 'todoist:read': 'Read tasks', ... },    // every scope you use, declared
   actions: { ... },           // optional: typed routes
@@ -109,6 +109,16 @@ defineConnector({
 ```
 
 Clients call `/mcp/{connectionId}` with a Mindspace token holding `acme-mcp:mcp`. The server swaps in the upstream credential. (The MCP proxy is planned for v0.1; see [build-plan.md](build-plan.md).)
+
+## Self-hosted and per-tenant services
+
+When each person's service lives at their own address, declare `instance` instead of `baseUrl`:
+
+```ts
+instance: { label: 'Karakeep address', example: 'https://karakeep.example.com', default: 'https://cloud.karakeep.com', path: '/api/v1' },
+```
+
+The connect form asks for the address first. The server takes https only, refuses private and reserved addresses, and the connection's base URL becomes the address plus `path`, so relative `ctx.fetch` URLs go there. The account is keyed by that base URL too, so the same account id on two servers is two connections. API-key auth only so far.
 
 ## Session connectors (sites with only a web sign-in)
 

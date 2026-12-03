@@ -16,7 +16,7 @@ headers {
 }
 
 body:json {
-  { "connectorId": "karakeep", "fields": { "apiKey": "not-a-karakeep-key" } }
+  { "connectorId": "karakeep", "instance": "{{upstream}}/karakeep", "fields": { "apiKey": "not-a-karakeep-key" } }
 }
 
 tests {

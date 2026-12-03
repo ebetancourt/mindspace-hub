@@ -1,7 +1,7 @@
 import { action, apiKey, defineConnector, z } from '@mindspace-hub/sdk'
 
-// Karakeep (formerly Hoarder), the bookmark manager: its hosted cloud. A
-// self-hosted Karakeep needs a per-connection instance URL (#15).
+// Karakeep (formerly Hoarder), the bookmark manager: the hosted cloud by default,
+// or any self-hosted Karakeep at the address the person enters.
 // API: https://github.com/karakeep-app/karakeep/blob/main/packages/open-api/karakeep-openapi-spec.json
 export default defineConnector({
   id: 'karakeep',
@@ -13,7 +13,7 @@ export default defineConnector({
     header: 'Authorization',
     format: 'Bearer {apiKey}',
   }),
-  baseUrl: 'https://cloud.karakeep.com/api/v1',
+  instance: { label: 'Karakeep address', example: 'https://karakeep.example.com', default: 'https://cloud.karakeep.com', path: '/api/v1' },
   identify: async (ctx) => {
     const me = await ctx.json<{ id: string; name: string | null; email: string | null }>('/users/me')
     return { externalId: me.id, name: me.email ?? me.name ?? me.id }

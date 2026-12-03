@@ -8,6 +8,7 @@
 - `auth` is a discriminated union: `{kind:'oauth2'}`, `{kind:'api_key', fields: <JSON Schema>}`, and `{kind:'session', fields?: <JSON Schema>}` (browser sign-in, [ADR 0005](../../../../docs/adr/0005-browser-sessions.md)).
 - `scopes[]` holds `{id, description}`, such as `gmail:read`.
 - `surfaces[]` is a subset of `actions`, `streams`, `proxy` and `mcp`.
+- `instance` (optional): `{label, example, default?}` when the connect form must ask for the service's address ([connect-api-key.md](connect-api-key.md)).
 - `buildApp` runs `validateConnector` on every connector. One failure stops the server from starting, and also stops `pnpm gen` (`openapi.ts` builds the same app).
 
 ## How to get to it (user POV)
@@ -23,8 +24,9 @@
 `bruno/connectors/list-connectors.bru` pins today's catalogue exactly. It checks:
 - 200 JSON
 - the ids `google`, `todoist` and `karakeep`, in registry order
-- Google and Todoist are `oauth2`; Karakeep is `api_key` with `fields` JSON Schema (`apiKey`: string, title "API key", description "In Karakeep: Settings → API Keys", required); all have surfaces `["actions"]`
+- Google and Todoist are `oauth2`; Karakeep is `api_key` with `fields` JSON Schema (`apiKey`: string, title "API key", description "In Karakeep: Settings → API Keys", `maxLength` 512, required); all have surfaces `["actions"]`
 - Google's six scopes, Todoist's three and Karakeep's one, each with a description
+- Karakeep's `instance`: `{label: 'Karakeep address', example: 'https://karakeep.example.com', default: 'https://cloud.karakeep.com'}`; Google has none (Bruno checks it; Todoist has none either)
 
 The pinning is deliberate. **Adding or changing a connector fails this request until you update it**, which keeps this file and the collection honest.
 

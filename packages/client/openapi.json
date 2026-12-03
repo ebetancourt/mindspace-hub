@@ -928,6 +928,25 @@
                                 "mcp"
                               ]
                             }
+                          },
+                          "instance": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string"
+                              },
+                              "example": {
+                                "type": "string"
+                              },
+                              "default": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "example"
+                            ],
+                            "additionalProperties": false
                           }
                         },
                         "required": [
@@ -1382,6 +1401,10 @@
                   "fields": {
                     "type": "object",
                     "additionalProperties": {}
+                  },
+                  "instance": {
+                    "type": "string",
+                    "maxLength": 2048
                   }
                 },
                 "required": [

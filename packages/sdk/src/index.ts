@@ -139,12 +139,28 @@ export interface Stream {
 
 export const stream = (s: Stream) => s
 
+/** The person supplies the service's address: self-hosted apps, per-tenant sites.
+ * The connect form asks for it, the server checks it (https, a public address)
+ * and it becomes the connection's base URL: the address plus `path`. */
+export type Instance = {
+  /** The form field's label, e.g. 'Karakeep address'. */
+  label: string
+  /** A sample address shown as a hint, e.g. 'https://karakeep.example.com'. */
+  example: string
+  /** Prefilled, e.g. the vendor's hosted service. */
+  default?: string
+  /** Appended to the address to make the base URL, e.g. '/api/v1'. */
+  path?: string
+}
+
 export interface Connector {
   /** Lowercase slug; becomes the URL segment and the scope namespace. */
   id: string
   name: string
   auth: Auth
+  /** Where relative ctx.fetch URLs go. Not with `instance`, which supplies it per connection. */
   baseUrl?: string
+  instance?: Instance
   /** Required: which upstream account is this? Drives multi-account dedupe. */
   identify(ctx: Ctx): Promise<Identity>
   /** Mindspace token scopes, 'area:read|write|delete' -> description. */
@@ -180,9 +196,34 @@ export function validateConnector(c: Connector): string[] {
     seen.add(key)
     if (a.method === 'DELETE' && !a.confirm) at(`action ${name} is a DELETE and must set confirm: true`)
   }
-  if (c.auth.kind === 'session') errors.push(...validateSession(c.auth, c.baseUrl).map((e) => `${c.id}: ${e}`))
+  if (c.instance) errors.push(...validateInstance(c).map((e) => `${c.id}: ${e}`))
+  else if (c.auth.kind === 'session') errors.push(...validateSession(c.auth, c.baseUrl).map((e) => `${c.id}: ${e}`))
   if (c.proxy && !(`${c.id}:proxy` in c.scopes)) at(`proxy needs the "${c.id}:proxy" scope`)
   if (c.mcp && !(`${c.id}:mcp` in c.scopes)) at(`mcp needs the "${c.id}:mcp" scope`)
+  return errors
+}
+
+const httpsUrl = (s: string | undefined) => {
+  try {
+    const u = new URL(s ?? '')
+    return u.protocol === 'https:' && !u.username && !u.password && !u.search && !u.hash
+  } catch {
+    return false
+  }
+}
+
+function validateInstance(c: Connector): string[] {
+  const i = c.instance!
+  const errors: string[] = []
+  if (!i.label.trim()) errors.push('instance needs a label')
+  if (!httpsUrl(i.example)) errors.push('instance.example must be an https URL')
+  if (i.default !== undefined && !httpsUrl(i.default)) errors.push('instance.default must be an https URL')
+  if (i.path !== undefined && !/^\/[^?#]*[^/?#]$/.test(i.path)) errors.push('instance.path must start with / and not end with /')
+  if (c.baseUrl) errors.push('a connector with an instance takes its base URL from it: drop baseUrl')
+  if (c.auth.kind === 'api_key' && 'instance' in c.auth.fields.shape) errors.push('a field named "instance" would clash with the instance address')
+  // ponytail: instance + OAuth (per-instance app registration) and instance + session
+  // (the instance's host as the session domain, for #19) wait for their first connector.
+  if (c.auth.kind !== 'api_key') errors.push(`instance is supported for api_key auth only so far, not ${c.auth.kind}`)
   return errors
 }
 

@@ -1,4 +1,4 @@
-import { action, defineConnector, session, validateConnector, z } from '@mindspace-hub/sdk'
+import { action, apiKey, defineConnector, session, validateConnector, z } from '@mindspace-hub/sdk'
 import { expect, test } from 'vitest'
 import template from './_template/index.ts'
 import { connectors } from './registry.ts'
@@ -57,4 +57,20 @@ test('session validation keeps sign-in and cookies on the declared domains', () 
     'salon: signedIn.url must be on one of the session domains',
     'salon: session form needs exactly one selector per field',
   ])
+})
+
+test('instance validation: https samples, a clean path, no static baseUrl, API keys only', () => {
+  const ok = { ...template, baseUrl: undefined, instance: { label: 'Address', example: 'https://x.example', path: '/api' } }
+  expect(validateConnector(ok)).toEqual([])
+  const bad = { ...template, instance: { label: ' ', example: 'http://x.example', default: 'https://x.example?q=1', path: 'api/' } }
+  expect(validateConnector(bad)).toEqual([
+    'example: instance needs a label',
+    'example: instance.example must be an https URL',
+    'example: instance.default must be an https URL',
+    'example: instance.path must start with / and not end with /',
+    'example: a connector with an instance takes its base URL from it: drop baseUrl',
+  ])
+  expect(validateConnector({ ...salon, baseUrl: undefined, instance: ok.instance })).toEqual(['salon: instance is supported for api_key auth only so far, not session'])
+  const clash = { ...ok, auth: apiKey({ fields: z.object({ instance: z.string() }), header: 'X', format: '{instance}' }) }
+  expect(validateConnector(clash)).toEqual(['example: a field named "instance" would clash with the instance address'])
 })

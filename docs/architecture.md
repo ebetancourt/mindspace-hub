@@ -87,7 +87,7 @@ A request through the gateway goes through these steps:
 
 The connector code never sees the credential.
 
-The MCP proxy forwards bytes and the `Mcp-Session-Id` header without parsing MCP, swapping the client's Mindspace token for the upstream credential. Filtering which tools a client may use needs parsing and comes later. A connector whose MCP URL the user types in needs an SSRF guard: resolve the host, refuse private and link-local addresses, and pin the resolved IP.
+The MCP proxy forwards bytes and the `Mcp-Session-Id` header without parsing MCP, swapping the client's Mindspace token for the upstream credential. Filtering which tools a client may use needs parsing and comes later. A connector whose MCP URL the user types in must go through the same SSRF guard as every `ctx.fetch` (`services/ssrf.ts`): resolve the host, refuse private and link-local addresses, and connect to the checked IP.
 
 ## Browser sessions
 

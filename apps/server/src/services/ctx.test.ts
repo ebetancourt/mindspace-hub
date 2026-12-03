@@ -56,6 +56,7 @@ const keyConnector = (): Connector =>
 beforeAll(async () => {
   await new Promise<void>((r) => upstream.listen(0, '127.0.0.1', r))
   base = `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`
+  process.env.MINDSPACE_SSRF_ALLOW = '127.0.0.0/8' // the fake upstream is on loopback (ssrf.test.ts covers the guard)
   process.env.MINDSPACE_FAKE_OAUTH_CLIENT_ID = 'client-1'
   process.env.MINDSPACE_FAKE_OAUTH_CLIENT_SECRET = 'client-secret-1'
 })
