@@ -1,0 +1,11 @@
+meta {
+  name: gateway-writes
+}
+
+docs {
+  The write actions (#13) against the fake upstream, with idempotency and
+  confirmation. 1-3 sign up and create a token with every write and delete
+  scope; 4-7 connect Google and Todoist through the OAuth round trip. Every
+  write sends a fresh Idempotency-Key (the `key` var, set in its pre-request
+  script). The fake's GET /calls and GET /last prove what reached it.
+}

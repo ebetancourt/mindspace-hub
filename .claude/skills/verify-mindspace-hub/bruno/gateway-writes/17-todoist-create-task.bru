@@ -1,0 +1,33 @@
+meta {
+  name: Todoist: create a task
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/tasks
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  { "content": "Buy milk", "due_string": "tomorrow" }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+tests {
+  test("200 with the upstream's answer", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.include({ content: 'Buy milk', checked: false });
+    bru.setVar('taskId', res.getBody().id);
+    bru.setVar('taskKey', bru.getVar('key'));
+  });
+}

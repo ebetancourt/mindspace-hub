@@ -1,0 +1,43 @@
+meta {
+  name: Drive: create a text file (multipart upload)
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/drive/files
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  { "name": "notes.txt", "content": "hello from Bruno" }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+script:post-response {
+  const axios = require('axios');
+  const r = await axios.get(`${bru.getEnvVar('upstream')}/last`, { params: { call: 'POST /google/upload/drive/v3/files' } });
+  bru.setVar('lastSent', JSON.stringify(r.data));
+}
+
+tests {
+  test("200 with the upstream's answer", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.include({ kind: 'drive#file', name: 'notes.txt', mimeType: 'text/plain' });
+    bru.setVar('fileId', res.getBody().id);
+  });
+  test("the upstream got a multipart/related upload with the content", function () {
+    const sent = JSON.parse(bru.getVar('lastSent'));
+    expect(sent.contentType).to.match(/^multipart\/related; boundary=/);
+    expect(sent.body).to.contain('\r\n\r\nhello from Bruno\r\n');
+  });
+}

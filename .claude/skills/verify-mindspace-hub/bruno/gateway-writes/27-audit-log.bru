@@ -1,0 +1,28 @@
+meta {
+  name: Audit rows for the writes
+  type: http
+  seq: 27
+}
+
+get {
+  url: {{baseUrl}}/v1/me
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{session}}
+}
+
+tests {
+  test("one row per write that reached its connection, replays and refusals included", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    const ws = bru.getVar('workspaceId');
+    expect(sql(`select string_agg(action || ' ' || status, ',' order by created_at) from audit_log where workspace_id = '${ws}'`)).to.equal([
+      'google.labelMessage 200', 'google.archiveMessage 200', 'google.createDraft 200', 'google.createEvent 200', 'google.updateEvent 200',
+      'google.deleteEvent 400', 'google.deleteEvent 200', 'google.createFile 200', 'google.updateFile 200',
+      'todoist.createTask 200', 'todoist.updateTask 200', 'todoist.completeTask 200', 'todoist.deleteTask 200',
+      'todoist.createProject 200', 'todoist.updateProject 200', 'todoist.deleteProject 200',
+      'todoist.createTask 400', 'todoist.createTask 200', 'todoist.createTask 422'].join(','));
+  });
+}

@@ -23,7 +23,7 @@ shot("tokens-empty")
 # Create: the scope picker is built from GET /v1/connectors.
 click_button("Create token")
 until("document.querySelector('[role=dialog] h2')?.textContent", "Create token", 5)
-until("document.querySelectorAll('[role=dialog] [role=checkbox]').length", 10, 10)  # every catalogue scope: Google 6, Todoist 3, Karakeep 1
+until("document.querySelectorAll('[role=dialog] [role=checkbox]').length", 11, 10)  # every catalogue scope: Google 7, Todoist 3, Karakeep 1
 assert js("document.querySelector('[role=dialog] button[type=submit]').disabled") is True  # no scope yet
 fill_input("#token-name", "Drive bot")
 click_button("Read Gmail messages and labels (gmail:read)", role="checkbox")

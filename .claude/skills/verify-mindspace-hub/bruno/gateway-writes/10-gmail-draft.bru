@@ -1,0 +1,44 @@
+meta {
+  name: Gmail: create a draft
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/gmail/drafts
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  { "to": ["ada@example.com"], "subject": "Lunch?", "body": "Noon at the usual place." }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+script:post-response {
+  const axios = require('axios');
+  const r = await axios.get(`${bru.getEnvVar('upstream')}/last`, { params: { call: 'POST /google/gmail/v1/users/me/drafts' } });
+  bru.setVar('lastSent', JSON.stringify(r.data));
+}
+
+tests {
+  test("200 with the upstream's answer", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().message.labelIds).to.eql(['DRAFT']);
+  });
+  test("the upstream got a base64url RFC 2822 message", function () {
+    const raw = Buffer.from(JSON.parse(JSON.parse(bru.getVar('lastSent')).body).message.raw, 'base64url').toString();
+    expect(raw).to.contain('To: ada@example.com\r\n');
+    expect(raw).to.contain('Subject: Lunch?\r\n');
+    const body = raw.split('\r\n\r\n')[1].replace(/\r\n/g, '');
+    expect(Buffer.from(body, 'base64').toString()).to.equal('Noon at the usual place.');
+  });
+}

@@ -7,7 +7,7 @@ One file per user-facing feature. Each file covers what the feature is, how a us
 | Local stack: install, database, migrate, run, env and secrets checks | Terminal | `cli`, tmux | [local-stack.md](local-stack.md) |
 | Codegen and checks: `pnpm gen`, typecheck, tests, Storybook | Terminal, Storybook | `cli`, `drive` | [codegen-and-checks.md](codegen-and-checks.md) |
 | Connector catalogue `GET /v1/connectors` | HTTP | `bru` | [connector-catalogue.md](connector-catalogue.md) |
-| Gateway action routes `/v1/{connector}/{connection}/…`: actions run against the fake upstream, idempotency, confirmation, upstream errors, `audit_log` | HTTP | `bru`, `cli` | [gateway-actions.md](gateway-actions.md) |
+| Gateway action routes `/v1/{connector}/{connection}/…`: Google and Todoist reads and writes, Karakeep, against the fake upstream; idempotency, confirmation, upstream errors, `audit_log` | HTTP | `bru`, `cli` | [gateway-actions.md](gateway-actions.md) |
 | Sign-up, sign-in and web sessions `/v1/auth/*`, `/v1/me`, `/sign-in` | HTTP, Web | `bru`, `drive` | [sign-in.md](sign-in.md) |
 | Connections page and API `/v1/connections`: list, rename, disconnect | HTTP, Web | `bru`, `drive` | [connections-page.md](connections-page.md) |
 | Account page and account routes `PATCH`/`DELETE /v1/me`, `/account` | HTTP, Web | `bru`, `drive` | [account-page.md](account-page.md) |

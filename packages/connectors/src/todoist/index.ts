@@ -1,7 +1,38 @@
 import { action, defineConnector, oauth2, z } from '@mindspace-hub/sdk'
 
-// Todoist API v1. Check the OAuth URLs and token-expiry behaviour against
-// https://developer.todoist.com before provisioning the OAuth app.
+// Todoist API v1: https://developer.todoist.com/api/v1/ (tasks: /api/v1/tasks, projects: /api/v1/projects).
+// New OAuth apps get 1-hour access tokens with rotating refresh tokens; buildCtx refreshes and stores the new one.
+
+// IDs go into upstream paths, so only URL-safe characters: an id like "../x" must not reach another endpoint.
+const Id = z.string().regex(/^[\w-]{1,64}$/, 'letters, digits, _ and - only')
+
+const Due = z.looseObject({ date: z.string().optional(), string: z.string().optional(), datetime: z.string().nullable().optional() })
+const Task = () =>
+  z.looseObject({
+    id: z.string(),
+    content: z.string(),
+    description: z.string().optional(),
+    project_id: z.string().optional(),
+    checked: z.boolean().optional(),
+    priority: z.number().optional(),
+    labels: z.array(z.string()).optional(),
+    due: Due.nullable().optional(),
+  })
+const Project = () => z.looseObject({ id: z.string(), name: z.string(), color: z.string().optional(), is_favorite: z.boolean().optional() })
+
+const taskFields = {
+  description: z.string().max(16_384).optional(),
+  labels: z.array(z.string()).max(100).optional(),
+  /** 1 (normal) to 4 (urgent). */
+  priority: z.number().int().min(1).max(4).optional(),
+  /** Natural language, e.g. "tomorrow at 9". */
+  due_string: z.string().max(500).optional(),
+  due_date: z.iso.date().optional(),
+}
+const projectFields = { color: z.string().max(50).optional(), is_favorite: z.boolean().optional() }
+
+const post = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+
 export default defineConnector({
   id: 'todoist',
   name: 'Todoist',
@@ -13,6 +44,7 @@ export default defineConnector({
     pkce: false,
   }),
   baseUrl: 'https://api.todoist.com/api/v1',
+  // https://developer.todoist.com/api/v1/user
   identify: async (ctx) => {
     const me = await ctx.json<{ id: string; email: string }>('/user')
     return { externalId: String(me.id), name: me.email }
@@ -23,15 +55,100 @@ export default defineConnector({
     'todoist:delete': 'Delete tasks and projects',
   },
   actions: {
+    // ---- Tasks: https://developer.todoist.com/api/v1/tasks
     listTasks: action({
       method: 'GET',
       path: '/tasks',
       scope: 'todoist:read',
       summary: 'List active tasks',
       input: z.object({ project_id: z.string().optional(), cursor: z.string().optional() }),
+      output: z.looseObject({ results: z.array(Task()), next_cursor: z.string().nullable() }),
       run: (ctx, input) => {
         const qs = new URLSearchParams(Object.entries(input).filter((e): e is [string, string] => e[1] !== undefined))
         return ctx.json(`/tasks?${qs}`)
+      },
+    }),
+    // POST /tasks
+    createTask: action({
+      method: 'POST',
+      path: '/tasks',
+      scope: 'todoist:write',
+      summary: 'Create a task',
+      input: z.object({ content: z.string().min(1).max(500), project_id: Id.optional(), ...taskFields }),
+      output: Task(),
+      run: (ctx, task) => ctx.json('/tasks', post(task)),
+    }),
+    // POST /tasks/{task_id}: only the fields sent change.
+    updateTask: action({
+      method: 'PATCH',
+      path: '/tasks',
+      scope: 'todoist:write',
+      summary: 'Change a task (only the fields sent)',
+      input: z.object({ id: Id, content: z.string().min(1).max(500).optional(), ...taskFields }),
+      output: Task(),
+      run: (ctx, { id, ...task }) => ctx.json(`/tasks/${id}`, post(task)),
+    }),
+    // POST /tasks/{task_id}/close (204)
+    completeTask: action({
+      method: 'POST',
+      path: '/tasks/complete',
+      scope: 'todoist:write',
+      summary: 'Complete a task',
+      input: z.object({ id: Id }),
+      output: z.object({ id: z.string(), completed: z.literal(true) }),
+      run: async (ctx, { id }) => {
+        await ctx.json(`/tasks/${id}/close`, { method: 'POST' })
+        return { id, completed: true as const }
+      },
+    }),
+    // DELETE /tasks/{task_id} (204): its subtasks go too.
+    deleteTask: action({
+      method: 'DELETE',
+      path: '/tasks',
+      scope: 'todoist:delete',
+      confirm: true,
+      summary: 'Delete a task and its subtasks',
+      input: z.object({ id: Id }),
+      output: z.object({ id: z.string(), deleted: z.literal(true) }),
+      run: async (ctx, { id }) => {
+        await ctx.json(`/tasks/${id}`, { method: 'DELETE' })
+        return { id, deleted: true as const }
+      },
+    }),
+
+    // ---- Projects: https://developer.todoist.com/api/v1/projects
+    // POST /projects
+    createProject: action({
+      method: 'POST',
+      path: '/projects',
+      scope: 'todoist:write',
+      summary: 'Create a project',
+      input: z.object({ name: z.string().min(1).max(120), parent_id: Id.optional(), ...projectFields }),
+      output: Project(),
+      run: (ctx, project) => ctx.json('/projects', post(project)),
+    }),
+    // POST /projects/{project_id}: only the fields sent change.
+    updateProject: action({
+      method: 'PATCH',
+      path: '/projects',
+      scope: 'todoist:write',
+      summary: 'Change a project (only the fields sent)',
+      input: z.object({ id: Id, name: z.string().min(1).max(120).optional(), ...projectFields }),
+      output: Project(),
+      run: (ctx, { id, ...project }) => ctx.json(`/projects/${id}`, post(project)),
+    }),
+    // DELETE /projects/{project_id} (204): its sections and tasks go too.
+    deleteProject: action({
+      method: 'DELETE',
+      path: '/projects',
+      scope: 'todoist:delete',
+      confirm: true,
+      summary: 'Delete a project with all its sections and tasks',
+      input: z.object({ id: Id }),
+      output: z.object({ id: z.string(), deleted: z.literal(true) }),
+      run: async (ctx, { id }) => {
+        await ctx.json(`/projects/${id}`, { method: 'DELETE' })
+        return { id, deleted: true as const }
       },
     }),
   },

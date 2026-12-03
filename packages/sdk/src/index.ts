@@ -205,6 +205,8 @@ export function validateConnector(c: Connector): string[] {
     if (seen.has(key)) at(`duplicate route ${key}`)
     seen.add(key)
     if (a.method === 'DELETE' && !a.confirm) at(`action ${name} is a DELETE and must set confirm: true`)
+    if (a.method === 'DELETE' && !a.scope.endsWith(':delete')) at(`action ${name} is a DELETE and must use a delete scope`)
+    else if (a.method !== 'GET' && !/:(write|delete)$/.test(a.scope)) at(`action ${name} is a write and must use a write or delete scope`)
   }
   if (c.instance) errors.push(...validateInstance(c).map((e) => `${c.id}: ${e}`))
   else if (c.auth.kind === 'session') errors.push(...validateSession(c.auth, c.baseUrl).map((e) => `${c.id}: ${e}`))

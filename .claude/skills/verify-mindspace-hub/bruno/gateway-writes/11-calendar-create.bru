@@ -1,0 +1,32 @@
+meta {
+  name: Calendar: create an event
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/calendar/events
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  { "summary": "Standup", "start": { "dateTime": "2026-12-04T09:00:00Z" }, "end": { "dateTime": "2026-12-04T09:15:00Z" } }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+tests {
+  test("200 with the upstream's answer", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.include({ status: 'confirmed', summary: 'Standup' });
+    bru.setVar('eventId', res.getBody().id);
+  });
+}

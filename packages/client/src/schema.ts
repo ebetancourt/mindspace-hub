@@ -256,6 +256,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/google/{connectionId}/gmail/messages/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add or remove labels on a message
+         * @description Requires the `gmail:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        post: operations["google.labelMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/google/{connectionId}/gmail/messages/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a message (remove it from the inbox)
+         * @description Requires the `gmail:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        post: operations["google.archiveMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/google/{connectionId}/gmail/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a draft (plain text)
+         * @description Requires the `gmail:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        post: operations["google.createDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/google/{connectionId}/calendar/events": {
         parameters: {
             query?: never;
@@ -269,11 +329,23 @@ export interface paths {
          */
         get: operations["google.listEvents"];
         put?: never;
-        post?: never;
-        delete?: never;
+        /**
+         * Create an event on the primary calendar
+         * @description Requires the `calendar:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        post: operations["google.createEvent"];
+        /**
+         * Delete an event from the primary calendar
+         * @description Requires the `calendar:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`.
+         */
+        delete: operations["google.deleteEvent"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Change an event on the primary calendar (only the fields sent)
+         * @description Requires the `calendar:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        patch: operations["google.updateEvent"];
         trace?: never;
     };
     "/v1/google/{connectionId}/drive/files": {
@@ -289,11 +361,19 @@ export interface paths {
          */
         get: operations["google.listFiles"];
         put?: never;
-        post?: never;
+        /**
+         * Create a file (a text file with `content`, or a folder or empty file without)
+         * @description Requires the `drive:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        post: operations["google.createFile"];
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename a file or replace its text content
+         * @description Requires the `drive:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        patch: operations["google.updateFile"];
         trace?: never;
     };
     "/v1/todoist/{connectionId}/tasks": {
@@ -309,11 +389,71 @@ export interface paths {
          */
         get: operations["todoist.listTasks"];
         put?: never;
-        post?: never;
+        /**
+         * Create a task
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        post: operations["todoist.createTask"];
+        /**
+         * Delete a task and its subtasks
+         * @description Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`.
+         */
+        delete: operations["todoist.deleteTask"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a task (only the fields sent)
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        patch: operations["todoist.updateTask"];
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/tasks/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a task
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        post: operations["todoist.completeTask"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a project
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        post: operations["todoist.createProject"];
+        /**
+         * Delete a project with all its sections and tasks
+         * @description Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`.
+         */
+        delete: operations["todoist.deleteProject"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a project (only the fields sent)
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        patch: operations["todoist.updateProject"];
         trace?: never;
     };
     "/v1/karakeep/{connectionId}/bookmarks": {
@@ -879,7 +1019,7 @@ export interface operations {
             content: {
                 "application/json": {
                     name: string;
-                    scopes: ("gmail:read" | "gmail:write" | "calendar:read" | "calendar:write" | "drive:read" | "drive:write" | "todoist:read" | "todoist:write" | "todoist:delete" | "karakeep:read")[];
+                    scopes: ("gmail:read" | "gmail:write" | "calendar:read" | "calendar:write" | "calendar:delete" | "drive:read" | "drive:write" | "todoist:read" | "todoist:write" | "todoist:delete" | "karakeep:read")[];
                     connectionIds?: string[];
                     /** Format: date-time */
                     expiresAt?: string;
@@ -1354,6 +1494,26 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        messages?: ({
+                            id: string;
+                            threadId?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        nextPageToken?: string;
+                        resultSizeEstimate?: number;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1411,6 +1571,463 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "google.labelMessage": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                    addLabelIds?: string[];
+                    removeLabelIds?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        threadId?: string;
+                        labelIds?: string[];
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "google.archiveMessage": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        threadId?: string;
+                        labelIds?: string[];
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "google.createDraft": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    to: string[];
+                    cc?: string[];
+                    subject: string;
+                    body: string;
+                    threadId?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        message: {
+                            id: string;
+                            threadId?: string;
+                        } & {
+                            [key: string]: unknown;
+                        };
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1468,6 +2085,34 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: ({
+                            id: string;
+                            status?: string;
+                            summary?: string;
+                            htmlLink?: string;
+                            start?: {
+                                [key: string]: unknown;
+                            };
+                            end?: {
+                                [key: string]: unknown;
+                            };
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        nextPageToken?: string;
+                        nextSyncToken?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1525,6 +2170,508 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "google.createEvent": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    summary?: string;
+                    description?: string;
+                    location?: string;
+                    attendees?: {
+                        /** Format: email */
+                        email: string;
+                    }[];
+                    start: {
+                        /** Format: date-time */
+                        dateTime?: string;
+                        /** Format: date */
+                        date?: string;
+                        timeZone?: string;
+                    };
+                    end: {
+                        /** Format: date-time */
+                        dateTime?: string;
+                        /** Format: date */
+                        date?: string;
+                        timeZone?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        status?: string;
+                        summary?: string;
+                        htmlLink?: string;
+                        start?: {
+                            [key: string]: unknown;
+                        };
+                        end?: {
+                            [key: string]: unknown;
+                        };
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "google.deleteEvent": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Required: `true`. */
+                confirm?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "google.updateEvent": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                    summary?: string;
+                    description?: string;
+                    location?: string;
+                    attendees?: {
+                        /** Format: email */
+                        email: string;
+                    }[];
+                    start?: {
+                        /** Format: date-time */
+                        dateTime?: string;
+                        /** Format: date */
+                        date?: string;
+                        timeZone?: string;
+                    };
+                    end?: {
+                        /** Format: date-time */
+                        dateTime?: string;
+                        /** Format: date */
+                        date?: string;
+                        timeZone?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        status?: string;
+                        summary?: string;
+                        htmlLink?: string;
+                        start?: {
+                            [key: string]: unknown;
+                        };
+                        end?: {
+                            [key: string]: unknown;
+                        };
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1582,6 +2729,27 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        files: ({
+                            id: string;
+                            name?: string;
+                            mimeType?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        nextPageToken?: string;
+                        incompleteSearch?: boolean;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1681,20 +2849,44 @@ export interface operations {
             };
         };
     };
-    "todoist.listTasks": {
+    "google.createFile": {
         parameters: {
-            query?: {
-                project_id?: string;
-                cursor?: string;
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
             };
-            header?: never;
             path: {
                 connectionId: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    mimeType?: string;
+                    parents?: string[];
+                    content?: string;
+                };
+            };
+        };
         responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name?: string;
+                        mimeType?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
             /** @description Default Response */
             400: {
                 headers: {
@@ -1753,6 +2945,1402 @@ export interface operations {
             };
             /** @description Default Response */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "google.updateFile": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                    name?: string;
+                    mimeType?: string;
+                    content?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name?: string;
+                        mimeType?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.listTasks": {
+        parameters: {
+            query?: {
+                project_id?: string;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: ({
+                            id: string;
+                            content: string;
+                            description?: string;
+                            project_id?: string;
+                            checked?: boolean;
+                            priority?: number;
+                            labels?: string[];
+                            due?: ({
+                                date?: string;
+                                string?: string;
+                                datetime?: string | null;
+                            } & {
+                                [key: string]: unknown;
+                            }) | null;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        next_cursor: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.createTask": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    content: string;
+                    project_id?: string;
+                    description?: string;
+                    labels?: string[];
+                    priority?: number;
+                    due_string?: string;
+                    /** Format: date */
+                    due_date?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        content: string;
+                        description?: string;
+                        project_id?: string;
+                        checked?: boolean;
+                        priority?: number;
+                        labels?: string[];
+                        due?: ({
+                            date?: string;
+                            string?: string;
+                            datetime?: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        }) | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.deleteTask": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Required: `true`. */
+                confirm?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.updateTask": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                    content?: string;
+                    description?: string;
+                    labels?: string[];
+                    priority?: number;
+                    due_string?: string;
+                    /** Format: date */
+                    due_date?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        content: string;
+                        description?: string;
+                        project_id?: string;
+                        checked?: boolean;
+                        priority?: number;
+                        labels?: string[];
+                        due?: ({
+                            date?: string;
+                            string?: string;
+                            datetime?: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        }) | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.completeTask": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {boolean} */
+                        completed: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.createProject": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    parent_id?: string;
+                    color?: string;
+                    is_favorite?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        color?: string;
+                        is_favorite?: boolean;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.deleteProject": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Required: `true`. */
+                confirm?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.updateProject": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                    name?: string;
+                    color?: string;
+                    is_favorite?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        color?: string;
+                        is_favorite?: boolean;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

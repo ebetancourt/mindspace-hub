@@ -8,8 +8,11 @@
 //   GET  /google/oauth2/v3/userinfo, GET /todoist/user   identify(), by bearer token
 //   GET  /google/{gmail/v1/users/me/messages,calendar/v3/calendars/primary/events,drive/v3/files},
 //        /todoist/tasks, /karakeep/api/v1/bookmarks   the read actions, canned data
+//   the write actions (#13): Gmail modify and drafts, Calendar events POST/PATCH/DELETE, Drive files
+//        (metadata and multipart upload) POST/PATCH, Todoist tasks and projects; shaped like the docs
 //   ?fail=<status> or q=fail:<status> on any API call answers that status; GET /calls counts
-//        Google and Todoist API calls per 'METHOD /provider/path'.
+//        Google and Todoist API calls per 'METHOD /provider/path', and GET /last?call=<that key>
+//        returns the last body sent there (contentType, body).
 // Google tokens expire in an hour and come with a refresh token, except for an
 // account whose name starts with "norefresh". Todoist tokens never expire.
 // Client ids are fake-<provider>-client, secrets fake-<provider>-secret.
@@ -23,10 +26,60 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 /** A stable upstream account id for an account name. */
 export const fakeAccountId = (account: string) => createHash('sha256').update(account).digest('hex').slice(0, 12)
 
+let made = 0
+/** The write actions (#13), shaped like the providers' documented responses. undefined: not a write route; null: 204. */
+function write(provider: string, method: string, path: string, raw: string): object | null | undefined {
+  const b = (() => {
+    try {
+      return JSON.parse(raw || '{}') as Record<string, any>
+    } catch {
+      return {}
+    }
+  })()
+  const n = ++made
+  const m = (re: RegExp) => re.exec(path)?.[1]
+  if (provider === 'google') {
+    let id: string | undefined
+    if (method === 'POST' && (id = m(/^\/gmail\/v1\/users\/me\/messages\/([\w-]+)\/modify$/))) {
+      const labels = new Set(['INBOX', 'UNREAD'])
+      for (const l of b.addLabelIds ?? []) labels.add(l)
+      for (const l of b.removeLabelIds ?? []) labels.delete(l)
+      return { id, threadId: 't1', labelIds: [...labels] }
+    }
+    if (method === 'POST' && path === '/gmail/v1/users/me/drafts') return { id: `r-${n}`, message: { id: `m-${n}`, threadId: b.message?.threadId ?? `t-${n}`, labelIds: ['DRAFT'] } }
+    if (method === 'POST' && path === '/calendar/v3/calendars/primary/events') return { kind: 'calendar#event', id: `ev${n}`, status: 'confirmed', htmlLink: `https://calendar.example/ev${n}`, ...b }
+    if ((id = m(/^\/calendar\/v3\/calendars\/primary\/events\/([\w-]+)$/))) {
+      if (method === 'PATCH') return { kind: 'calendar#event', id, status: 'confirmed', summary: 'Fake event', ...b }
+      if (method === 'DELETE') return null
+    }
+    // Drive: metadata as JSON, or the first part of a multipart upload.
+    const meta = path.startsWith('/upload/') ? JSON.parse(/\r\n\r\n(\{.*?\})\r\n--/s.exec(raw)?.[1] ?? '{}') : b
+    const file = (fid: string) => ({ kind: 'drive#file', id: fid, name: meta.name ?? 'Notes', mimeType: meta.mimeType ?? 'text/plain' })
+    if (method === 'POST' && (path === '/drive/v3/files' || path === '/upload/drive/v3/files')) return file(`f${n}`)
+    if (method === 'PATCH' && (id = m(/^(?:\/upload)?\/drive\/v3\/files\/([\w-]+)$/))) return file(id)
+  }
+  if (provider === 'todoist') {
+    let id: string | undefined
+    if (method === 'POST' && path === '/tasks') return { id: `task${n}`, content: '', description: '', checked: false, priority: 1, labels: [], due: null, ...b }
+    if (method === 'POST' && m(/^\/tasks\/([\w-]+)\/close$/)) return null
+    if ((id = m(/^\/tasks\/([\w-]+)$/))) {
+      if (method === 'POST') return { id, content: 'Buy milk', checked: false, ...b }
+      if (method === 'DELETE') return null
+    }
+    if (method === 'POST' && path === '/projects') return { id: `proj${n}`, name: '', color: 'charcoal', is_favorite: false, ...b }
+    if ((id = m(/^\/projects\/([\w-]+)$/))) {
+      if (method === 'POST') return { id, name: 'Inbox', color: 'charcoal', is_favorite: false, ...b }
+      if (method === 'DELETE') return null
+    }
+  }
+  return undefined
+}
+
 export function startFakeUpstream(port = 0) {
   const codes = new Map<string, { account: string; challenge: string | null; redirect: string; client: string }>()
   const tokens = new Map<string, string>() // access token -> account
   const calls = new Map<string, number>() // 'METHOD /provider/path' -> count, for GET /calls
+  const last = new Map<string, { contentType: string; body: string }>() // the last request body per call, for GET /last
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, 'http://fake')
@@ -36,6 +89,7 @@ export function startFakeUpstream(port = 0) {
     console.log(req.method, url.pathname)
     if (url.pathname === '/health') return json(200, { ok: true })
     if (url.pathname === '/calls') return json(200, Object.fromEntries(calls)) // how often each API path was called
+    if (url.pathname === '/last') return json(200, last.get(url.searchParams.get('call') ?? '') ?? {}) // the last body sent to ?call=METHOD /provider/path
     // Any API call with ?fail=<status> (or q=fail:<status>) answers that status, to drive the gateway's upstream errors.
     const failWith = Number(url.searchParams.get('fail') ?? /^fail:(\d{3})$/.exec(url.searchParams.get('q') ?? '')?.[1] ?? 0)
     if (provider === 'karakeep') {
@@ -60,12 +114,11 @@ export function startFakeUpstream(port = 0) {
 <button name="decision" value="allow">Allow</button> <button name="decision" value="deny">Deny</button></form></main></html>`)
     }
 
-    const body = new URLSearchParams(
-      await new Promise<string>((ok) => {
-        let b = ''
-        req.on('data', (c) => (b += c)).on('end', () => ok(b))
-      }),
-    )
+    const raw = await new Promise<string>((ok) => {
+      let b = ''
+      req.on('data', (c) => (b += c)).on('end', () => ok(b))
+    })
+    const body = new URLSearchParams(raw)
 
     if (req.method === 'POST' && path === '/consent') {
       const to = new URL(body.get('redirect_uri') ?? '')
@@ -104,7 +157,11 @@ export function startFakeUpstream(port = 0) {
     const account = tokens.get(req.headers.authorization?.replace(/^Bearer /, '') ?? '')
     if (!account) return json(401, { error: 'invalid_token' })
     calls.set(`${req.method} /${provider}${path}`, (calls.get(`${req.method} /${provider}${path}`) ?? 0) + 1)
+    last.set(`${req.method} /${provider}${path}`, { contentType: req.headers['content-type'] ?? '', body: raw })
     if (failWith) return json(failWith, { error: 'fake failure' })
+    const written = write(provider, req.method!, path, raw)
+    if (written === null) return res.writeHead(204).end()
+    if (written) return json(200, written)
     if (provider === 'google' && path === '/oauth2/v3/userinfo') return json(200, { sub: fakeAccountId(account), email: account })
     if (provider === 'todoist' && path === '/user') return json(200, { id: fakeAccountId(account), email: account })
     if (req.method === 'GET' && provider === 'google' && path === '/gmail/v1/users/me/messages') return json(200, { messages: [{ id: 'm1', threadId: 't1' }], resultSizeEstimate: 1 })

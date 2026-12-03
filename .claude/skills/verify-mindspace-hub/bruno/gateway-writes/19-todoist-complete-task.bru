@@ -1,0 +1,31 @@
+meta {
+  name: Todoist: complete a task
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/tasks/complete
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  { "id": "{{taskId}}" }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+tests {
+  test("200 with the upstream's answer", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.eql({ id: bru.getVar('taskId'), completed: true });
+  });
+}

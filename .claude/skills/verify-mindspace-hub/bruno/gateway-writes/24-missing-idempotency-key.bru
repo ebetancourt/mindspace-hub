@@ -1,0 +1,26 @@
+meta {
+  name: A write without an Idempotency-Key
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/tasks
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+body:json {
+  { "content": "No key" }
+}
+
+tests {
+  test("400 idempotency_key_required", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody().error).to.equal('idempotency_key_required');
+  });
+}

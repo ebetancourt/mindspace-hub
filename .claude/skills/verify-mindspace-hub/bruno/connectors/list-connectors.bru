@@ -38,7 +38,7 @@ tests {
   });
 
   test("declares the expected scopes, each described", function () {
-    expect(scopeIds(byId.google)).to.have.members(["gmail:read", "gmail:write", "calendar:read", "calendar:write", "drive:read", "drive:write"]);
+    expect(scopeIds(byId.google)).to.have.members(["gmail:read", "gmail:write", "calendar:read", "calendar:write", "calendar:delete", "drive:read", "drive:write"]);
     expect(scopeIds(byId.todoist)).to.have.members(["todoist:read", "todoist:write", "todoist:delete"]);
     expect(scopeIds(byId.karakeep)).to.have.members(["karakeep:read"]);
     list.flatMap((c) => c.scopes).forEach((s) => expect(s.description).to.be.a("string").and.not.empty);
