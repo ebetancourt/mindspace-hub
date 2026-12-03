@@ -5,7 +5,6 @@ import { schema, withTenant } from '@mindspace-hub/db'
 import { and, asc, eq, gt, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { App, Deps } from '../app.ts'
-import { lockRecords } from '../jobs/sync.ts'
 import { Err } from './auth.ts'
 import { bearer } from './tokens.ts'
 
@@ -24,7 +23,10 @@ const encode = (micros: string, externalId: string) => Buffer.from(JSON.stringif
 function decode(cursor: string): [string, string] | undefined {
   try {
     const c = JSON.parse(Buffer.from(cursor, 'base64url').toString())
-    if (Array.isArray(c) && c.length === 2 && /^\d{1,20}$/.test(c[0]) && typeof c[1] === 'string') return c as [string, string]
+    // 18 digits stays inside bigint; Postgres text can't hold a NUL. Anything else is a 400, not a 500.
+    if (Array.isArray(c) && c.length === 2 && typeof c[0] === 'string' && /^\d{1,18}$/.test(c[0]) && typeof c[1] === 'string' && !c[1].includes('\0')) {
+      return c as [string, string]
+    }
   } catch {}
   return undefined
 }
@@ -72,13 +74,17 @@ export async function recordRoutes(app: App, deps: Deps) {
       const result = await withTenant(deps.db, t.workspaceId, async (tx) => {
         if (t.connectionIds && !t.connectionIds.includes(id)) return 'not_found' as const
         const [conn] = await tx.select({ connectorId: connections.connectorId }).from(connections).where(eq(connections.id, id))
-        const stream = conn && connectorById(conn.connectorId)?.streams?.[streamName]
+        const streams = conn && connectorById(conn.connectorId)?.streams
+        const stream = streams && Object.hasOwn(streams, streamName) ? streams[streamName] : undefined
         if (!stream) return 'not_found' as const
         if (!t.scopes.includes(stream.scope)) return 'insufficient_scope' as const
 
-        await lockRecords(tx, id, streamName, 'read')
+        // Sync pages stamp updated_at in commit order (savePage in jobs/sync.ts), so a plain snapshot
+        // sees a prefix of them and a cursor never passes a change still to commit.
         const micros = sql<string>`(extract(epoch from ${records.updatedAt}) * 1000000)::bigint::text`
         const position = after && sql`(${records.updatedAt}, ${records.externalId}) > (timestamptz 'epoch' + ${after[0]}::bigint * interval '1 microsecond', ${after[1]})`
+        // ponytail: sorts the stream's rows per page (the PK only narrows to the stream). Add an index on
+        // (connection_id, stream, updated_at, external_id) when a stream gets large.
         return tx
           .select({ externalId: records.externalId, data: records.data, deletedAt: records.deletedAt, updatedAt: records.updatedAt, micros })
           .from(records)
@@ -93,7 +99,8 @@ export async function recordRoutes(app: App, deps: Deps) {
       const last = page.at(-1)
       return {
         records: page.map((r) => ({ externalId: r.externalId, data: r.data, deletedAt: r.deletedAt?.toISOString() ?? null, updatedAt: r.updatedAt.toISOString() })),
-        cursor: last ? encode(last.micros, last.externalId) : (cursor ?? null),
+        // Always a cursor to poll from, even when nothing matched yet.
+        cursor: last ? encode(last.micros, last.externalId) : (cursor ?? (updatedSince ? encode(String(Date.parse(updatedSince) * 1000), '') : null)),
         hasMore: result.length > limit,
       }
     },

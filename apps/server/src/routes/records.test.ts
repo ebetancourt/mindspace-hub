@@ -1,8 +1,8 @@
 // The read API over synced records against the real database, as the app role. Records are
 // written by the worker's own savePage. Needs DATABASE_URL, MIGRATION_DATABASE_URL and REDIS_URL.
-import { createDb, schema, withTenant } from '@mindspace-hub/db'
+import { createDb, schema, type Tx, withTenant } from '@mindspace-hub/db'
 import type { SyncRecord } from '@mindspace-hub/sdk'
-import { inArray } from 'drizzle-orm'
+import { inArray, sql } from 'drizzle-orm'
 import { Redis } from 'ioredis'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { buildApp, type App } from '../app.ts'
@@ -77,11 +77,20 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('records API', { timeout: 60_000
     expect(later.records[0].data).toEqual({ id: 'm1' }) // a tombstone keeps the last data
     const idle = (await get(a.token, `${path}?cursor=${later.cursor}`)).json()
     expect(idle).toEqual({ records: [], cursor: later.cursor, hasMore: false })
+    await save(a, a.google, 'gmail', [{ externalId: 'm1', data: {}, deleted: true }]) // the provider repeats a delete
+    expect((await get(a.token, `${path}?cursor=${later.cursor}`)).json().records).toEqual([])
 
     const since = (await get(a.token, `${path}?updatedSince=${later.records[0].updatedAt}`)).json()
     expect(ids(since)).toContain('m4')
     expect(ids(since)).not.toContain('m2')
-    expect((await get(a.token, `${path}?cursor=nope`)).statusCode).toBe(400)
+    const crafted = (c: unknown) => Buffer.from(JSON.stringify(c)).toString('base64url')
+    for (const bad of ['nope', crafted(['99999999999999999999', 'x']), crafted(['1', 'a\u0000b']), crafted([1, 'x'])]) {
+      expect((await get(a.token, `${path}?cursor=${bad}`)).json()).toEqual({ error: 'invalid_cursor' })
+    }
+    const none = (await get(a.token, `${path}?updatedSince=2999-01-01T00:00:00Z`)).json()
+    expect(none).toMatchObject({ records: [], hasMore: false })
+    expect((await get(a.token, `${path}?cursor=${none.cursor}`)).json().records).toEqual([])
+    expect((await get(a.token, `/v1/connections/${a.google}/records/constructor`)).statusCode).toBe(404)
   })
 
   test("the scope is the stream's area: gmail:read reads gmail, not drive or Todoist", async () => {
@@ -106,33 +115,47 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('records API', { timeout: 60_000
     expect((await get(a.token, `/v1/connections/${a.todoist}/records/tasks`)).statusCode).toBe(404) // not in the allowlist
   })
 
-  test('pagination is stable while a sync writes: a read waits for an open page, and nothing is skipped', async () => {
+  test('pagination is stable while syncs write: a page committing late is not skipped by a reader that moved on', async () => {
     const a = await account(['todoist:read'])
-    await save(a, a.todoist, 'tasks', ['t1', 't2', 't3', 't4'].map((id) => ({ externalId: id, data: { v: 1 } })))
-    const path = `/v1/connections/${a.todoist}/records/tasks?limit=2`
-    const first = (await get(a.token, path)).json()
-    expect(ids(first)).toEqual(['t1', 't2'])
+    await save(a, a.todoist, 'tasks', ['t1', 't2'].map((id) => ({ externalId: id, data: { v: 1 } })))
+    const path = `/v1/connections/${a.todoist}/records/tasks`
+    const page = (tx: Tx, ids: string[]) => savePage(tx, { connectionId: a.todoist, workspaceId: a.workspaceId, stream: 'tasks' }, ids.map((id) => ({ externalId: id, data: { v: 2 } })), null)
 
-    // A sync page opens its transaction and stays open while the next page is read.
-    let commit!: () => void
-    const open = new Promise<void>((r) => (commit = r))
-    const writing = withTenant(db, a.workspaceId, async (tx) => {
-      await savePage(tx, { connectionId: a.todoist, workspaceId: a.workspaceId, stream: 'tasks' }, [{ externalId: 't1', data: { v: 2 } }, { externalId: 't5', data: { v: 1 } }], null)
-      await open
-    })
-    await new Promise((r) => setTimeout(r, 100)) // the page holds its lock
-    const reading = get(a.token, `${path}&cursor=${first.cursor}`)
-    expect(await Promise.race([reading.then(() => 'read'), new Promise((r) => setTimeout(() => r('waiting'), 300))])).toBe('waiting')
-    commit()
-    await writing
-
-    const seen = [...first.records]
-    let page = (await reading).json()
-    for (;;) {
-      seen.push(...page.records)
-      if (!page.hasMore) break
-      page = (await get(a.token, `${path}&cursor=${page.cursor}`)).json()
+    const gate = () => {
+      let open!: () => void
+      return Object.assign(new Promise<void>((r) => (open = r)), { open: () => open() })
     }
-    expect(seen.map((r: { externalId: string; data: { v: number } }) => `${r.externalId}:${r.data.v}`)).toEqual(['t1:1', 't2:1', 't3:1', 't4:1', 't1:2', 't5:1'])
+    // Page B's transaction begins first (say, a stale run still going), then page A writes and holds.
+    const bBegan = gate(), aWrote = gate(), commitA = gate(), bWrote = gate(), commitB = gate()
+    const pageB = withTenant(db, a.workspaceId, async (tx) => {
+      await tx.execute(sql`select 1`)
+      bBegan.open()
+      await aWrote
+      await page(tx, ['b1']) // waits for A's cursor row
+      bWrote.open()
+      await commitB
+    })
+    await bBegan
+    const pageA = withTenant(db, a.workspaceId, async (tx) => {
+      await page(tx, ['a1', 't1'])
+      aWrote.open()
+      await commitA
+    })
+    await aWrote
+    await new Promise((r) => setTimeout(r, 100)) // B is queued behind A
+    commitA.open()
+    await pageA
+    await bWrote
+
+    // A reader pages to the end between the two commits, keeping its cursor; then B commits.
+    const before = (await get(a.token, path)).json()
+    commitB.open()
+    await pageB
+    const after = (await get(a.token, `${path}?cursor=${before.cursor}`)).json()
+
+    const seen = [...before.records, ...after.records].map((r: { externalId: string; data: { v: number } }) => `${r.externalId}:${r.data.v}`)
+    // B stamped its rows once it held the cursor row, after A committed: so they sort after
+    // everything the reader saw, though B's transaction began first.
+    expect(seen).toEqual(['t2:1', 'a1:2', 't1:2', 'b1:2'])
   })
 })

@@ -1,0 +1,25 @@
+meta {
+  name: Records - updatedSince starts from a time
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/v1/connections/{{todoistConn}}/records/tasks?updatedSince=2000-01-01T00:00:00Z
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{readToken}}
+}
+
+tests {
+  test("200, every task in the order it changed, the tombstone last", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b.records.map((r) => (r.deletedAt ? '-' : '') + r.externalId)).to.eql(['t2', 't3', 't4', '-t1']);
+    expect(b.hasMore).to.equal(false);
+    expect(b.cursor).to.be.a('string');
+  });
+}

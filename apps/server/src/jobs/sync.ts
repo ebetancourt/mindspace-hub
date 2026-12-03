@@ -134,41 +134,37 @@ export async function runSync(deps: SyncDeps, job: Pick<Job<SyncJob>, 'data'>): 
 
 /** One page in one transaction: its records (deletes as tombstones) and the cursor that follows them. */
 export async function savePage(tx: Tx, { connectionId, workspaceId, stream }: { connectionId: string; workspaceId: string; stream: string }, records: SyncRecord[], cursor: unknown) {
-  await lockRecords(tx, connectionId, stream, 'write')
-  // clock_timestamp(), not now(): taken under the lock, so it sorts after everything a reader has seen.
+  // The cursor first: its row lock serialises the pages that write one stream (a stale run still going
+  // while the next starts), and every updated_at below is stamped while holding it, with clock_timestamp()
+  // rather than the transaction's start. So stamps follow commit order (a commit is visible before its
+  // locks go), and a reader of the records API resuming from the last (updated_at, external_id) it saw
+  // never misses a page that committed late.
+  await tx
+    .insert(schema.syncState)
+    .values({ connectionId, workspaceId, stream, cursor })
+    .onConflictDoUpdate({ target: [schema.syncState.connectionId, schema.syncState.stream], set: { cursor, updatedAt: new Date() } })
   const updatedAt = sql`clock_timestamp()`
   for (const r of records) {
     const deletedAt = r.deleted ? updatedAt : null
     await tx
       .insert(schema.records)
       .values({ connectionId, workspaceId, stream, externalId: r.externalId, data: r.data ?? {}, deletedAt, updatedAt })
-      // A tombstone keeps the record's last data, and moves it up the read API's order like any change.
+      // A tombstone keeps the record's last data, and moves it up the read API's order like any change;
+      // a delete the provider sends again changes nothing.
       .onConflictDoUpdate({
         target: [schema.records.connectionId, schema.records.stream, schema.records.externalId],
-        set: r.deleted ? { deletedAt, updatedAt } : { data: r.data ?? {}, deletedAt: null, updatedAt },
+        set: r.deleted
+          ? {
+              deletedAt: sql`coalesce(${schema.records.deletedAt}, clock_timestamp())`,
+              updatedAt: sql`case when ${schema.records.deletedAt} is null then clock_timestamp() else ${schema.records.updatedAt} end`,
+            }
+          : { data: r.data ?? {}, deletedAt: null, updatedAt },
       })
   }
-  await tx
-    .insert(schema.syncState)
-    .values({ connectionId, workspaceId, stream, cursor })
-    .onConflictDoUpdate({ target: [schema.syncState.connectionId, schema.syncState.stream], set: { cursor, updatedAt: new Date() } })
 }
 
 /** A job the worker will never run: its workspace doesn't own the connection. The worker drops its scheduler. */
 export class RefusedJob extends Error {}
-
-/**
- * Orders sync writes against reads of one stream's records. A page's transaction takes it
- * exclusively before stamping updated_at; the read API takes it shared. So a page can't commit
- * a timestamp older than one a reader already returned, and a reader resuming from the last
- * (updated_at, external_id) it saw misses nothing.
- */
-export const lockRecords = (tx: Tx, connectionId: string, stream: string, mode: 'read' | 'write') =>
-  tx.execute(
-    mode === 'write'
-      ? sql`select pg_advisory_xact_lock(hashtext(${`records:${connectionId}:${stream}`}))`
-      : sql`select pg_advisory_xact_lock_shared(hashtext(${`records:${connectionId}:${stream}`}))`,
-  )
 
 /** Writes a `running` row unless one for this stream started within STALE_MS; an older
  * one is a crashed worker's, and is closed as failed. The transaction-scoped advisory
