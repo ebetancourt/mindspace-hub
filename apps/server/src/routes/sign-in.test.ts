@@ -91,18 +91,6 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('live sign-in', { timeout: 60_00
   /** Pages open in the test's Chromium, from its DevTools endpoint: the sign-in's context is gone when none is left. */
   const pages = async () => ((await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json()) as { type: string; url: string }[]).filter((t) => t.type === 'page')
 
-  /** Evaluates in the streamed page over its own DevTools socket, beside the sign-in's connection. */
-  const inPage = async (expression: string) => {
-    const [page] = (await (await fetch(`http://127.0.0.1:${cdpPort}/json/list`)).json()) as { webSocketDebuggerUrl: string }[]
-    const ws = new WebSocket(page!.webSocketDebuggerUrl)
-    await new Promise((ok) => (ws.onopen = ok))
-    const reply = new Promise<{ result: { result: { value: unknown } } }>((ok) => (ws.onmessage = (e) => ok(JSON.parse(String(e.data)))))
-    ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }))
-    const value = (await reply).result.result.value
-    ws.close()
-    return value
-  }
-
   const credentialOf = async (connectionId: string) => {
     const [row] = await owner.select().from(schema.credentials).where(eq(schema.credentials.connectionId, connectionId))
     return secrets.decrypt(row!) as SessionSecret
@@ -142,12 +130,6 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('live sign-in', { timeout: 60_00
     const v = await open(state)
     await v.until((m) => m.status === 'waiting')
     await v.click(250, 120) // #email
-    // A key outside Playwright's US layout still types.
-    v.send({ type: 'key', action: 'down', key: 'é' })
-    v.send({ type: 'key', action: 'up', key: 'é' })
-    await expect.poll(() => inPage(`document.querySelector('#email').value`)).toBe('é')
-    v.send({ type: 'key', action: 'down', key: 'Backspace' })
-    v.send({ type: 'key', action: 'up', key: 'Backspace' })
     v.send({ type: 'text', text: 'alice@example.com' }) // a paste
     await v.click(250, 180) // #password
     for (const key of PASSWORD) {

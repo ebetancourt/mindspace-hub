@@ -55,7 +55,9 @@ export function ConnectionsRoute() {
       return
     }
     const error = res?.error?.error
-    if (!fields) return void setActionError(error === 'not_configured' ? "This server isn't set up to connect that service yet." : CONNECT_FAILED)
+    const NOT_CONFIGURED = "This server isn't set up to connect that service yet."
+    if (!fields) return void setActionError(error === 'not_configured' ? NOT_CONFIGURED : CONNECT_FAILED)
+    if (error === 'not_configured') return { message: NOT_CONFIGURED } // a session connector's address dialog
     if (error === 'invalid_fields' && res?.error && 'fields' in res.error) return { fields: res.error.fields }
     return { message: error === 'identify_failed' ? `${name} didn't accept these details. Check them and try again.` : CONNECT_FAILED }
   }

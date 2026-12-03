@@ -123,16 +123,12 @@ export async function startSignIn(o: SignInOptions): Promise<SignIn> {
     await page.goto(auth.loginUrl)
     o.onStatus('waiting')
     const cancelled = new Promise<never>((_, reject) => (fail = reject))
-    const timer = setTimeout(() => fail(new Error('timed out')), SIGN_IN_MS)
-    try {
-      await Promise.race([cancelled, waitSignedIn(auth, context, page, SIGN_IN_MS, () => closed)])
-      if (closed) throw new Error('cancelled')
-      await formRun // so a successful "Sign in for me" has decided whether to keep its fields
-      o.onStatus('saving')
-      return { state: keepOnDomains(await context.storageState(), auth.domains), ...(remember && { fields: remember }) }
-    } finally {
-      clearTimeout(timer)
-    }
+    const ok = await Promise.race([cancelled, waitSignedIn(auth, context, page, SIGN_IN_MS, () => closed)])
+    if (closed) throw new Error('cancelled')
+    if (!ok) throw new Error('timed out')
+    await formRun // so a successful "Sign in for me" has decided whether to keep its fields
+    o.onStatus('saving')
+    return { state: keepOnDomains(await context.storageState(), auth.domains), ...(remember && { fields: remember }) }
   })().finally(close)
   done.catch(() => {}) // the caller awaits it; this only keeps an early rejection from going unhandled
 
@@ -146,12 +142,8 @@ export async function startSignIn(o: SignInOptions): Promise<SignIn> {
         return
       case 'wheel':
         return page.mouse.wheel(m.dx, m.dy)
-      case 'key':
-        // Playwright knows the US layout only: a character outside it (é, ß, Cyrillic) is typed as text.
-        return page.keyboard[m.action](m.key).catch((e: Error) => {
-          if (!/Unknown key/.test(e.message) || [...m.key].length !== 1) throw e
-          if (m.action === 'down') return page.keyboard.insertText(m.key)
-        })
+      case 'key': // named keys and shortcuts; the web sends characters as text
+        return page.keyboard[m.action](m.key)
       case 'text':
         return page.keyboard.insertText(m.text)
       case 'cancel':

@@ -40,17 +40,26 @@ type Story = StoryObj<typeof meta>
 
 export const Opening: Story = { args: { status: 'opening' } }
 
-/** The person's turn: clicks, keys and paste on the view become input for the page. Escape leaves it. */
+/** The person's turn: clicks, keys and paste on the view become input for the page. Characters go as text
+ * (so AltGr and Option characters survive), named keys and shortcuts as keys. Escape leaves it. */
 export const Waiting: Story = {
   play: async ({ args }) => {
     const view = screen.getByLabelText('Booksy sign-in page')
     await userEvent.click(view)
     await waitFor(() => expect(args.onInput).toHaveBeenCalledWith(expect.objectContaining({ type: 'pointer', action: 'down', button: 'left' })))
     await userEvent.keyboard('a')
+    await expect(args.onInput).toHaveBeenLastCalledWith({ type: 'text', text: 'a' })
+    await userEvent.keyboard('{Alt>}@{/Alt}') // Option+L on a German Mac
+    await expect(args.onInput).toHaveBeenCalledWith({ type: 'text', text: '@' })
+    await userEvent.keyboard('{Control>}a{/Control}')
     await expect(args.onInput).toHaveBeenCalledWith({ type: 'key', action: 'down', key: 'a' })
-    await expect(args.onInput).toHaveBeenCalledWith({ type: 'key', action: 'up', key: 'a' })
-    await userEvent.keyboard('{Escape}')
+    await userEvent.keyboard('{Enter}')
+    await expect(args.onInput).toHaveBeenCalledWith({ type: 'key', action: 'down', key: 'Enter' })
+    // A modifier still down when the view loses focus is released.
+    await userEvent.keyboard('{Meta>}{Escape}')
     await expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    await expect(args.onInput).toHaveBeenLastCalledWith({ type: 'key', action: 'up', key: 'Meta' })
+    await userEvent.keyboard('{/Meta}')
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await expect(args.onCancel).toHaveBeenCalled()
   },

@@ -42,6 +42,7 @@ const BUTTONS = ['left', 'middle', 'right'] as const
 export function BrowserSignInPage({ serviceName, status, error, frame, viewport, onInput, onCancel, formFields, onSignInForMe, user }: BrowserSignInPageProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
+  const held = useRef(new Set<string>())
   const [remember, setRemember] = useState(false)
 
   useEffect(() => {
@@ -63,7 +64,17 @@ export function BrowserSignInPage({ serviceName, status, error, frame, viewport,
     // Paste arrives as a paste event, with the text.
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'v') return
     e.preventDefault()
+    // A character goes as text, so one typed with AltGr or Option (@, €, é) arrives as typed; a Ctrl or Cmd shortcut stays a key, as does Space (it presses buttons).
+    const shortcut = (e.ctrlKey || e.metaKey) && !e.getModifierState('AltGraph')
+    if ([...e.key].length === 1 && e.key !== ' ' && !shortcut) return void (action === 'down' && onInput({ type: 'text', text: e.key }))
+    if (action === 'down') held.current.add(e.key)
+    else held.current.delete(e.key)
     onInput({ type: 'key', action, key: e.key })
+  }
+  // Leaving the view (Cmd+Tab to an authenticator app) swallows the key-ups: release what is still down.
+  const release = () => {
+    for (const k of held.current) onInput({ type: 'key', action: 'up', key: k })
+    held.current.clear()
   }
 
   const busy = status === 'opening' || status === 'saving' || status === 'failed'
@@ -144,6 +155,7 @@ export function BrowserSignInPage({ serviceName, status, error, frame, viewport,
           onWheel={(e) => onInput({ type: 'wheel', dx: e.deltaX, dy: e.deltaY })}
           onKeyDown={key('down')}
           onKeyUp={key('up')}
+          onBlur={release}
           onPaste={(e) => {
             e.preventDefault()
             const text = e.clipboardData.getData('text')
