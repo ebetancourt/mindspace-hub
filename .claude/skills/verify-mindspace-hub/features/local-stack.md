@@ -1,16 +1,17 @@
 # Local stack
 
-A developer gets Postgres and Redis from Docker, migrates the schema, and runs the API, worker and web app with reload.
+A developer gets Postgres, Redis and the browser service from Docker, migrates the schema, and runs the API, worker and web app with reload.
 
 ## Sub-features
 
-- `docker compose up -d --wait`: Postgres 18 and Redis 8, project name `mindspace-hub` (pinned in `docker-compose.yml`), ports from `POSTGRES_PORT` and `REDIS_PORT`.
+- `docker compose up -d --wait`: Postgres 18, Redis 8 and the browser service (see [browser-sessions.md](browser-sessions.md)), project name `mindspace-hub` (pinned in `docker-compose.yml`), ports from `POSTGRES_PORT`, `REDIS_PORT` and `BROWSER_PORT`, bound to loopback.
 - `pnpm db:migrate`: drizzle-kit applies `packages/db/migrations` as the owner role (`MIGRATION_DATABASE_URL`). `docker/postgres/init.sql` creates the app role `mindspace_app` on first start.
 - `pnpm dev`: API and worker run under `node --env-file-if-exists=../../.env --watch`. The API listens on :`PORT` (3060); the worker uses BullMQ queue `sync`. Vite runs on :5173, proxying `/v1` and `/health` to the API.
 - Both API and worker check their env with zod at startup and throw a `ZodError` whose `path` names the variable, while Vite keeps running. The messages:
   - `SECRETS_KEY` empty (as copied from `.env.example`) or not 32 bytes: `32 bytes, base64`. Unset: `Invalid input: expected string, received undefined`. Not base64: `Invalid base64-encoded string`.
   - `SECRETS_KEY_VERSION=0`: `Too small: expected number to be >=1`.
   - `SECRETS_KEYS_PREVIOUS` (optional, `version:base64,…`): `entry N is bad: want version:base64 with a unique version and a 32-byte key`, which never echoes the entry, or `must not repeat SECRETS_KEY_VERSION`.
+  - `BROWSER_WS_URL` (optional; `.env.example` sets the compose browser service) that isn't a URL: `Invalid URL`. Empty counts as unset.
   - `PUBLIC_URL` unset: `Invalid input: expected string, received undefined`. An `https` `PUBLIC_URL` also makes the auth cookies `Secure` with the `__Host-` prefix, so it breaks sign-in on plain-http localhost.
 - The secrets service (#2) and signed ctx (#6) have no runtime caller yet, so today `SECRETS_KEY` is only checked at boot. The connector OAuth clients (`MINDSPACE_GOOGLE_CLIENT_*`, `MINDSPACE_TODOIST_CLIENT_*`) are not checked at boot.
 - The API uses Postgres (as `mindspace_app`) and Redis (the auth rate limits). `/health` does not check either, so a down Redis shows up as slow 500s on the auth routes (after ioredis retries), not as a failed health check. Empty `MINDSPACE_GOOGLE_SIGNIN_CLIENT_*` values count as unset, which hides Google sign-in.

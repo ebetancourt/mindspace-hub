@@ -1,4 +1,5 @@
-# Local development only: Postgres and Redis. The apps run on the host with `pnpm dev`.
+# Local development only: Postgres, Redis and the browser service. The apps run on the host with `pnpm dev`.
+# Host ports bind to loopback, so the browser container can't reach them through the Docker host either.
 name: mindspace-hub
 services:
   postgres:
@@ -7,7 +8,7 @@ services:
       POSTGRES_USER: mindspace          # owner role: runs migrations
       POSTGRES_PASSWORD: mindspace
       POSTGRES_DB: mindspace
-    ports: ["${POSTGRES_PORT:-5460}:5432"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5460}:5432"]
     volumes:
       - pgdata:/var/lib/postgresql
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -20,12 +21,33 @@ services:
     image: redis:8
     # BullMQ needs noeviction: an evicted key is a lost job.
     command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
-    ports: ["${REDIS_PORT:-6390}:6379"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6390}:6379"]
     volumes: [redisdata:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       retries: 30
+
+  # Chromium for browser sessions (ADR 0005), at BROWSER_WS_URL=ws://127.0.0.1:3470/. Its own network, plus
+  # the egress rules in docker/browser/entrypoint.sh: it reaches the internet, never Postgres, Redis or the API.
+  browser:
+    build: docker/browser
+    image: mindspace-hub-browser:1.65.0
+    pull_policy: build    # rebuild on every up (cached), so an edited entrypoint is never stale
+    cap_add: [NET_ADMIN]  # for the egress rules only; dropped before Chromium starts
+    security_opt: ["no-new-privileges:true"]
+    sysctls: { net.ipv6.conf.all.disable_ipv6: 1 }  # the egress rules are IPv4
+    init: true
+    shm_size: 1gb         # Chromium crashes on big pages with Docker's 64 MB /dev/shm
+    ports: ["127.0.0.1:${BROWSER_PORT:-3470}:3000"]
+    networks: [browser]
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(3000).on('connect', () => process.exit(0)).on('error', () => process.exit(1))"]
+      interval: 2s
+      retries: 30
+
+networks:
+  browser:
 
 volumes:
   pgdata:

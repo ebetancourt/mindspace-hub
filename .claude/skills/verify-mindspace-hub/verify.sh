@@ -10,7 +10,7 @@ OFF=${MSV_OFFSET:-0}
 [[ $OFF =~ ^[0-9]{1,3}$ ]] || { echo "MSV_OFFSET must be an integer from 0 to 999" >&2; exit 2; }
 OFF=$((10#$OFF))                    # "010" is 10, not octal 8
 API_PORT=$((3160 + OFF)) WEB_PORT=$((5273 + OFF)) CDP_PORT=$((9333 + OFF)) PG_PORT=$((5560 + OFF)) REDIS_PORT=$((6490 + OFF))
-STORYBOOK_PORT=$((6106 + OFF))
+STORYBOOK_PORT=$((6106 + OFF)) BROWSER_PORT=$((3570 + OFF))
 NAME=mshub-verify$([[ $OFF == 0 ]] || echo "-$OFF")   # tmux session and browser-use daemon
 PROJECT=mindspace-hub-verify$([[ $OFF == 0 ]] || echo "-$OFF")
 T="=$NAME"                          # exact tmux target: a bare name would prefix-match another lane's session
@@ -25,7 +25,7 @@ build_id() {
   h=$({ git -C "$ROOT" diff HEAD -- apps packages; git -C "$ROOT" ls-files -o --exclude-standard -- apps packages | (cd "$ROOT" && git hash-object --stdin-paths); } | shasum | cut -c1-8)
   echo "$(git -C "$ROOT" rev-parse --short HEAD)+$h"
 }
-compose() { POSTGRES_PORT=$PG_PORT REDIS_PORT=$REDIS_PORT docker compose -p "$PROJECT" -f "$ROOT/docker-compose.yml" "$@"; }
+compose() { POSTGRES_PORT=$PG_PORT REDIS_PORT=$REDIS_PORT BROWSER_PORT=$BROWSER_PORT docker compose -p "$PROJECT" -f "$ROOT/docker-compose.yml" "$@"; }
 run_dir() { cat "$STATE/run" 2>/dev/null || { echo "no instance $NAME: run '$0 up' first" >&2; exit 1; }; }
 chrome_bin() { (cd "$ROOT/packages/ui" && node -e "import('playwright').then(p => console.log(p.chromium.executablePath()))"); }
 window() { tmux new-window -d -t "$T:" -n "$1" "$2"; }
@@ -34,11 +34,11 @@ wait_for() { for _ in $(seq 1 90); do curl -fsS -o /dev/null "$2" 2>/dev/null &&
 # What drives and snippets need to address this instance. `eval "$(verify.sh env)"` in your shell; cli exports it too.
 env_vars() {
   local k v
-  for k in NAME PROJECT API WEB CDP PG_PORT REDIS_PORT STORYBOOK_PORT RUN; do
+  for k in NAME PROJECT API WEB CDP PG_PORT REDIS_PORT STORYBOOK_PORT BROWSER_WS RUN; do
     case $k in
       NAME) v=$NAME ;; PROJECT) v=$PROJECT ;; API) v=http://127.0.0.1:$API_PORT ;; WEB) v=http://127.0.0.1:$WEB_PORT ;;
       CDP) v=http://127.0.0.1:$CDP_PORT ;; PG_PORT) v=$PG_PORT ;; REDIS_PORT) v=$REDIS_PORT ;;
-      STORYBOOK_PORT) v=$STORYBOOK_PORT ;; RUN) v=$(cat "$STATE/run") ;;
+      STORYBOOK_PORT) v=$STORYBOOK_PORT ;; BROWSER_WS) v=ws://127.0.0.1:$BROWSER_PORT/ ;; RUN) v=$(cat "$STATE/run") ;;
     esac
     printf 'export MSV_%s=%q\n' "$k" "$v"
   done
@@ -62,8 +62,9 @@ HOST=127.0.0.1
 PUBLIC_URL=http://127.0.0.1:$WEB_PORT
 SECRETS_KEY=$(openssl rand -base64 32)
 SECRETS_KEY_VERSION=1
+BROWSER_WS_URL=ws://127.0.0.1:$BROWSER_PORT/
 EOF
-  compose up -d --wait
+  compose up -d --wait   # postgres, redis and the browser service (built on first use)
   (set -a; . "$STATE/env"; cd "$ROOT" && pnpm db:migrate) >"$run/migrate.log" 2>&1
   tmux new-session -d -s "$NAME" -n shell -c "$ROOT"
   window api "cd '$ROOT/apps/server' && node --env-file='$STATE/env' src/server.ts 2>&1 | tee '$run/api.log'"
@@ -75,7 +76,7 @@ EOF
   wait_for api "http://127.0.0.1:$API_PORT/health"
   wait_for web "http://127.0.0.1:$WEB_PORT/"
   wait_for chromium "http://127.0.0.1:$CDP_PORT/json/version"
-  echo "up: $NAME. api :$API_PORT, web :$WEB_PORT, chromium CDP :$CDP_PORT, postgres :$PG_PORT, redis :$REDIS_PORT"
+  echo "up: $NAME. api :$API_PORT, web :$WEB_PORT, chromium CDP :$CDP_PORT, postgres :$PG_PORT, redis :$REDIS_PORT, browser service :$BROWSER_PORT"
   echo "evidence: $run"
 }
 
@@ -94,7 +95,7 @@ doctor() {
   local bad=0 c
   check() { if eval "$2" >/dev/null 2>&1; then echo "ok   $1"; else echo "FAIL $1"; bad=1; fi; }
   check "tmux session $NAME" "tmux has-session -t '$T'"
-  for c in postgres redis; do
+  for c in postgres redis browser; do
     check "$c container healthy" "[[ \$(docker inspect -f '{{.State.Health.Status}}' \$(compose ps -q $c)) == healthy ]]"
   done
   check "api :$API_PORT owned by this instance" "owned $API_PORT"

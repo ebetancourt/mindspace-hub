@@ -13,8 +13,9 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 | API / worker | :3160, env in `.verify/mshub-verify/env` (random `SECRETS_KEY`) | :3060 from `.env` |
 | Web (Vite) | :5273, proxying `/v1` to :3160 | :5173 |
 | Browser | headless Chromium (Playwright's build) on CDP :9333, at 1280×900, profile in `.verify/mshub-verify/chrome` | your Chrome is never attached |
+| Browser service (the product's, for browser sessions) | compose service `browser` on :3570 (`BROWSER_WS_URL`), image `mindspace-hub-browser:1.65.0` | `browser` on :3470 |
 
-**Parallel instances:** set `MSV_OFFSET=<n>` on *every* `verify.sh` call. It moves all six ports (API, web, CDP, Postgres, Redis and Storybook) by `n` and names the instance `mshub-verify-<n>` (tmux session, compose project `mindspace-hub-verify-<n>`, browser-use daemon). Give each parallel lane its own offset (10, 20, …; see [docs/delivery.md](../../../docs/delivery.md)). Two instances with the same offset can't run at once: `up` refuses if that tmux session exists.
+**Parallel instances:** set `MSV_OFFSET=<n>` on *every* `verify.sh` call. It moves all seven ports (API, web, CDP, Postgres, Redis, Storybook and the browser service) by `n` and names the instance `mshub-verify-<n>` (tmux session, compose project `mindspace-hub-verify-<n>`, browser-use daemon). Give each parallel lane its own offset (10, 20, …; see [docs/delivery.md](../../../docs/delivery.md)). Two instances with the same offset can't run at once: `up` refuses if that tmux session exists.
 
 **Prerequisites:** Docker running, `pnpm install` done, `tmux`, `uv` (for `uvx`), `git`, `curl`, `lsof`, `openssl` and `shasum`, and Playwright's Chromium (`pnpm --filter @mindspace-hub/ui exec playwright install chromium`). The Bruno CLI and browser-use are fetched on demand at pinned versions (`@usebruno/cli@4.4.0`, `browser-use==1.0.9`). Bump them in `verify.sh`. It runs on macOS and Linux; on Linux it starts Chromium with `--no-sandbox`, as Playwright does, because Ubuntu's AppArmor blocks Chromium's sandbox.
 
@@ -24,7 +25,7 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 .claude/skills/verify-mindspace-hub/verify.sh up
 ```
 
-This starts the compose project and waits until it is healthy, runs `pnpm db:migrate` into the empty database, then opens tmux session `mshub-verify` with windows `api`, `worker`, `web` and `chrome`. It returns when `GET :3160/health`, `GET :5273/` and `GET :9333/json/version` all answer. It prints the evidence directory for this run.
+This starts the compose project (Postgres, Redis and the browser service, whose image it builds on first use) and waits until it is healthy, runs `pnpm db:migrate` into the empty database, then opens tmux session `mshub-verify` with windows `api`, `worker`, `web` and `chrome`. It returns when `GET :3160/health`, `GET :5273/` and `GET :9333/json/version` all answer. It prints the evidence directory for this run.
 
 The API and worker run with plain `node` and do not reload. **After changing app code: `down`, then `up`.** Vite does hot-reload the web app.
 
@@ -34,7 +35,7 @@ The API and worker run with plain `node` and do not reload. **After changing app
 .claude/skills/verify-mindspace-hub/verify.sh doctor     # exit 0 = worth driving
 ```
 
-The doctor is read-only. It checks that the tmux session exists, both containers are healthy, the API, web and CDP ports (:3160, :5273 and :9333 plus the offset) are held by processes inside this instance's tmux panes (not someone else's), `/health` is `{"ok":true}`, the web app serves `<title>Mindspace Hub</title>`, Vite proxies `/v1` to this API, and the worker's window is alive and it logged `worker listening`. It also warns when app code has changed since launch.
+The doctor is read-only. It checks that the tmux session exists, the Postgres, Redis and browser containers are healthy, the API, web and CDP ports (:3160, :5273 and :9333 plus the offset) are held by processes inside this instance's tmux panes (not someone else's), `/health` is `{"ok":true}`, the web app serves `<title>Mindspace Hub</title>`, Vite proxies `/v1` to this API, and the worker's window is alive and it logged `worker listening`. It also warns when app code has changed since launch.
 
 Run it before the first drive, after any failed drive, and whenever something looks off. If it fails and you can't see why, `down` and `up` rather than driving a suspect instance.
 
@@ -45,6 +46,7 @@ There are three harnesses, one per surface. Each writes into the run's evidence 
 **Address the instance through variables, never literal ports.** Unset, `docker compose -p "$MSV_PROJECT"` falls back to the **dev** project, so write `${MSV_PROJECT:?}`. Run `eval "$(verify.sh env)"` (with the same `MSV_OFFSET`) to export:
 - `MSV_API`, `MSV_WEB` and `MSV_CDP`
 - `MSV_PG_PORT`, `MSV_REDIS_PORT` and `MSV_STORYBOOK_PORT`
+- `MSV_BROWSER_WS` (the browser service; `cli` also exports it as `BROWSER_WS_URL`)
 - `MSV_NAME` (the tmux session) and `MSV_PROJECT` (the compose project)
 - `MSV_RUN` (the evidence directory)
 
@@ -139,7 +141,7 @@ This kills only this instance's tmux session (API, worker, Vite and Chromium are
 
 ## CI
 
-The `verify` job in `.github/workflows/ci.yml` runs this skill on every PR and every push to `main`: `up`, `doctor`, `drive --all`, `bru` (the whole collection), then `down`. The drives go first because `bruno/auth` spends the sign-in rate limit for 60 seconds. It uploads `.verify-evidence/` as the artifact `verify-evidence` even when a step fails. Bruno and the drives still run after a failed `doctor`, so one run shows every failure. It installs tmux, lsof, uv and Playwright's Chromium itself. A new drive or Bruno request is in CI as soon as it is in this directory.
+The `verify` job in `.github/workflows/ci.yml` runs this skill on every PR and every push to `main`: `up`, `doctor`, the browser service's egress test (`cli browser-service`, see [browser-sessions.md](features/browser-sessions.md)), `drive --all`, `bru` (the whole collection), then `down`. The drives go first because `bruno/auth` spends the sign-in rate limit for 60 seconds. It uploads `.verify-evidence/` as the artifact `verify-evidence` even when a step fails. Bruno and the drives still run after a failed `doctor`, so one run shows every failure. It installs tmux, lsof, uv and Playwright's Chromium itself. A new drive or Bruno request is in CI as soon as it is in this directory.
 
 ## Feature map
 

@@ -36,6 +36,8 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env) =>
       SECRETS_KEY: key,
       SECRETS_KEY_VERSION: z.coerce.number().pipe(keyVersion),
       SECRETS_KEYS_PREVIOUS: previousKeys,
+      /** Browser sessions: the Playwright server (`browser` in docker-compose.yml) that ctx.browser drives. */
+      BROWSER_WS_URL: z.preprocess((v) => v || undefined, z.url().optional()), // empty in .env = unset
       /** Google sign-in. Its own OAuth client, never the Google connector's. Unset hides the button. */
       MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: z.string().optional().transform((v) => v || undefined), // empty in .env = unset
       MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: z.string().optional().transform((v) => v || undefined), // empty in .env = unset

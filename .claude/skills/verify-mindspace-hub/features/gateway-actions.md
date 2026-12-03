@@ -8,7 +8,7 @@ Every connector action is mounted as a typed REST route, `{METHOD} /v1/{connecto
 - Todoist: `GET /tasks` (`project_id`, `cursor`).
 - `connectionId` must be a UUID (400 otherwise). Unknown connectors and paths return 404.
 - **Bearer auth (#9)** runs first, before validation: no token, a malformed, unknown, revoked or expired one gets **401** `unauthenticated` with `WWW-Authenticate: Bearer`; a token without the action's scope gets **403** `insufficient_scope`. After validation, the connection must be in the token's allowlist, in its workspace (RLS) and of this connector, or the answer is **404** `not_found`. Failed lookups are limited to 10 a minute per IP (**429**). See [api-tokens.md](api-tokens.md).
-- Past all that, every mounted action answers **501 `{"error":"not_implemented"}`**. Idempotency and the real upstream call arrive with #12. #6 (signed ctx and serialized token refresh) has merged, but nothing calls it yet. It has no HTTP or web surface, so `apps/server/src/services/ctx.test.ts` is its proof (see below).
+- Past all that, every mounted action answers **501 `{"error":"not_implemented"}`**. Idempotency and the real upstream call arrive with #12. #6 (signed ctx and serialized token refresh) has merged, but nothing calls it yet. It has no HTTP or web surface, so `apps/server/src/services/ctx.test.ts` is its proof (see below). `buildCtx`'s branch for `session` connectors (#16) is proved by `session.test.ts` instead: see [browser-sessions.md](browser-sessions.md).
 
 ## How to get to it (user POV)
 

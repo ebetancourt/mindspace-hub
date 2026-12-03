@@ -31,5 +31,5 @@ The pinning is deliberate. **Adding or changing a connector fails this request u
 ## Gotchas
 
 - An invalid connector doesn't produce a bad entry: the API fails to boot. Check `api.log` when `up` times out on `/health`.
-- `session` connectors appear here before their runtime exists (#16, #17).
+- `session` connectors can appear here before a person can connect one: the runtime (#16) exists, but the live sign-in (#17) doesn't yet. See [browser-sessions.md](browser-sessions.md).
 - A surface is listed when its property is truthy, so `actions: {}` would still advertise `actions`.

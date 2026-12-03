@@ -10,7 +10,7 @@ You need Node 24+, pnpm 12 and Docker.
 
 ```sh
 cp .env.example .env            # then set SECRETS_KEY (command in the file)
-docker compose up -d --wait     # Postgres 18 on :5460, Redis 8 on :6390
+docker compose up -d --wait     # Postgres 18 on :5460, Redis 8 on :6390, browser service on :3470 (first run builds its image)
 pnpm install
 pnpm db:migrate
 pnpm dev                        # API :3060, worker, web :5173

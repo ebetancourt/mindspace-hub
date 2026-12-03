@@ -71,6 +71,9 @@ jobs:
         run: $V up
       - run: $V doctor
       - if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        name: Browser service reaches the internet only
+        run: $V cli browser-service pnpm exec vitest run --project unit apps/server/src/services/browser-service.test.ts --reporter=verbose
+      - if: ${{ !cancelled() && steps.up.outcome == 'success' }}
         run: $V drive --all
       - if: ${{ !cancelled() && steps.up.outcome == 'success' }}
         run: $V bru   # after the drives: bruno/auth spends the sign-in rate limit for 60s

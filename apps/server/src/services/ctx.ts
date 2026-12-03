@@ -5,12 +5,13 @@ import { schema, withTenant } from '@mindspace-hub/db'
 import type { Connector, Ctx } from '@mindspace-hub/sdk'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Secrets } from './secrets.ts'
+import { type SessionSecret, sessionCtx, type StorageState, mergeState } from './session.ts'
 
-/** What `credentials.ciphertext` decrypts to. OAuth: tokens. API key: the connect form's fields. */
+/** What `credentials.ciphertext` decrypts to. OAuth: tokens. API key: the connect form's fields. Session: see session.ts. */
 export type OAuthSecret = { accessToken: string; refreshToken?: string }
 export type ApiKeySecret = Record<string, string>
 
-export type CtxDeps = { db: Db; secrets: Secrets }
+export type CtxDeps = { db: Db; secrets: Secrets; /** Playwright server for ctx.browser (BROWSER_WS_URL). */ browserWsUrl?: string }
 export type ConnectionRef = { id: string; workspaceId: string }
 
 /** The connection can't be used until the person connects it again. */
@@ -22,7 +23,46 @@ const SKEW_MS = 60_000
 /** Loads the connection's credential (refreshing an expired OAuth token) and returns a signed ctx. */
 export async function buildCtx(deps: CtxDeps, connector: Connector, connection: ConnectionRef): Promise<Ctx> {
   const secret = await loadSecret(deps, connector, connection)
+  if (connector.auth.kind === 'session') return buildSessionCtx(deps, connector, secret as SessionSecret, connection)
   return signedCtx(connector, secret, connection)
+}
+
+/** A session ctx, checked live first: a dead session moves the connection to needs_reconnect. */
+async function buildSessionCtx({ db, secrets, browserWsUrl }: CtxDeps, connector: Connector, secret: SessionSecret, conn: ConnectionRef): Promise<Ctx> {
+  const auth = connector.auth
+  if (auth.kind !== 'session') throw new Error(`${connector.id}: not a session connector`)
+  const where = eq(schema.credentials.connectionId, conn.id)
+  const save = (before: StorageState, after: StorageState) =>
+    withTenant(db, conn.workspaceId, async (tx) => {
+      await tx.execute(sql`set local lock_timeout = '15s'`)
+      const [row] = await tx.select().from(schema.credentials).where(where).for('update')
+      if (!row) throw new Error(`no credential for connection ${conn.id}`)
+      const current = secrets.decrypt(row) as SessionSecret
+      // Merged under the lock, so concurrent calls keep each other's cookies and an identical change writes once.
+      const merged = mergeState(current.state, before, after)
+      if (merged) await tx.update(schema.credentials).set(secrets.encrypt({ ...current, state: merged })).where(where)
+      return merged ?? current.state
+    })
+  const session = sessionCtx({
+    connectorId: connector.id,
+    connectionId: conn.id,
+    auth,
+    state: secret.state,
+    save,
+    resolve: (url) => resolve(connector, url),
+    browserWsUrl,
+  })
+  if (!(await session.alive())) {
+    const lastError = 'signed out: sign in again'
+    await withTenant(db, conn.workspaceId, (tx) =>
+      tx
+        .update(schema.connections)
+        .set({ status: 'needs_reconnect', lastError })
+        .where(and(eq(schema.connections.id, conn.id), eq(schema.connections.status, 'active'))),
+    )
+    throw new NeedsReconnect(lastError)
+  }
+  return { connectionId: conn.id, workspaceId: conn.workspaceId, fetch: session.fetch, json: jsonVia(connector, session.fetch), browser: session.browser }
 }
 
 /** For the connect flows: run identify() with a fresh token before a connection row exists. */
@@ -121,7 +161,7 @@ function signedCtx(connector: Connector, secret: unknown, conn: ConnectionRef): 
       } catch {
         throw new Error(`${connector.id}: credential is not a valid header value`) // the TypeError would quote the key
       }
-    } else throw new Error(`${connector.id}: session fetch is not built yet (#16)`)
+    } else throw new Error(`${connector.id}: session credentials need buildCtx`)
   }
 
   const fetchSigned = async (url: string, init?: RequestInit) => {
@@ -136,14 +176,19 @@ function signedCtx(connector: Connector, secret: unknown, conn: ConnectionRef): 
     connectionId: conn.id,
     workspaceId: conn.workspaceId,
     fetch: fetchSigned,
-    async json<T>(url: string, init?: RequestInit) {
-      const res = await fetchSigned(url, init)
-      if (!res.ok) throw new Error(`${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`)
-      return (await res.json()) as T
-    },
-    browser: () => Promise.reject(new Error(`${connector.id}: ctx.browser is not built yet (#16)`)),
+    json: jsonVia(connector, fetchSigned),
+    browser: () => Promise.reject(new Error(`${connector.id}: ctx.browser needs session auth`)),
   }
 }
+
+/** ctx.json: fetch, throw on non-2xx, parse. */
+const jsonVia =
+  (connector: Connector, fetch: Ctx['fetch']): Ctx['json'] =>
+  async <T>(url: string, init?: RequestInit) => {
+    const res = await fetch(url, init)
+    if (!res.ok) throw new Error(`${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`)
+    return (await res.json()) as T
+  }
 
 /** Relative URLs append to baseUrl (keeping its path). Credentials only travel over https, or plain http to loopback. */
 function resolve(connector: Connector, url: string): URL {
