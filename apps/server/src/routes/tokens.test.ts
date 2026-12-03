@@ -41,7 +41,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('API tokens', { timeout: 60_000 
   const gmail = (connection: string) => `/v1/google/${connection}/gmail/messages`
 
   beforeAll(async () => {
-    app = await buildApp({}, { db, redis, env: { PUBLIC_URL: 'http://localhost:5173', MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } })
+    app = await buildApp({}, { db, redis, secrets: undefined as never, env: { PUBLIC_URL: 'http://localhost:5173', MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } })
     for (const [i, who] of (['a', 'b'] as const).entries()) {
       const res = await app.inject({
         method: 'POST',
