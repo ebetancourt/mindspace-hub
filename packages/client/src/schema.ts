@@ -3185,7 +3185,6 @@ export interface operations {
                             due?: ({
                                 date?: string;
                                 string?: string;
-                                datetime?: string | null;
                             } & {
                                 [key: string]: unknown;
                             }) | null;
@@ -3342,7 +3341,6 @@ export interface operations {
                         due?: ({
                             date?: string;
                             string?: string;
-                            datetime?: string | null;
                         } & {
                             [key: string]: unknown;
                         }) | null;
@@ -3658,7 +3656,6 @@ export interface operations {
                         due?: ({
                             date?: string;
                             string?: string;
-                            datetime?: string | null;
                         } & {
                             [key: string]: unknown;
                         }) | null;

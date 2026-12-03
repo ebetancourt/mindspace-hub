@@ -14,7 +14,7 @@
 //        Google and Todoist API calls per 'METHOD /provider/path', and GET /last?call=<that key>
 //        returns the last body sent there (contentType, body).
 // Google tokens expire in an hour and come with a refresh token, except for an
-// account whose name starts with "norefresh". Todoist tokens never expire.
+// account whose name starts with "norefresh". The fake's Todoist tokens never expire (real ones last an hour).
 // Client ids are fake-<provider>-client, secrets fake-<provider>-secret.
 //   GET  /karakeep/api/v1/users/me   identify() for an API key: a key "kk-<account>" (anything
 //        after a dot is ignored, so kk-ada.2 is another key for ada) is valid (kk-noid answers 200 with no id); any other is 401.

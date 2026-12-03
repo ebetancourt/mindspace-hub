@@ -108,7 +108,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connect', { timeout: 30_000 }, 
     expect(await redis.get(`oauth:${q.get('state')}`)).not.toMatch(/fake-google-secret/)
 
     const todoist = (await start('todoist')).searchParams
-    expect(todoist.get('scope')).toBe('data:read_write,data:delete')
+    expect(todoist.get('scope')).toBe('data:read_write,data:delete,project:delete')
     expect(todoist.get('code_challenge')).toBeNull() // pkce: false
   })
 

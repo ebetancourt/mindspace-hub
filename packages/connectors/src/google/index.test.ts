@@ -111,3 +111,15 @@ test('an id that would reach another endpoint is refused', () => {
     expect(a[name]!.input!.safeParse({ id: 'a?alt=media' }).success).toBe(false)
   }
 })
+
+test('inputs Google would reject with a 400 are refused before the call', () => {
+  const ok = (name: keyof typeof a, input: unknown) => a[name]!.input!.safeParse(input).success
+  expect(ok('labelMessage', { id: '18c1' })).toBe(false) // no labels to change
+  const at = '2026-12-04T09:00:00Z'
+  expect(ok('createEvent', { start: {}, end: { dateTime: at } })).toBe(false)
+  expect(ok('createEvent', { start: { dateTime: at, date: '2026-12-04' }, end: { dateTime: at } })).toBe(false)
+  expect(ok('createEvent', { start: { date: '2026-12-04' }, end: { date: '2026-12-05' } })).toBe(true)
+  // mimeType goes into a multipart part header: no line breaks
+  expect(ok('createFile', { name: 'n', mimeType: 'text/plain\r\nX-Injected: 1', content: 'x' })).toBe(false)
+  expect(ok('updateFile', { id: '1AbC', mimeType: 'text/markdown', content: 'x' })).toBe(true)
+})

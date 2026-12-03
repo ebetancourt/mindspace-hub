@@ -7,7 +7,12 @@ const HeaderText = z.string().max(998).regex(/^[^\r\n]*$/, 'no line breaks')
 
 const MessageRef = () => z.looseObject({ id: z.string(), threadId: z.string().optional() })
 const Message = () => z.looseObject({ id: z.string(), threadId: z.string().optional(), labelIds: z.array(z.string()).optional() })
-const EventTime = z.object({ dateTime: z.iso.datetime({ offset: true }).optional(), date: z.iso.date().optional(), timeZone: z.string().optional() })
+/** Exactly one of dateTime (timed) or date (all-day). */
+const EventTime = z
+  .object({ dateTime: z.iso.datetime({ offset: true }).optional(), date: z.iso.date().optional(), timeZone: z.string().optional() })
+  .refine((t) => (t.dateTime === undefined) !== (t.date === undefined), 'set exactly one of dateTime or date')
+/** A media type such as text/markdown: it goes into a multipart part header. */
+const MimeType = z.string().max(255).regex(/^[\w.+-]+\/[\w.+-]+$/, 'a media type like text/plain')
 const eventFields = {
   summary: z.string().max(1024).optional(),
   description: z.string().max(8192).optional(),
@@ -119,7 +124,9 @@ export default defineConnector({
       path: '/gmail/messages/labels',
       scope: 'gmail:write',
       summary: 'Add or remove labels on a message',
-      input: z.object({ id: Id, addLabelIds: z.array(z.string()).max(100).optional(), removeLabelIds: z.array(z.string()).max(100).optional() }),
+      input: z
+        .object({ id: Id, addLabelIds: z.array(z.string()).max(100).optional(), removeLabelIds: z.array(z.string()).max(100).optional() })
+        .refine((l) => l.addLabelIds?.length || l.removeLabelIds?.length, 'add or remove at least one label'),
       output: Message(),
       run: (ctx, { id, ...labels }) => ctx.json(`/gmail/v1/users/me/messages/${id}/modify`, post(labels)),
     }),
@@ -216,7 +223,7 @@ export default defineConnector({
       summary: 'Create a file (a text file with `content`, or a folder or empty file without)',
       input: z.object({
         name: z.string().min(1).max(1000),
-        mimeType: z.string().optional(),
+        mimeType: MimeType.optional(),
         parents: z.array(Id).max(1).optional(),
         /** Text content; omit for a folder or an empty file. */
         content: z.string().max(5_000_000).optional(),
@@ -231,7 +238,7 @@ export default defineConnector({
       path: '/drive/files',
       scope: 'drive:write',
       summary: 'Rename a file or replace its text content',
-      input: z.object({ id: Id, name: z.string().min(1).max(1000).optional(), mimeType: z.string().optional(), content: z.string().max(5_000_000).optional() }),
+      input: z.object({ id: Id, name: z.string().min(1).max(1000).optional(), mimeType: MimeType.optional(), content: z.string().max(5_000_000).optional() }),
       output: File(),
       run: (ctx, { id, content, ...meta }) =>
         content === undefined

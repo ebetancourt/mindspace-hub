@@ -6,7 +6,7 @@ import { action, defineConnector, oauth2, z } from '@mindspace-hub/sdk'
 // IDs go into upstream paths, so only URL-safe characters: an id like "../x" must not reach another endpoint.
 const Id = z.string().regex(/^[\w-]{1,64}$/, 'letters, digits, _ and - only')
 
-const Due = z.looseObject({ date: z.string().optional(), string: z.string().optional(), datetime: z.string().nullable().optional() })
+const Due = z.looseObject({ date: z.string().optional(), string: z.string().optional() })
 const Task = () =>
   z.looseObject({
     id: z.string(),
@@ -37,9 +37,10 @@ export default defineConnector({
   id: 'todoist',
   name: 'Todoist',
   auth: oauth2({
-    authorizeUrl: 'https://todoist.com/oauth/authorize',
-    tokenUrl: 'https://todoist.com/oauth/access_token',
-    scopes: ['data:read_write', 'data:delete'],
+    // https://developer.todoist.com/api/v1/authorization: data:delete covers tasks; deleting a project needs project:delete.
+    authorizeUrl: 'https://app.todoist.com/oauth/authorize',
+    tokenUrl: 'https://api.todoist.com/oauth/access_token',
+    scopes: ['data:read_write', 'data:delete', 'project:delete'],
     scopeSeparator: ',',
     pkce: false,
   }),

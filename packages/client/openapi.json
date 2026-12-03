@@ -5128,7 +5128,9 @@
                     "maxLength": 1000
                   },
                   "mimeType": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255,
+                    "pattern": "^[\\w.+-]+\\/[\\w.+-]+$"
                   },
                   "parents": {
                     "maxItems": 1,
@@ -5468,7 +5470,9 @@
                     "maxLength": 1000
                   },
                   "mimeType": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 255,
+                    "pattern": "^[\\w.+-]+\\/[\\w.+-]+$"
                   },
                   "content": {
                     "type": "string",
@@ -5864,10 +5868,6 @@
                               },
                               "string": {
                                 "type": "string"
-                              },
-                              "datetime": {
-                                "nullable": true,
-                                "type": "string"
                               }
                             },
                             "additionalProperties": {}
@@ -6228,10 +6228,6 @@
                           "type": "string"
                         },
                         "string": {
-                          "type": "string"
-                        },
-                        "datetime": {
-                          "nullable": true,
                           "type": "string"
                         }
                       },
@@ -6611,10 +6607,6 @@
                           "type": "string"
                         },
                         "string": {
-                          "type": "string"
-                        },
-                        "datetime": {
-                          "nullable": true,
                           "type": "string"
                         }
                       },
