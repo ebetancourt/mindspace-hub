@@ -1,0 +1,26 @@
+meta {
+  name: Gmail action with a token
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConnectionId}}/gmail/messages?q=is:unread
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+params:query {
+  q: is:unread
+}
+
+tests {
+  test("is mounted and authenticated: 404 not_found, as no such connection is in this workspace", function () {
+    expect(res.getStatus()).to.equal(404);
+    expect(res.getBody()).to.eql({ error: "not_found" });
+  });
+}

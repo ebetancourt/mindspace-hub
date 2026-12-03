@@ -159,7 +159,7 @@ export const apiTokens = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
     name: text().notNull(),
-    /** SHA-256 of the secret. The secret is shown once and never stored. */
+    /** SHA-256 of the whole token (msh_…). It is shown once and never stored. */
     tokenHash: text('token_hash').notNull().unique(),
     /** Mindspace scopes, e.g. gmail:read, todoist:write. */
     scopes: text().array().notNull(),

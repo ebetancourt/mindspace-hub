@@ -85,4 +85,4 @@ Google sign-in is **verified-unreachable** on the verify instance. It needs the 
 - The Vite proxy connects from 127.0.0.1, so every browser on the verify instance shares one IP budget. `trustProxy` comes with #18.
 - Each sign-in or sign-up takes about 0.3 s for scrypt. That is expected.
 - `cdp("Network.clearBrowserCookies")` starts a drive signed out. The browser-use daemon keeps cookies between calls.
-- Bruno sends cookies by hand in a `Cookie` header and captures them from `set-cookie` in post-response scripts (`csrf` and `session` vars).
+- Bruno sends cookies by hand in a `Cookie` header and captures them from `set-cookie` in post-response scripts (`csrf` and `session` vars). The Bruno CLI also keeps a cookie jar across the whole run, and jar cookies override a same-named one in the `Cookie` header. So the first request of `auth/`, `gateway/` and `tokens/` clears the jar (`bru.cookies.clear()` in `script:pre-request`) to start that folder signed out; `me/` instead echoes whatever `msh_csrf` the jar holds.

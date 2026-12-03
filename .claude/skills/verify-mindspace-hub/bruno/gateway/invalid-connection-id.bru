@@ -1,13 +1,17 @@
 meta {
   name: Connector action with a malformed connection id
   type: http
-  seq: 2
+  seq: 8
 }
 
 get {
   url: {{baseUrl}}/v1/google/not-a-uuid/gmail/messages
   body: none
   auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
 }
 
 tests {

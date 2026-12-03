@@ -1,0 +1,19 @@
+meta {
+  name: Connector action without a token
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/v1/google/not-a-uuid/gmail/messages
+  body: none
+  auth: none
+}
+
+tests {
+  test("401 before validation, with WWW-Authenticate: Bearer", function () {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getBody()).to.eql({ error: "unauthenticated" });
+    expect(res.getHeader('www-authenticate')).to.equal('Bearer');
+  });
+}

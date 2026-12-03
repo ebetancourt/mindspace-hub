@@ -13,8 +13,8 @@ const SESSION_MS = 30 * 24 * 3600 * 1000 // absolute, not sliding
 const GOOGLE_AUTHORIZE = 'https://accounts.google.com/o/oauth2/v2/auth'
 export const GOOGLE_TOKEN = 'https://oauth2.googleapis.com/token'
 
-const sha256 = (s: string) => createHash('sha256').update(s).digest('base64url')
-const newToken = () => randomBytes(32).toString('base64url')
+export const sha256 = (s: string) => createHash('sha256').update(s).digest('base64url')
+export const newToken = () => randomBytes(32).toString('base64url')
 /** Constant-time; hashing first makes the lengths equal whatever bytes come in. */
 const safeEqual = (a: string, b: string) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
 
@@ -60,7 +60,7 @@ async function verifyPassword(password: string, stored: string | null | undefine
 // ---- Rate limits: a fixed window per key, in Redis so API instances share it
 
 /** ponytail: fixed window; switch to a sliding window if bursts at the boundary matter. */
-const limiter = (redis: Deps['redis']) => async (key: string, max = 10, windowMs = 60_000) => {
+export const limiter = (redis: Deps['redis']) => async (key: string, max = 10, windowMs = 60_000) => {
   const [[, n]] = (await redis.multi().incr(`ratelimit:${key}`).pexpire(`ratelimit:${key}`, windowMs, 'NX').exec()) as [[unknown, number]]
   return typeof n === 'number' && n <= max // fail closed on a Redis error
 }
@@ -91,7 +91,7 @@ const Me = z.object({
   workspace: z.object({ id: z.uuid(), name: z.string() }),
 })
 type Me = z.infer<typeof Me>
-const Err = z.object({ error: z.string() })
+export const Err = z.object({ error: z.string() })
 
 const meColumns = {
   user: { id: users.id, email: users.email, name: users.name },

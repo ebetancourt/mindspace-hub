@@ -1,0 +1,11 @@
+meta {
+  name: gateway
+}
+
+docs {
+  Connector action routes. 1-3 sign up a fresh account and create a token
+  (Google read scopes, no Todoist) into the `token` var; every request after
+  that sends `Authorization: Bearer {{token}}`, except missing-token. No connection exists on the
+  verify instance, so an authenticated call ends at the connection lookup with
+  404 not_found. The 501 past it is proven by apps/server/src/routes/tokens.test.ts.
+}

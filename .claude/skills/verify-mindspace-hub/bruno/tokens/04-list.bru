@@ -1,0 +1,24 @@
+meta {
+  name: List tokens
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/tokens
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{session}}
+}
+
+tests {
+  test("200 with the token and never its secret", function () {
+    expect(res.getStatus()).to.equal(200);
+    const tokens = res.getBody().tokens;
+    expect(tokens.map((t) => t.id)).to.eql([bru.getVar('tokenId')]);
+    expect(JSON.stringify(res.getBody())).to.not.include(bru.getVar('token').slice(-43));
+  });
+}

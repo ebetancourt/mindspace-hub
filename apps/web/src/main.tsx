@@ -6,6 +6,7 @@ import { Route, Switch } from 'wouter'
 import { AccountRoute } from './routes/account.tsx'
 import { ConnectionsRoute } from './routes/connections.tsx'
 import { SignInRoute } from './routes/sign-in.tsx'
+import { TokensRoute } from './routes/tokens.tsx'
 import { RequireSession } from './session.tsx'
 
 // shadcn themes with a .dark class; follow the OS setting.
@@ -15,7 +16,7 @@ applyTheme()
 dark.addEventListener('change', applyTheme)
 
 // Every route except sign-in needs a session. Pages not built yet
-// (/activity, /tokens) still show Connections.
+// (/activity) still show Connections.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={new QueryClient()}>
@@ -29,6 +30,11 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/account">
           <RequireSession>
             <AccountRoute />
+          </RequireSession>
+        </Route>
+        <Route path="/tokens">
+          <RequireSession>
+            <TokensRoute />
           </RequireSession>
         </Route>
         <Route>

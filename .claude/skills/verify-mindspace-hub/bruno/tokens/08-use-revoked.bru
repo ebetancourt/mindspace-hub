@@ -1,0 +1,23 @@
+meta {
+  name: Use the revoked token
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConnectionId}}/gmail/messages
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("401 unauthenticated, with WWW-Authenticate: Bearer", function () {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getBody()).to.eql({ error: "unauthenticated" });
+    expect(res.getHeader('www-authenticate')).to.equal('Bearer');
+  });
+}

@@ -31,14 +31,14 @@ Imports only point downward.
 
 | Tier | What it is | Built |
 | --- | --- | --- |
-| **Primitives** (`src/components/ui`) | Stock shadcn components, written by the CLI. Leave them unedited so `shadcn diff` stays clean. | Alert, Alert dialog, Badge, Button, Card, Dialog, Empty, Field, Input, Label, Separator, Sheet, Sidebar, Skeleton, Sonner, Table, Tooltip |
+| **Primitives** (`src/components/ui`) | Stock shadcn components, written by the CLI. Leave them unedited so `shadcn diff` stays clean. | Alert, Alert dialog, Badge, Button, Card, Checkbox, Dialog, Empty, Field, Input, Label, Native select, Separator, Sheet, Sidebar, Skeleton, Sonner, Table, Tooltip |
 | **Atoms** | Small product-specific pieces built on primitives. | StatusBadge |
 | **Blocks** | Primitives and atoms combined into a reusable unit with its own layout. | Banner, PageHeader |
-| **Templates** | Whole pages and the frame around them. They take data through props and fetch nothing. | AccountPage, AppShell, ConnectionsPage, SignInPage |
+| **Templates** | Whole pages and the frame around them. They take data through props and fetch nothing. | AccountPage, ApiTokensPage, AppShell, ConnectionsPage, SignInPage |
 
 Use a primitive directly when it already does the job. Add an atom or block only when the same product meaning, such as connection status, would otherwise be repeated.
 
-Still to build: SyncActivityPage, ApiTokensPage, and the browser sign-in view ([ADR 0005](../../docs/adr/0005-browser-sessions.md)). AppShell stays a plain `nav` rather than moving onto Sidebar: Sidebar needs a provider, a mobile sheet and a state cookie, which four links don't. Sonner's Toaster and Tooltip's TooltipProvider are not mounted in the web app yet; mount them when a page first uses them.
+Still to build: SyncActivityPage and the browser sign-in view ([ADR 0005](../../docs/adr/0005-browser-sessions.md)). AppShell stays a plain `nav` rather than moving onto Sidebar: Sidebar needs a provider, a mobile sheet and a state cookie, which four links don't. Sonner's Toaster and Tooltip's TooltipProvider are not mounted in the web app yet; mount them when a page first uses them.
 
 ## Adding a shadcn component
 

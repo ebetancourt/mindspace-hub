@@ -1,0 +1,25 @@
+meta {
+  name: List shows it revoked and last used
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/v1/tokens
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{session}}
+}
+
+tests {
+  test("revokedAt and lastUsedAt are set", function () {
+    expect(res.getStatus()).to.equal(200);
+    const [t] = res.getBody().tokens;
+    expect(t.id).to.equal(bru.getVar('tokenId'));
+    expect(t.revokedAt).to.be.a('string');
+    expect(t.lastUsedAt).to.be.a('string');
+  });
+}

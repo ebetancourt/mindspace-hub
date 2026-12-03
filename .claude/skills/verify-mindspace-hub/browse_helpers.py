@@ -26,7 +26,9 @@ def until(expr, want, timeout=5.0):
 
 
 def click_button(name, role="button"):
-    """Click the button (or other `role`, e.g. "link") whose accessible name is `name`, the way a user would.
+    """Click the button (or other `role`, e.g. "link" or "checkbox") whose accessible name is
+    `name`, the way a user would. While a modal dialog is open, the page behind it
+    is not in the accessibility tree, so only the dialog's controls match.
     A click that opens a native alert/confirm returns normally; read it with
     page_info()["dialog"] and close it with cdp("Page.handleJavaScriptDialog", accept=True)."""
     activate_tab(current_tab())  # fill_input can leave it hidden; measure and click a visible, rendered page

@@ -1,0 +1,30 @@
+meta {
+  name: Get the csrf cookie
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/me
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  // A whole-collection run shares Bruno's cookie jar, and jar cookies override
+  // the Cookie header. Start this folder signed out.
+  await bru.cookies.clear();
+}
+
+script:post-response {
+  const cookie = (name) => [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith(name + '='))?.split(';')[0].slice(name.length + 1);
+  bru.setVar('csrf', cookie('msh_csrf'));
+  bru.setVar('email', `bruno-tokens-${Date.now()}@example.com`);
+  bru.setVar('password', 'correct horse battery');
+}
+
+tests {
+  test("signed out: 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+}

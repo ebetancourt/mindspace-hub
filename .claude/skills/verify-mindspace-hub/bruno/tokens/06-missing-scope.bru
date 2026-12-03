@@ -1,0 +1,22 @@
+meta {
+  name: Use the token without the action's scope
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{googleConnectionId}}/tasks
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("403 insufficient_scope (the token holds gmail:read only)", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody()).to.eql({ error: "insufficient_scope" });
+  });
+}

@@ -1,6 +1,6 @@
 # Connector catalogue
 
-`GET /v1/connectors` is the public list of connection types this server supports. The web app builds its connect buttons and forms from it.
+`GET /v1/connectors` is the public list of connection types this server supports. The web app builds its connect buttons and forms from it, and the API tokens page builds its scope picker from it ([api-tokens.md](api-tokens.md)). `POST /v1/tokens` accepts only these scopes: its enum comes from the same registry.
 
 ## Sub-features
 

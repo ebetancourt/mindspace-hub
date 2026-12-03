@@ -1,0 +1,36 @@
+meta {
+  name: Create a token
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/tokens
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "name": "Bruno", "scopes": ["gmail:read"] }
+}
+
+script:post-response {
+  bru.setVar('token', res.getBody().secret);
+  bru.setVar('tokenId', res.getBody().token.id);
+}
+
+tests {
+  test("201 with the secret, shown this once", function () {
+    expect(res.getStatus()).to.equal(201);
+    const b = res.getBody();
+    const ws = bru.getVar('workspaceId').replaceAll('-', '');
+    expect(b.secret).to.match(new RegExp(`^msh_${ws}_[A-Za-z0-9_-]{43}$`));
+    expect(b.token).to.include({ name: "Bruno", connectionIds: null, lastUsedAt: null, expiresAt: null, revokedAt: null });
+    expect(b.token.scopes).to.eql(["gmail:read"]);
+  });
+}

@@ -6,6 +6,7 @@ docs {
   Sign-up, sign-in and web sessions (ADR 0006, #4). Run the folder in order:
   1 fetches the csrf cookie and picks a fresh email, 2 signs up and captures
   the session cookie into collection vars, later requests reuse them.
-  Cookies are sent by hand (Cookie header), as a browser would.
+  Cookies are sent by hand (Cookie header), as a browser would; 1 clears
+  Bruno's cookie jar first, whose cookies would otherwise override them.
   10 (rate limit) uses up 127.0.0.1's sign-in budget for 60 seconds.
 }

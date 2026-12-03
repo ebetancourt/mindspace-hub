@@ -48,7 +48,7 @@ Child tables reference a connection by the composite key `(connection_id, worksp
 
 ## Sign-in and web sessions
 
-The web app signs in with an email and password or with Google, and holds a session cookie (`HttpOnly`, `SameSite=Lax`, `Secure` over https). The session row stores the SHA-256 of the cookie and the active workspace, which is checked against `memberships` on every request. State-changing cookie requests carry a double-submit CSRF token, and the auth routes are rate-limited in Redis. API clients never use the cookie; they send `Authorization: Bearer` (#9). See [ADR 0006](adr/0006-auth.md) and `apps/server/src/routes/auth.ts`.
+The web app signs in with an email and password or with Google, and holds a session cookie (`HttpOnly`, `SameSite=Lax`, `Secure` over https). The session row stores the SHA-256 of the cookie and the active workspace, which is checked against `memberships` on every request. State-changing cookie requests carry a double-submit CSRF token, and the auth routes are rate-limited in Redis. API clients never use the cookie; they send `Authorization: Bearer` with an API token made on the API tokens page. See [ADR 0006](adr/0006-auth.md), `apps/server/src/routes/auth.ts` and `apps/server/src/routes/tokens.ts`.
 
 ## Connections and multiple accounts
 
@@ -68,13 +68,13 @@ Each surface a connector declares becomes routes:
 
 | Surface | Route | Status |
 | --- | --- | --- |
-| Actions | `{METHOD} /v1/{connectorId}/{connectionId}{path}` | Mounted and typed in the spec; handlers return 501 until credentials land |
+| Actions | `{METHOD} /v1/{connectorId}/{connectionId}{path}` | Mounted and typed in the spec, behind the bearer middleware (steps 1 to 3 below); handlers return 501 until credentials land |
 | Streams | Worker jobs, one scheduler per connection and stream | Job shape defined; processor not built |
 | Raw proxy | `/v1/{connectorId}/{connectionId}/proxy/*`, allowlisted, `<id>:proxy` scope | v0.1 |
 | MCP proxy | `/mcp/{connectionId}`, streamable HTTP passthrough, `<id>:mcp` scope | v0.1 |
 
 A request through the gateway goes through these steps:
-1. Hash the bearer token and find it.
+1. Read the workspace from the token (`msh_<workspace>_<secret>`), then find the token's SHA-256 under `withTenant` (ADR 0006). Failed lookups are limited per IP.
 2. Check that the token isn't revoked or expired, that it holds the action's scope, and that its connection allowlist includes this connection.
 3. Run `withTenant(workspace)` and load the connection, which RLS confirms belongs to the workspace.
 4. Load the credential, refreshing it under `FOR UPDATE` if it has expired.
