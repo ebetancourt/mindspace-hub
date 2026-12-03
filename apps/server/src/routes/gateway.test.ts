@@ -34,15 +34,19 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
   let tokenId: string
   const conn = { google: '', karakeep: '', acme: '' }
 
-  // A write upstream that counts calls: POST /things echoes, DELETE /things answers 204, ?fail=<n> answers n.
+  // A write upstream that counts calls: POST /things echoes, DELETE /things answers 204, ?fail=<n> answers n,
+  // ?mode=empty answers 204, ?mode=html an HTML 200, ?mode=slow echoes after 300 ms.
   const hits: string[] = []
   const acmeUpstream = createServer((req, res) => {
     hits.push(`${req.method} ${req.url}`)
     let body = ''
-    req.on('data', (c) => (body += c)).on('end', () => {
-      const fail = Number(new URL(req.url!, 'http://x').searchParams.get('fail') ?? 0)
+    req.on('data', (c) => (body += c)).on('end', async () => {
+      const q = new URL(req.url!, 'http://x').searchParams
+      const fail = Number(q.get('fail') ?? 0)
       if (fail) return res.writeHead(fail, { 'content-type': 'application/json' }).end('{"error":"boom"}')
-      if (req.method === 'DELETE') return res.writeHead(204).end()
+      if (req.method === 'DELETE' || q.get('mode') === 'empty') return res.writeHead(204).end()
+      if (q.get('mode') === 'html') return res.writeHead(200, { 'content-type': 'text/html' }).end('<html>ok</html>')
+      if (q.get('mode') === 'slow') await new Promise((ok) => setTimeout(ok, 300))
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: `thing-${hits.length}`, ...JSON.parse(body || '{}') }))
     })
   })
@@ -62,6 +66,13 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
           input: z.object({ name: z.string(), fail: z.number().optional() }),
           output: z.object({ id: z.string(), name: z.string() }),
           run: (ctx, { name, fail }) => ctx.json(`/things${fail ? `?fail=${fail}` : ''}`, { method: 'POST', body: JSON.stringify({ name }) }),
+        }),
+        pokeThing: action({
+          method: 'POST',
+          path: '/poke',
+          scope: 'acme:write',
+          input: z.object({ mode: z.enum(['empty', 'html', 'slow']) }),
+          run: (ctx, { mode }) => ctx.json(`/things?mode=${mode}`, { method: 'POST', body: '{}' }),
         }),
         deleteThing: action({
           method: 'DELETE',
@@ -215,6 +226,48 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     expect(res.json()).toMatchObject({ upstreamStatus: 503, retried: false })
     expect((await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'x', fail: 503 }, headers })).statusCode).toBe(502)
     expect(hits.length).toBe(n + 1)
+  })
+
+  test('an upstream 429 or 401 frees the key, so a retry with it reaches the upstream again', async () => {
+    for (const [fail, status] of [[429, 429], [401, 403]] as const) {
+      const n = hits.length
+      const headers = { 'idempotency-key': randomBytes(8).toString('hex') }
+      for (let i = 0; i < 2; i++) {
+        const res = await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'x', fail }, headers })
+        expect(res.statusCode).toBe(status)
+        expect(res.json()).toMatchObject({ error: 'upstream_error', upstreamStatus: fail, retried: false })
+      }
+      expect(hits.length).toBe(n + 2)
+    }
+  })
+
+  test('a write whose upstream answers 204 succeeds with null; a 200 that is not JSON is 502, stored like any outcome', async () => {
+    const empty = await call('POST', `/v1/acme/${conn.acme}/poke`, { body: { mode: 'empty' }, headers: { 'idempotency-key': randomBytes(8).toString('hex') } })
+    expect(empty.statusCode).toBe(200)
+    expect(empty.body).toBe('null')
+    const headers = { 'idempotency-key': randomBytes(8).toString('hex') }
+    const html = await call('POST', `/v1/acme/${conn.acme}/poke`, { body: { mode: 'html' }, headers })
+    expect(html.statusCode).toBe(502)
+    expect(html.json()).toMatchObject({ error: 'upstream_unexpected_response', upstreamStatus: 200, retried: false })
+    const n = hits.length
+    expect((await call('POST', `/v1/acme/${conn.acme}/poke`, { body: { mode: 'html' }, headers })).headers['idempotent-replayed']).toBe('true')
+    expect(hits.length).toBe(n)
+  })
+
+  test('a second request with the key while the first still runs gets 409; the upstream is called once', async () => {
+    const n = hits.length
+    const headers = { 'idempotency-key': randomBytes(8).toString('hex') }
+    const opts = { body: { mode: 'slow' }, headers }
+    const [a, b] = await Promise.all([call('POST', `/v1/acme/${conn.acme}/poke`, opts), new Promise((ok) => setTimeout(ok, 50)).then(() => call('POST', `/v1/acme/${conn.acme}/poke`, opts))])
+    expect([a.statusCode, b.statusCode]).toEqual([200, 409])
+    expect(b.json()).toMatchObject({ error: 'idempotency_in_progress' })
+    expect(hits.length).toBe(n + 1)
+  })
+
+  test('invalid input gets the envelope, with a machine code', async () => {
+    const res = await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 42 }, headers: { 'idempotency-key': 'k' } })
+    expect(res.statusCode).toBe(400)
+    expect(res.json()).toMatchObject({ error: 'invalid_request' })
   })
 
   test('a confirm action without Confirm: true gets 400; with it, it runs', async () => {

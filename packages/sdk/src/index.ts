@@ -80,7 +80,7 @@ export interface Ctx {
   /** Signed fetch. Relative URLs resolve against the connector's baseUrl. For
    * session auth it sends the session's cookies and keeps any the site sets. */
   fetch(url: string, init?: RequestInit): Promise<Response>
-  /** fetch + throw on non-2xx + parse JSON. */
+  /** fetch + throw UpstreamError on non-2xx + parse JSON. An empty body (a 204) is null. */
   json<T = unknown>(url: string, init?: RequestInit): Promise<T>
   /** Session auth only (throws otherwise): run `fn` in a signed-in browser page
    * on the server. Prefer `fetch` when the site works without JavaScript; it is

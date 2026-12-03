@@ -5,6 +5,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { App, Deps } from '../app.ts'
 import { buildCtx, NeedsReconnect } from '../services/ctx.ts'
+import { BlockedAddress } from '../services/ssrf.ts'
 import { sha256 } from './auth.ts'
 import { bearer } from './tokens.ts'
 
@@ -47,6 +48,7 @@ export function mountConnector(app: App, deps: Deps, c: Connector) {
       method: a.method,
       url: `/v1/${c.id}/:connectionId${a.path}`,
       config: { bearerOnly: true },
+      exposeHeadRoute: false, // a HEAD would run the action
       schema: {
         operationId: `${c.id}.${name}`,
         tags: [c.name],
@@ -78,6 +80,13 @@ export function mountConnector(app: App, deps: Deps, c: Connector) {
       preHandler: connection(c.id),
       onSend: audit(deps, `${c.id}.${name}`),
       handler: (req, reply) => run(deps, c, a, idempotent, req, reply),
+      // The envelope for errors the handler didn't produce: validation, and anything unexpected (never its message).
+      errorHandler: (err: { statusCode?: number; validation?: unknown; message: string }, req, reply) => {
+        if (err.validation) return reply.code(400).send({ error: 'invalid_request', message: err.message })
+        if ((err.statusCode ?? 500) < 500) return reply.code(err.statusCode!).send({ error: 'bad_request', message: err.message })
+        req.log.error({ err }, 'gateway: unexpected error')
+        return reply.code(500).send({ error: 'internal', message: 'The request failed.' })
+      },
     })
   }
 }
@@ -101,14 +110,21 @@ async function run(deps: Deps, c: Connector, a: Action, idempotent: boolean, req
     const fingerprint = sha256(JSON.stringify([req.method, req.url, req.body ?? null]))
     const claimed = await deps.redis.set(key, JSON.stringify({ fingerprint }), 'EX', PENDING_S, 'NX')
     if (!claimed) {
-      const stored = JSON.parse((await deps.redis.get(key)) ?? '{}') as { fingerprint?: string; reply?: Reply }
+      const raw = await deps.redis.get(key)
+      // Gone between SET NX and GET: the claim just expired. Treat it as still running; a retry claims it.
+      if (!raw) return send(fail(409, 'idempotency_in_progress', 'A request with this Idempotency-Key is still running.'))
+      const stored = JSON.parse(raw) as { fingerprint?: string; reply?: Reply }
       if (stored.fingerprint !== fingerprint) return send(fail(422, 'idempotency_key_reused', 'This Idempotency-Key was used for a different request.'))
       if (!stored.reply) return send(fail(409, 'idempotency_in_progress', 'A request with this Idempotency-Key is still running.'))
       reply.header('idempotent-replayed', 'true')
       return send(stored.reply)
     }
-    // Stored once the action ran, whatever its outcome; anything that stops it earlier frees the key.
-    store = (r: Reply) => deps.redis.set(key!, JSON.stringify({ fingerprint, reply: r }), 'EX', DAY_S)
+    // Stored once the action ran, whatever its outcome (a 5xx write may have landed), except an upstream
+    // 401 or 429, which refused it outright: those free the key, as anything that stops it earlier does.
+    store = (r: Reply) => {
+      const refused = [401, 429].includes((r.body as { upstreamStatus?: number } | null)?.upstreamStatus ?? 0)
+      return refused ? deps.redis.del(key!) : deps.redis.set(key!, JSON.stringify({ fingerprint, reply: r }), 'EX', DAY_S)
+    }
   }
 
   let ctx
@@ -159,14 +175,16 @@ const isNetwork = (e: unknown) => e instanceof TypeError && e.message === 'fetch
 const isTransient = (e: unknown) => (e instanceof UpstreamError && e.status >= 500) || isTimeout(e) || isNetwork(e)
 
 /** An upstream failure keeps its status class: a 4xx stays that 4xx (a 401 becomes 403, so it
- * isn't read as a bad Mindspace token), any 5xx becomes 502, a timeout 504. */
+ * isn't read as a bad Mindspace token), any 5xx becomes 502, a timeout 504. A 2xx whose body
+ * isn't JSON is 502 upstream_unexpected_response. */
 function upstreamFailure(e: unknown, retried: boolean): Reply {
+  if (e instanceof UpstreamError && e.status < 400) return fail(502, 'upstream_unexpected_response', 'The upstream answered in a shape this action does not know.', { upstreamStatus: e.status, retried })
   if (e instanceof UpstreamError) {
     const status = e.status === 401 ? 403 : e.status >= 400 && e.status < 500 ? e.status : 502
     return fail(status, 'upstream_error', `The upstream answered ${e.status}.`, { upstreamStatus: e.status, retried })
   }
   if (isTimeout(e)) return fail(504, 'upstream_timeout', 'The upstream did not answer in time.', { retried })
-  if (isNetwork(e)) return fail(502, 'upstream_unreachable', 'The upstream could not be reached.', { retried })
+  if (isNetwork(e) || e instanceof BlockedAddress) return fail(502, 'upstream_unreachable', 'The upstream could not be reached.', { retried })
   return fail(500, 'internal', 'The action failed.', { retried })
 }
 
