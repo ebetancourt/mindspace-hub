@@ -4,7 +4,7 @@ import { ApiTokensPage, type TokenView } from '@mindspace-hub/ui'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from '../api.ts'
-import { signOut, useMe } from '../session.tsx'
+import { useShellUser } from '../session.tsx'
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 const minute = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -13,7 +13,6 @@ type Scopes = operations['createToken']['requestBody']['content']['application/j
 const fallback = 'Mindspace Hub could not be reached. Try again.'
 
 export function TokensRoute() {
-  const me = useMe()
   const catalogue = api.query.useQuery('get', '/v1/connectors')
   const tokens = api.query.useQuery('get', '/v1/tokens')
   const queryClient = useQueryClient()
@@ -52,7 +51,7 @@ export function TokensRoute() {
         if (!res?.response.ok) alert('The token was not revoked. Try again.')
         await refresh()
       }}
-      user={me.data && { email: me.data.user.email, onSignOut: signOut }}
+      user={useShellUser()}
     />
   )
 }

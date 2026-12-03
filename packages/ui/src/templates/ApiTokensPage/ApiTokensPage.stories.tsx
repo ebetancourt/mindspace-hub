@@ -31,7 +31,7 @@ const meta = {
     onCreate: fn(),
     onRevoke: fn(),
     onDismissSecret: fn(),
-    user: { email: 'ada@example.com', onSignOut: fn() },
+    user: { email: 'ada@example.com', workspace: 'My workspace', onSignOut: fn() },
   },
 } satisfies Meta<typeof ApiTokensPage>
 export default meta
