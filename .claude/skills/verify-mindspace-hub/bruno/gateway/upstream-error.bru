@@ -1,0 +1,22 @@
+meta {
+  name: The upstream answers 503
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/gmail/messages?q=fail:503
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("502, retried once, with the upstream's status", function () {
+    expect(res.getStatus()).to.equal(502);
+    expect(res.getBody()).to.eql({ error: 'upstream_error', message: 'The upstream answered 503.', upstreamStatus: 503, retried: true });
+  });
+}

@@ -1,0 +1,22 @@
+meta {
+  name: A connection that is not in this workspace
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConnectionId}}/gmail/messages
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("404 not_found", function () {
+    expect(res.getStatus()).to.equal(404);
+    expect(res.getBody()).to.eql({ error: "not_found" });
+  });
+}

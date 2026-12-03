@@ -17,10 +17,10 @@ import { tokenRoutes } from './routes/tokens.ts'
 
 export type Deps = {
   db: Db
-  /** Rate-limit counts and OAuth connect state, shared by every API instance. */
+  /** Rate-limit counts, OAuth connect state and stored idempotent responses, shared by every API instance. */
   redis: Redis
   secrets: Secrets
-  env: Pick<Env, 'PUBLIC_URL' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET'>
+  env: Pick<Env, 'PUBLIC_URL' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET' | 'BROWSER_WS_URL'>
 }
 
 /** The whole HTTP surface. Used by server.ts and by openapi.ts (spec generation). */

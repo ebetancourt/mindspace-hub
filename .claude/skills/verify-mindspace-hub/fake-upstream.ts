@@ -6,6 +6,10 @@
 //   GET  /<provider>/authorize   consent page: an Account field, Allow and Deny
 //   POST /<provider>/token       authorization_code (client secret and PKCE checked) and refresh_token
 //   GET  /google/oauth2/v3/userinfo, GET /todoist/user   identify(), by bearer token
+//   GET  /google/{gmail/v1/users/me/messages,calendar/v3/calendars/primary/events,drive/v3/files},
+//        /todoist/tasks, /karakeep/api/v1/bookmarks   the read actions, canned data
+//   ?fail=<status> or q=fail:<status> on any API call answers that status; GET /calls counts
+//        Google and Todoist API calls per 'METHOD /provider/path'.
 // Google tokens expire in an hour and come with a refresh token, except for an
 // account whose name starts with "norefresh". Todoist tokens never expire.
 // Client ids are fake-<provider>-client, secrets fake-<provider>-secret.
@@ -22,6 +26,7 @@ export const fakeAccountId = (account: string) => createHash('sha256').update(ac
 export function startFakeUpstream(port = 0) {
   const codes = new Map<string, { account: string; challenge: string | null; redirect: string; client: string }>()
   const tokens = new Map<string, string>() // access token -> account
+  const calls = new Map<string, number>() // 'METHOD /provider/path' -> count, for GET /calls
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, 'http://fake')
@@ -30,11 +35,19 @@ export function startFakeUpstream(port = 0) {
     const json = (status: number, body: object) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
     console.log(req.method, url.pathname)
     if (url.pathname === '/health') return json(200, { ok: true })
-    if (provider === 'karakeep' && path === '/api/v1/users/me') {
+    if (url.pathname === '/calls') return json(200, Object.fromEntries(calls)) // how often each API path was called
+    // Any API call with ?fail=<status> (or q=fail:<status>) answers that status, to drive the gateway's upstream errors.
+    const failWith = Number(url.searchParams.get('fail') ?? /^fail:(\d{3})$/.exec(url.searchParams.get('q') ?? '')?.[1] ?? 0)
+    if (provider === 'karakeep') {
       const account = /^Bearer kk-([^.]+)/.exec(req.headers.authorization ?? '')?.[1]
       if (!account) return res.writeHead(401, { 'content-type': 'text/plain' }).end('Unauthorized')
-      if (account === 'noid') return json(200, { name: 'noid', email: null, localUser: true }) // a 200 with no account id
-      return json(200, { id: fakeAccountId(account), name: account, email: `${account}@karakeep.example`, image: null, localUser: true })
+      if (failWith) return json(failWith, { error: 'fake failure' })
+      if (path === '/api/v1/users/me') {
+        if (account === 'noid') return json(200, { name: 'noid', email: null, localUser: true }) // a 200 with no account id
+        return json(200, { id: fakeAccountId(account), name: account, email: `${account}@karakeep.example`, image: null, localUser: true })
+      }
+      if (req.method === 'GET' && path === '/api/v1/bookmarks') return json(200, { bookmarks: [{ id: 'bm-1', title: `${account}'s bookmark` }], nextCursor: null })
+      return json(404, { error: 'not_found' })
     }
     if (provider !== 'google' && provider !== 'todoist') return json(404, { error: 'not_found' })
 
@@ -90,8 +103,14 @@ export function startFakeUpstream(port = 0) {
 
     const account = tokens.get(req.headers.authorization?.replace(/^Bearer /, '') ?? '')
     if (!account) return json(401, { error: 'invalid_token' })
+    calls.set(`${req.method} /${provider}${path}`, (calls.get(`${req.method} /${provider}${path}`) ?? 0) + 1)
+    if (failWith) return json(failWith, { error: 'fake failure' })
     if (provider === 'google' && path === '/oauth2/v3/userinfo') return json(200, { sub: fakeAccountId(account), email: account })
     if (provider === 'todoist' && path === '/user') return json(200, { id: fakeAccountId(account), email: account })
+    if (req.method === 'GET' && provider === 'google' && path === '/gmail/v1/users/me/messages') return json(200, { messages: [{ id: 'm1', threadId: 't1' }], resultSizeEstimate: 1 })
+    if (req.method === 'GET' && provider === 'google' && path === '/calendar/v3/calendars/primary/events') return json(200, { kind: 'calendar#events', items: [{ id: 'e1', summary: `${account}'s event` }] })
+    if (req.method === 'GET' && provider === 'google' && path === '/drive/v3/files') return json(200, { kind: 'drive#fileList', files: [{ id: 'f1', name: 'Notes', mimeType: 'text/plain' }] })
+    if (req.method === 'GET' && provider === 'todoist' && path === '/tasks') return json(200, { results: [{ id: 't1', content: 'Buy milk' }], next_cursor: null })
     json(404, { error: 'not_found' })
   })
 

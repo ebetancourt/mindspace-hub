@@ -1,11 +1,11 @@
 meta {
   name: Todoist action without the todoist:read scope
   type: http
-  seq: 7
+  seq: 11
 }
 
 get {
-  url: {{baseUrl}}/v1/todoist/{{googleConnectionId}}/tasks?project_id=x
+  url: {{baseUrl}}/v1/todoist/{{googleConn}}/tasks?project_id=x
   body: none
   auth: none
 }

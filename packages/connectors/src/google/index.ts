@@ -20,7 +20,8 @@ export default defineConnector({
     // account chooser instead of silently reusing the signed-in account.
     authorizeParams: { access_type: 'offline', prompt: 'consent select_account' },
   }),
-  // Only identify() uses baseUrl (relative, so MINDSPACE_GOOGLE_BASE_URL can point it at a fake upstream).
+  // Every URL is relative, so MINDSPACE_GOOGLE_BASE_URL can point the connector at a fake upstream.
+  // www.googleapis.com serves Gmail, Calendar and Drive alike under their service paths.
   baseUrl: 'https://www.googleapis.com',
   identify: async (ctx) => {
     const me = await ctx.json<{ sub: string; email: string }>('/oauth2/v3/userinfo')
@@ -42,7 +43,7 @@ export default defineConnector({
       summary: 'Search Gmail messages',
       input: z.object({ q: z.string().optional(), pageToken: z.string().optional() }),
       run: (ctx, input) =>
-        ctx.json(`https://gmail.googleapis.com/gmail/v1/users/me/messages?${new URLSearchParams(clean(input))}`),
+        ctx.json(`/gmail/v1/users/me/messages?${new URLSearchParams(clean(input))}`),
     }),
     listEvents: action({
       method: 'GET',
@@ -51,7 +52,7 @@ export default defineConnector({
       summary: 'List events on the primary calendar',
       input: z.object({ timeMin: z.iso.datetime().optional(), pageToken: z.string().optional() }),
       run: (ctx, input) =>
-        ctx.json(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${new URLSearchParams(clean(input))}`),
+        ctx.json(`/calendar/v3/calendars/primary/events?${new URLSearchParams(clean(input))}`),
     }),
     listFiles: action({
       method: 'GET',
@@ -59,7 +60,7 @@ export default defineConnector({
       scope: 'drive:read',
       summary: 'Search Drive files',
       input: z.object({ q: z.string().optional(), pageToken: z.string().optional() }),
-      run: (ctx, input) => ctx.json(`https://www.googleapis.com/drive/v3/files?${new URLSearchParams(clean(input))}`),
+      run: (ctx, input) => ctx.json(`/drive/v3/files?${new URLSearchParams(clean(input))}`),
     }),
   },
 })

@@ -1,0 +1,30 @@
+meta {
+  name: Audit rows for every call that reached a connection
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/drive/files
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("one audit row per call that reached its connection: token, action, status and latency, no payloads", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    const ws = bru.getVar('workspaceId');
+    expect(sql(`select string_agg(action || ' ' || status, ',' order by created_at) from audit_log where workspace_id = '${ws}'`)).to.equal(
+      'google.listMessages 200,google.listEvents 200,google.listFiles 200,karakeep.listBookmarks 200,google.listMessages 502,google.listMessages 409,google.listFiles 200');
+    expect(sql(`select count(distinct token_id), bool_and(latency_ms >= 0) from audit_log where workspace_id = '${ws}'`)).to.equal('1|t');
+    expect(sql(`select string_agg(column_name, ',' order by ordinal_position) from information_schema.columns where table_name = 'audit_log'`)).to.equal(
+      'id,workspace_id,connection_id,token_id,action,status,latency_ms,created_at');
+  });
+}

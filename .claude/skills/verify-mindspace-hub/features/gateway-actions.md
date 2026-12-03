@@ -1,15 +1,20 @@
 # Gateway action routes
 
-Every connector action is mounted as a typed REST route, `{METHOD} /v1/{connectorId}/{connectionId}{path}`, and appears in OpenAPI and the generated client.
+Every connector action is mounted as a typed REST route, `{METHOD} /v1/{connectorId}/{connectionId}{path}`, appears in OpenAPI and the generated client, and runs for real against the upstream (#12): `apps/server/src/routes/gateway.ts`.
 
 ## Sub-features
 
-- Google: `GET /gmail/messages` (`q`, `pageToken`), `GET /calendar/events` (`timeMin`, `pageToken`) and `GET /drive/files` (`q`, `pageToken`).
+- Google: `GET /gmail/messages` (`q`, `pageToken`), `GET /calendar/events` (`timeMin`, `pageToken`) and `GET /drive/files` (`q`, `pageToken`). Every Google URL is relative to `https://www.googleapis.com`, so `MINDSPACE_GOOGLE_BASE_URL` points them all at the fake upstream.
 - Todoist: `GET /tasks` (`project_id`, `cursor`).
-- Karakeep: `GET /bookmarks` (`cursor`).
+- Karakeep: `GET /bookmarks` (`cursor`), at the connection's own address (`connections.settings.baseUrl`, passed to `buildCtx`).
 - `connectionId` must be a UUID (400 otherwise). Unknown connectors and paths return 404.
 - **Bearer auth (#9)** runs first, before validation: no token, a malformed, unknown, revoked or expired one gets **401** `unauthenticated` with `WWW-Authenticate: Bearer`; a token without the action's scope gets **403** `insufficient_scope`. After validation, the connection must be in the token's allowlist, in its workspace (RLS) and of this connector, or the answer is **404** `not_found`. Failed lookups are limited to 10 a minute per IP (**429**). See [api-tokens.md](api-tokens.md).
-- Past all that, every mounted action answers **501 `{"error":"not_implemented"}`**. Idempotency and the real upstream call arrive with #12. #6 (signed ctx and serialized token refresh) has merged; only connecting uses it so far (`buildCtxFromToken` for `identify()` in OAuth and API-key connect, [connect-oauth.md](connect-oauth.md), [connect-api-key.md](connect-api-key.md)). Refresh has no HTTP or web surface, so `apps/server/src/services/ctx.test.ts` is its proof (see below). `buildCtx`'s branch for `session` connectors (#16) is proved by `session.test.ts` instead: see [browser-sessions.md](browser-sessions.md).
+- **Running the action:** a connection in `needs_reconnect` or `disabled` gets **409** with that `error` and the reason, without calling the upstream. Otherwise `buildCtx` loads the credential, refreshing an expired OAuth token under `FOR UPDATE` (a rejected refresh is **409** `needs_reconnect`; a missing credential **503** `credential_unavailable`), and the action runs with the signed `ctx`. Its result is checked against the action's `output` schema when it has one (**502** `upstream_unexpected_response` if it doesn't match).
+- **Upstream errors** use the one envelope `{error, message?, upstreamStatus?, retried?}` and keep their status class: a 4xx stays that 4xx (`upstream_error`), except a 401, which becomes **403** so it isn't read as a bad Mindspace token; a 5xx becomes **502**; a timeout **504** `upstream_timeout`; a refused or failed connection **502** `upstream_unreachable`. A read (`GET`) is retried once on a 5xx, timeout or network failure (`retried: true`); a write never is.
+- **Writes** (any non-GET action, unless it sets `idempotent: false`) need an `Idempotency-Key` header, 1-255 characters (**400** `idempotency_key_required`). The key is stored in Redis per workspace for 24 hours (`idempotency:<workspace>:<sha256 of key>`) with a fingerprint of method, URL and body. A replay gets the stored response and `Idempotent-Replayed: true` without calling the upstream; the same key with another request gets **422** `idempotency_key_reused`; one still running gets **409** `idempotency_in_progress`. Only a call that reached `action.run` is stored, failures included.
+- **Confirmation:** an action with `confirm: true` (every DELETE) needs `Confirm: true` (**400** `confirmation_required`).
+- **Audit:** every call that reached its connection writes one `audit_log` row (tenant-scoped): `token_id`, `connection_id`, `action` (`<connector>.<action>`), the `status` the caller got and `latency_ms`. Never the input or output. Calls refused before the connection lookup (401, 403, 400 validation, 404) write none.
+- **CSRF:** gateway routes are `bearerOnly`, so the cookie CSRF check skips them: a write with no `Authorization` gets the bearer check's **401**, not 403 `csrf`.
 
 ## How to get to it (user POV)
 
@@ -21,20 +26,27 @@ An app or agent calls the route with `Authorization: Bearer <token>`, a token ma
 .claude/skills/verify-mindspace-hub/verify.sh bru gateway
 ```
 
-The folder is self-contained. `01`–`03` sign up a fresh account and create a token with `gmail:read`, `calendar:read`, `drive:read` and `karakeep:read` (no Todoist) into the `token` var. Every request after that sends `Authorization: Bearer {{token}}`, except `missing-token.bru`:
-- `gmail-authenticated.bru`, `calendar-authenticated.bru` and `drive-authenticated.bru`: valid input, expect **404** `not_found`. That proves the route is mounted, the token authenticated and holds the scope, and the lookup ran: no connection exists on the verify instance.
-- `todoist-missing-scope.bru`: expects **403** `insufficient_scope`
-- `karakeep-authenticated.bru`: the token also holds `karakeep:read`, expects **404** `not_found`
-- `invalid-connection-id.bru`: expects 400
-- `invalid-query.bru`: a non-ISO `timeMin`, expects 400 from zod before the handler runs
-- `unknown-route.bru`: expects 404
-- `missing-token.bru`: no token and a bad connection id, expects **401** (auth runs before validation)
+The folder is self-contained. `01`–`03` sign up a fresh account and create a token with `gmail:read`, `calendar:read`, `drive:read` and `karakeep:read` (no Todoist) into the `token` var. `04`–`05` connect Google through the OAuth round trip at the fake upstream (`googleConn`), and `06` connects Karakeep with the key `kk-gateway` at the fake upstream's instance address (`karakeepConn`). Every request after that sends `Authorization: Bearer {{token}}` unless noted:
+- `gmail-authenticated`, `calendar-authenticated`, `drive-authenticated`: **200** with the fake upstream's canned data
+- `karakeep-authenticated`: **200**, reached through the connection's `settings.baseUrl`
+- `todoist-missing-scope`: **403** `insufficient_scope`
+- `invalid-connection-id`, `invalid-query`: 400 from validation; `unknown-route`: 404
+- `missing-token`: no token and a bad connection id, **401** (auth runs before validation)
+- `unknown-connection`: the env's fixed `googleConnectionId`, which no workspace has, **404**
+- `17-create-narrow-token` then `outside-allowlist`: a token limited to the Karakeep connection calling Google, **404**
+- `upstream-error`: `q=fail:503` makes the fake answer 503, so **502** with `upstreamStatus: 503, retried: true`
+- `needs-reconnect`: sets the Google connection to `needs_reconnect` with psql, expects **409** with the reason, then restores it
+- `audit-log`: one more call, then checks the side effect in `audit_log`: one row per call that reached a connection, in order, with one token id and no payload columns
 
-It should report 12 requests and 12 tests passing. The `verify` environment provides a fixed UUID, `googleConnectionId`.
+It should report 21 requests and 22 tests passing. Idempotency and confirmation need write actions, which arrive in #13; until then `gateway.test.ts` proves them against a test-only connector:
 
-The **501** past the connection lookup, and the allowlist's 404, need a real connection, which no route creates yet (#7, #8). `apps/server/src/routes/tokens.test.ts` seeds connections as the owner and proves both (see [api-tokens.md](api-tokens.md)).
+```sh
+$V cli gateway pnpm exec vitest run --project unit apps/server/src/routes/gateway.test.ts --reporter=verbose
+```
 
-Signed ctx and token refresh, until #12 wires them into these routes:
+Expect 11 tests passed, none skipped: a read through the fake upstream with its audit row, a refresh on the way, Karakeep's own base URL, the upstream error mapping and read retry, a missing key (400, upstream not called), a replay (stored response, no second upstream call, 422 for another body, a 24-hour TTL), a failed write stored and not retried, confirmation, one audit row per call, 401 not `csrf` for a token-less write, and 409 for `needs_reconnect` and `disabled`.
+
+The signed ctx and token refresh have their own unit proofs too:
 
 ```sh
 $V cli ctx pnpm exec vitest run --project unit apps/server/src/services/ctx.test.ts --reporter=verbose
@@ -42,12 +54,13 @@ $V cli ctx pnpm exec vitest run --project unit apps/server/src/services/ctx.test
 
 Expect 13 tests passed. The 7 in `buildCtx and refresh (database)` (one exchange for N concurrent refreshes, `invalid_grant` → `needs_reconnect`, no cross-workspace read) must show as passed, not skipped.
 
-Every OAuth and API-key `ctx.fetch` goes through the SSRF guard (`apps/server/src/services/ssrf.ts`; proof `ssrf.test.ts`, see [connect-api-key.md](connect-api-key.md)); `ctx.test.ts` allowlists loopback for its fake upstream. A session connector's `ctx.fetch` (#16) does not: it reaches only the connector's own `domains`, and `ctx.browser` is fenced by the browser service's egress rules ([browser-sessions.md](browser-sessions.md)).
+Every OAuth and API-key `ctx.fetch` goes through the SSRF guard (`apps/server/src/services/ssrf.ts`; proof `ssrf.test.ts`, see [connect-api-key.md](connect-api-key.md)); the tests allowlist loopback for the fake upstream. A session connector's `ctx.fetch` (#16) does not: it reaches only the connector's own `domains`, and `ctx.browser` is fenced by the browser service's egress rules ([browser-sessions.md](browser-sessions.md)). The gateway passes `BROWSER_WS_URL` to `buildCtx` for `ctx.browser`.
 
-When #12 lands, replace the 404 expectations with the real contract against a connection, and pass `connections.settings.baseUrl` as `ConnectionRef.baseUrl` to `buildCtx`, or Karakeep's actions have no base URL. Add requests for a connection outside the token's allowlist, `Idempotency-Key` on writes, and `confirm` on deletes. Check the `audit_log` rows as the side effect.
+The fake upstream (`fake-upstream.ts`) serves the read actions with canned data, answers `?fail=<status>` (or `q=fail:<status>`) on any API call with that status, and counts Google and Todoist API calls at `GET /calls`.
 
 ## Gotchas
 
-- Writes go through the CSRF check: a `POST`, `PUT`, `PATCH` or `DELETE` with no `Authorization` header and no `X-CSRF-Token` matching the `msh_csrf` cookie gets **403** `csrf` before it reaches the route. Any `Authorization` header skips CSRF; on these routes the bearer middleware then validates it.
 - Path parameters inside action paths are not supported. IDs go in the query or the body.
 - `timeMin` must be UTC (`…Z`). An offset such as `+01:00` gets 400, because `z.iso.datetime()` defaults to UTC only. A repeated query key becomes an array and also gets 400.
+- A connection's granted upstream scopes aren't checked before a call: a Google account that granted only some scopes gets the upstream's 403 as **403** `upstream_error`.
+- Disconnecting a connection deletes its `audit_log` rows (the composite foreign key cascades, like every table that hangs off a connection).

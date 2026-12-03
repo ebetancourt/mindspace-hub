@@ -42,7 +42,7 @@ Verified-unreachable here: no real Google or Todoist OAuth client exists for thi
 
 1. `pnpm dev`, sign in, **Connect Google**: Google shows the account chooser and the consent screen with Gmail, Calendar and Drive. Allow → "Google connected." and a card with the Google email.
 2. **Connect Google** again with a second Google account → a second card.
-3. Revoke Mindspace Hub at https://myaccount.google.com/permissions, then make a call that refreshes (after #12) → the card says "Reconnect needed"; **Reconnect Google** with the same account → the same card is healthy again.
+3. Revoke Mindspace Hub at https://myaccount.google.com/permissions, then make a gateway call after the access token expires, so it refreshes → the card says "Reconnect needed"; **Reconnect Google** with the same account → the same card is healthy again.
 4. **Connect Todoist** → Todoist's consent → "Todoist connected." and a card with the Todoist email.
 5. In Postgres, `credentials` has one row per connection and no readable token.
 

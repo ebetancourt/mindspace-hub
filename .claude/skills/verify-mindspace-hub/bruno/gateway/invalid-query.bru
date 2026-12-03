@@ -1,11 +1,11 @@
 meta {
   name: Connector action with invalid input
   type: http
-  seq: 9
+  seq: 13
 }
 
 get {
-  url: {{baseUrl}}/v1/google/{{googleConnectionId}}/calendar/events?timeMin=yesterday
+  url: {{baseUrl}}/v1/google/{{googleConn}}/calendar/events?timeMin=yesterday
   body: none
   auth: none
 }

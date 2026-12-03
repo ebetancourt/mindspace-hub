@@ -49,7 +49,7 @@ docker compose -p "${MSV_PROJECT:?}" exec -T postgres psql -U mindspace -d minds
 
 Expect one row: `Drive bot`, `{gmail:read}`, 43, `t`, `t`.
 
-The contract past the connection lookup needs a connection, which no route creates yet. `apps/server/src/routes/tokens.test.ts` seeds connections as the owner role and proves: a valid token reaches the action (501) and sets `last_used_at`; revoked and expired tokens get 401; a missing scope gets 403; a connection outside the allowlist, of another connector or of another workspace gets 404; a rewritten prefix gets 401; one workspace cannot list, revoke or allowlist another's tokens and connections; tokens cannot manage tokens; the failed-lookup limit.
+`apps/server/src/routes/tokens.test.ts` seeds connections (without credentials) as the owner role and proves: a valid token gets past the connection lookup (503 `credential_unavailable`, as the seeded connection has no credential) and sets `last_used_at`; revoked and expired tokens get 401; a missing scope gets 403; a connection outside the allowlist, of another connector or of another workspace gets 404; a rewritten prefix gets 401; one workspace cannot list, revoke or allowlist another's tokens and connections; tokens cannot manage tokens; the failed-lookup limit.
 
 ```sh
 $V cli tokens pnpm exec vitest run --project unit apps/server/src/routes/tokens.test.ts --reporter=verbose

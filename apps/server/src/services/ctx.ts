@@ -2,7 +2,7 @@
 // closure and exposes only a signed fetch, so connectors never see a secret.
 import type { Db } from '@mindspace-hub/db'
 import { schema, withTenant } from '@mindspace-hub/db'
-import type { Connector, Ctx } from '@mindspace-hub/sdk'
+import { type Connector, type Ctx, UpstreamError } from '@mindspace-hub/sdk'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Secrets } from './secrets.ts'
 import { type SessionSecret, sessionCtx, type StorageState, mergeState } from './session.ts'
@@ -196,7 +196,7 @@ const jsonVia =
   (connector: Connector, fetch: Ctx['fetch']): Ctx['json'] =>
   async <T>(url: string, init?: RequestInit) => {
     const res = await fetch(url, init)
-    if (!res.ok) throw new Error(`${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`)
+    if (!res.ok) throw new UpstreamError(res.status, `${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`)
     return (await res.json()) as T
   }
 

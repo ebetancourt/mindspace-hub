@@ -1354,6 +1354,20 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1361,6 +1375,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1372,6 +1389,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1383,6 +1403,23 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1394,6 +1431,23 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1414,6 +1468,20 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1421,6 +1489,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1432,6 +1503,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1443,6 +1517,23 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1454,6 +1545,23 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1474,6 +1582,20 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1481,6 +1603,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1492,6 +1617,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1503,6 +1631,23 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1514,6 +1659,23 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1534,6 +1696,20 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1541,6 +1717,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1552,6 +1731,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1563,6 +1745,23 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1574,6 +1773,23 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1593,6 +1809,20 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -1600,6 +1830,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1611,6 +1844,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1622,6 +1858,23 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };
@@ -1633,6 +1886,23 @@ export interface operations {
                 content: {
                     "application/json": {
                         error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
                     };
                 };
             };

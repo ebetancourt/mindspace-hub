@@ -1,0 +1,261 @@
+// The gateway running actions end to end: bearer token → connection under RLS →
+// signed ctx → action.run, with idempotency, confirmation, upstream errors and the
+// audit log. Reads go to the verify skill's fake upstream through the real connectors;
+// writes go to a test-only connector and a local upstream that counts its calls.
+// Needs DATABASE_URL, MIGRATION_DATABASE_URL and REDIS_URL.
+import { randomBytes } from 'node:crypto'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { createDb, schema } from '@mindspace-hub/db'
+import { action, apiKey, defineConnector, z } from '@mindspace-hub/sdk'
+import { and, eq } from 'drizzle-orm'
+import { Redis } from 'ioredis'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { startFakeUpstream } from '../../../../.claude/skills/verify-mindspace-hub/fake-upstream.ts'
+import type { App, Deps } from '../app.ts'
+import { createSecrets } from '../services/secrets.ts'
+import { signedInAccount } from '../testing.ts'
+import { newToken, sha256 } from './auth.ts'
+
+const url = process.env.DATABASE_URL
+const ownerUrl = process.env.MIGRATION_DATABASE_URL
+const redisUrl = process.env.REDIS_URL
+const PUBLIC_URL = 'http://localhost:5173'
+
+describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, () => {
+  const db = createDb(url!)
+  const owner = createDb(ownerUrl!)
+  const redis = new Redis(redisUrl!)
+  const secrets = createSecrets({ SECRETS_KEY: randomBytes(32).toString('base64'), SECRETS_KEY_VERSION: 1, SECRETS_KEYS_PREVIOUS: new Map() })
+  let fake: Awaited<ReturnType<typeof startFakeUpstream>>
+  let app: App
+  let me: Awaited<ReturnType<typeof signedInAccount>>
+  let token: string
+  let tokenId: string
+  const conn = { google: '', karakeep: '', acme: '' }
+
+  // A write upstream that counts calls: POST /things echoes, DELETE /things answers 204, ?fail=<n> answers n.
+  const hits: string[] = []
+  const acmeUpstream = createServer((req, res) => {
+    hits.push(`${req.method} ${req.url}`)
+    let body = ''
+    req.on('data', (c) => (body += c)).on('end', () => {
+      const fail = Number(new URL(req.url!, 'http://x').searchParams.get('fail') ?? 0)
+      if (fail) return res.writeHead(fail, { 'content-type': 'application/json' }).end('{"error":"boom"}')
+      if (req.method === 'DELETE') return res.writeHead(204).end()
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ id: `thing-${hits.length}`, ...JSON.parse(body || '{}') }))
+    })
+  })
+  const acme = (baseUrl: string) =>
+    defineConnector({
+      id: 'acme',
+      name: 'Acme',
+      auth: apiKey({ fields: z.object({ key: z.string() }), header: 'X-Key', format: '{key}' }),
+      baseUrl,
+      identify: async () => ({ externalId: 'acme', name: 'acme' }),
+      scopes: { 'acme:write': 'Write things', 'acme:delete': 'Delete things' },
+      actions: {
+        createThing: action({
+          method: 'POST',
+          path: '/things',
+          scope: 'acme:write',
+          input: z.object({ name: z.string(), fail: z.number().optional() }),
+          output: z.object({ id: z.string(), name: z.string() }),
+          run: (ctx, { name, fail }) => ctx.json(`/things${fail ? `?fail=${fail}` : ''}`, { method: 'POST', body: JSON.stringify({ name }) }),
+        }),
+        deleteThing: action({
+          method: 'DELETE',
+          path: '/things',
+          scope: 'acme:delete',
+          confirm: true,
+          input: z.object({ id: z.string() }),
+          run: async (ctx, { id }) => {
+            await ctx.fetch(`/things?id=${id}`, { method: 'DELETE' })
+            return { deleted: id }
+          },
+        }),
+      },
+    })
+
+  const call = (method: 'GET' | 'POST' | 'DELETE', path: string, opts: { body?: object; headers?: Record<string, string>; token?: string | null } = {}) =>
+    app.inject({
+      method,
+      url: path,
+      headers: { ...(opts.token !== null && { authorization: `Bearer ${opts.token ?? token}` }), ...opts.headers },
+      ...(opts.body && { payload: opts.body }),
+    })
+  const auditRows = (connectionId: string) => owner.select().from(schema.auditLog).where(eq(schema.auditLog.connectionId, connectionId)).orderBy(schema.auditLog.createdAt)
+  const upstreamCalls = async () => (await fetch(`${fake.url}/calls`)).json() as Promise<Record<string, number>>
+
+  beforeAll(async () => {
+    fake = await startFakeUpstream()
+    await new Promise<void>((ok) => acmeUpstream.listen(0, '127.0.0.1', ok))
+    for (const p of ['google', 'todoist']) {
+      const P = p.toUpperCase()
+      process.env[`MINDSPACE_${P}_CLIENT_ID`] = `fake-${p}-client`
+      process.env[`MINDSPACE_${P}_CLIENT_SECRET`] = `fake-${p}-secret`
+      process.env[`MINDSPACE_${P}_AUTHORIZE_URL`] = `${fake.url}/${p}/authorize`
+      process.env[`MINDSPACE_${P}_TOKEN_URL`] = `${fake.url}/${p}/token`
+      process.env[`MINDSPACE_${P}_BASE_URL`] = `${fake.url}/${p}`
+    }
+    process.env.MINDSPACE_SSRF_ALLOW = '127.0.0.0/8,::1/128' // the fake upstreams are on loopback
+    // The registry reads the URL overrides at import, so import after setting them.
+    const { buildApp } = await import('../app.ts')
+    const { mountConnector } = await import('./gateway.ts')
+    const deps: Deps = { db, redis, secrets, env: { PUBLIC_URL, MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } }
+    app = await buildApp({}, deps)
+    mountConnector(app, deps, acme(`http://127.0.0.1:${(acmeUpstream.address() as AddressInfo).port}`))
+    me = await signedInAccount(owner, 'gateway')
+    const web = { 'x-csrf-token': 'c' }
+    const cookies = { msh_csrf: 'c', msh_session: me.session }
+
+    // Google, connected through the real OAuth round trip so the fake upstream knows the access token.
+    const started = await app.inject({ method: 'POST', url: '/v1/connections', payload: { connectorId: 'google' }, headers: web, cookies })
+    const authorize = new URL(started.json().authorizeUrl)
+    const consent = await fetch(`${fake.url}/google/consent`, { method: 'POST', body: new URLSearchParams([...authorize.searchParams, ['account', 'ada@example.com'], ['decision', 'allow']]), redirect: 'manual' })
+    const back = new URL(consent.headers.get('location')!)
+    expect((await app.inject({ url: back.pathname + back.search, cookies })).statusCode).toBe(302)
+    // Karakeep through API-key connect, so its base URL is the connection's settings.baseUrl.
+    const kk = await app.inject({ method: 'POST', url: '/v1/connections', payload: { connectorId: 'karakeep', fields: { apiKey: 'kk-ada' }, instance: `${fake.url}/karakeep` }, headers: web, cookies })
+    expect(kk.statusCode).toBe(201)
+    const rows = await owner.select().from(schema.connections).where(eq(schema.connections.workspaceId, me.workspaceId))
+    conn.google = rows.find((r) => r.connectorId === 'google')!.id
+    conn.karakeep = rows.find((r) => r.connectorId === 'karakeep')!.id
+    // Acme (not in the registry): seeded as the owner.
+    const [a] = await owner.insert(schema.connections).values({ workspaceId: me.workspaceId, connectorId: 'acme', externalAccountId: 'acme', displayName: 'acme' }).returning()
+    conn.acme = a!.id
+    await owner.insert(schema.credentials).values({ connectionId: a!.id, workspaceId: me.workspaceId, ...secrets.encrypt({ key: 'k' }) })
+    // A token for every scope used here (acme's aren't in the catalogue, so it is seeded too).
+    token = `msh_${me.workspaceId.replaceAll('-', '')}_${newToken()}`
+    const [t] = await owner
+      .insert(schema.apiTokens)
+      .values({ workspaceId: me.workspaceId, name: 'gateway test', tokenHash: sha256(token), scopes: ['gmail:read', 'calendar:read', 'karakeep:read', 'acme:write', 'acme:delete'] })
+      .returning()
+    tokenId = t!.id
+  })
+
+  afterAll(async () => {
+    await owner.delete(schema.workspaces).where(eq(schema.workspaces.id, me.workspaceId))
+    await app.close()
+    await fake.close()
+    acmeUpstream.close()
+    await db.$client.end()
+    await owner.$client.end()
+    redis.disconnect()
+  })
+
+  test('a read action runs against the upstream with the signed credential, and writes an audit row', async () => {
+    const res = await call('GET', `/v1/google/${conn.google}/gmail/messages?q=is:unread`)
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ messages: [{ id: 'm1', threadId: 't1' }], resultSizeEstimate: 1 })
+    const [row] = await auditRows(conn.google)
+    expect(row).toMatchObject({ workspaceId: me.workspaceId, tokenId, action: 'google.listMessages', status: 200 })
+    expect(row!.latencyMs).toBeGreaterThanOrEqual(0)
+    expect(Object.keys(row!)).not.toContain('payload')
+  })
+
+  test('an expired Google token is refreshed on the way', async () => {
+    await owner.update(schema.credentials).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.credentials.connectionId, conn.google))
+    const res = await call('GET', `/v1/google/${conn.google}/calendar/events`)
+    expect(res.statusCode).toBe(200)
+    expect(res.json().items[0].summary).toBe("ada@example.com's event")
+    const [cred] = await owner.select().from(schema.credentials).where(eq(schema.credentials.connectionId, conn.google))
+    expect(cred!.expiresAt!.getTime()).toBeGreaterThan(Date.now() + 50 * 60_000)
+  })
+
+  test("an instance connector's actions use the connection's own base URL", async () => {
+    const res = await call('GET', `/v1/karakeep/${conn.karakeep}/bookmarks`)
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ bookmarks: [{ id: 'bm-1', title: "ada's bookmark" }], nextCursor: null })
+  })
+
+  test('upstream errors keep their status class; a read is retried once on a 5xx, never a 4xx', async () => {
+    const before = (await upstreamCalls())['GET /google/gmail/v1/users/me/messages'] ?? 0
+    const down = await call('GET', `/v1/google/${conn.google}/gmail/messages?q=fail:503`)
+    expect(down.statusCode).toBe(502)
+    expect(down.json()).toEqual({ error: 'upstream_error', message: 'The upstream answered 503.', upstreamStatus: 503, retried: true })
+    const missing = await call('GET', `/v1/google/${conn.google}/gmail/messages?q=fail:404`)
+    expect(missing.statusCode).toBe(404)
+    expect(missing.json()).toMatchObject({ error: 'upstream_error', upstreamStatus: 404, retried: false })
+    const revoked = await call('GET', `/v1/google/${conn.google}/gmail/messages?q=fail:401`)
+    expect(revoked.statusCode).toBe(403) // not 401: that would read as a bad Mindspace token
+    expect((await upstreamCalls())['GET /google/gmail/v1/users/me/messages']! - before).toBe(4) // 2 + 1 + 1
+  })
+
+  test('a write without an Idempotency-Key gets 400, and the upstream is not called', async () => {
+    const n = hits.length
+    const res = await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'a' } })
+    expect(res.statusCode).toBe(400)
+    expect(res.json()).toMatchObject({ error: 'idempotency_key_required' })
+    expect(hits.length).toBe(n)
+  })
+
+  test('a replay returns the stored response without calling the upstream again; another body with the key gets 422', async () => {
+    const key = randomBytes(8).toString('hex')
+    const headers = { 'idempotency-key': key }
+    const first = await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'once' }, headers })
+    expect(first.statusCode).toBe(200)
+    const n = hits.length
+    const again = await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'once' }, headers })
+    expect(again.statusCode).toBe(200)
+    expect(again.json()).toEqual(first.json())
+    expect(again.headers['idempotent-replayed']).toBe('true')
+    expect(hits.length).toBe(n)
+    const other = await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'twice' }, headers })
+    expect(other.statusCode).toBe(422)
+    expect(other.json()).toMatchObject({ error: 'idempotency_key_reused' })
+    expect(await redis.ttl(`idempotency:${me.workspaceId}:${sha256(key)}`)).toBeGreaterThan(23 * 3600)
+  })
+
+  test('a failed write is stored too, and never retried', async () => {
+    const n = hits.length
+    const headers = { 'idempotency-key': randomBytes(8).toString('hex') }
+    const res = await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'x', fail: 503 }, headers })
+    expect(res.statusCode).toBe(502)
+    expect(res.json()).toMatchObject({ upstreamStatus: 503, retried: false })
+    expect((await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'x', fail: 503 }, headers })).statusCode).toBe(502)
+    expect(hits.length).toBe(n + 1)
+  })
+
+  test('a confirm action without Confirm: true gets 400; with it, it runs', async () => {
+    const n = hits.length
+    const body = { id: 'thing-1' }
+    const unconfirmed = await call('DELETE', `/v1/acme/${conn.acme}/things`, { body, headers: { 'idempotency-key': randomBytes(8).toString('hex') } })
+    expect(unconfirmed.statusCode).toBe(400)
+    expect(unconfirmed.json()).toMatchObject({ error: 'confirmation_required' })
+    expect(hits.length).toBe(n)
+    const confirmed = await call('DELETE', `/v1/acme/${conn.acme}/things`, { body, headers: { 'idempotency-key': randomBytes(8).toString('hex'), confirm: 'true' } })
+    expect(confirmed.statusCode).toBe(200)
+    expect(confirmed.json()).toEqual({ deleted: 'thing-1' })
+    expect(hits.at(-1)).toBe('DELETE /things?id=thing-1')
+  })
+
+  test('every call that reached its connection has one audit row', async () => {
+    const before = (await auditRows(conn.acme)).length
+    await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'a' } }) // 400
+    await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'b' }, headers: { 'idempotency-key': randomBytes(8).toString('hex') } }) // 200
+    const rows = (await auditRows(conn.acme)).slice(before)
+    expect(rows.map((r) => [r.action, r.status, r.tokenId])).toEqual([
+      ['acme.createThing', 400, tokenId],
+      ['acme.createThing', 200, tokenId],
+    ])
+  })
+
+  test('a write with no token gets 401 from the bearer check, not 403 from CSRF', async () => {
+    const res = await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'a' }, token: null })
+    expect(res.statusCode).toBe(401)
+    expect(res.json()).toEqual({ error: 'unauthenticated' })
+  })
+
+  test('a connection that needs reconnecting, or is disabled, gets 409 without calling the upstream', async () => {
+    const n = hits.length
+    for (const status of ['needs_reconnect', 'disabled'] as const) {
+      await owner.update(schema.connections).set({ status, lastError: 'refresh token rejected' }).where(eq(schema.connections.id, conn.acme))
+      const res = await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'a' }, headers: { 'idempotency-key': randomBytes(8).toString('hex') } })
+      expect(res.statusCode).toBe(409)
+      expect(res.json().error).toBe(status)
+    }
+    await owner.update(schema.connections).set({ status: 'active', lastError: null }).where(and(eq(schema.connections.id, conn.acme)))
+    expect(hits.length).toBe(n)
+  })
+})

@@ -1,11 +1,11 @@
 meta {
-  name: Drive action with a token
+  name: Drive: list files
   type: http
-  seq: 6
+  seq: 9
 }
 
 get {
-  url: {{baseUrl}}/v1/google/{{googleConnectionId}}/drive/files?q=name contains 'notes'
+  url: {{baseUrl}}/v1/google/{{googleConn}}/drive/files
   body: none
   auth: none
 }
@@ -14,13 +14,9 @@ headers {
   Authorization: Bearer {{token}}
 }
 
-params:query {
-  q: name contains 'notes'
-}
-
 tests {
-  test("is mounted and authenticated: 404 not_found, as no such connection is in this workspace", function () {
-    expect(res.getStatus()).to.equal(404);
-    expect(res.getBody()).to.eql({ error: "not_found" });
+  test("200 with the upstream's answer", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().files[0]).to.include({ id: 'f1', name: 'Notes' });
   });
 }

@@ -1,11 +1,11 @@
 meta {
-  name: Calendar action with a token
+  name: Calendar: list events
   type: http
-  seq: 5
+  seq: 8
 }
 
 get {
-  url: {{baseUrl}}/v1/google/{{googleConnectionId}}/calendar/events?timeMin=2026-12-01T00:00:00Z
+  url: {{baseUrl}}/v1/google/{{googleConn}}/calendar/events?timeMin=2026-12-01T00:00:00Z
   body: none
   auth: none
 }
@@ -14,13 +14,9 @@ headers {
   Authorization: Bearer {{token}}
 }
 
-params:query {
-  timeMin: 2026-12-01T00:00:00Z
-}
-
 tests {
-  test("is mounted and authenticated: 404 not_found, as no such connection is in this workspace", function () {
-    expect(res.getStatus()).to.equal(404);
-    expect(res.getBody()).to.eql({ error: "not_found" });
+  test("200 with the upstream's answer", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().items[0]).to.eql({ id: 'e1', summary: "gateway@example.com's event" });
   });
 }

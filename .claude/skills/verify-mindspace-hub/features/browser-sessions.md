@@ -4,7 +4,7 @@ The runtime half of [ADR 0005](../../../../docs/adr/0005-browser-sessions.md) (#
 
 ## Sub-features
 
-- **Browser service:** `browser` in `docker-compose.yml`, built from `docker/browser/` (the Playwright 1.65.0 image running `playwright run-server`). It must match `playwright-core` in `apps/server/package.json`. It listens at `BROWSER_WS_URL` (dev `ws://127.0.0.1:3470/`; verify instance :3570 plus the offset). `env.ts` parses the variable, but nothing passes it to `buildCtx` yet: the API and worker start using it when #12 runs actions. It sits on its own compose network, and `docker/browser/entrypoint.sh` refuses its egress to private, loopback (except Docker's DNS and the root-run healthcheck), link-local (cloud metadata), CGNAT and benchmarking addresses. It then drops to `pwuser` with no capabilities, under `no-new-privileges`, with IPv6 off. It reaches the internet, and never Postgres, Redis, the API, the Docker host or the Playwright server on its own loopback. `pull_policy: build` rebuilds the image (from cache) on every `up`, so an edited entrypoint is never stale.
+- **Browser service:** `browser` in `docker-compose.yml`, built from `docker/browser/` (the Playwright 1.65.0 image running `playwright run-server`). It must match `playwright-core` in `apps/server/package.json`. It listens at `BROWSER_WS_URL` (dev `ws://127.0.0.1:3470/`; verify instance :3570 plus the offset). `env.ts` parses the variable, and the gateway passes it to `buildCtx` (#12); the worker will when it runs streams (#14). It sits on its own compose network, and `docker/browser/entrypoint.sh` refuses its egress to private, loopback (except Docker's DNS and the root-run healthcheck), link-local (cloud metadata), CGNAT and benchmarking addresses. It then drops to `pwuser` with no capabilities, under `no-new-privileges`, with IPv6 off. It reaches the internet, and never Postgres, Redis, the API, the Docker host or the Playwright server on its own loopback. `pull_policy: build` rebuilds the image (from cache) on every `up`, so an edited entrypoint is never stale.
 - **`ctx.fetch` for sessions:** sends the stored cookies, only to URLs on `domains` (anything else throws `not on the session's domains`). It never follows a redirect: a 3xx comes back to the connector. `Set-Cookie` is stripped from the response the connector sees. A transport error (reset, timeout) reaches the connector as its first line only, because Playwright's call log lists the request's `Cookie` header. Any cookies set are merged back into the credential under `SELECT … FOR UPDATE`.
 - **`ctx.browser(fn)`:** one fresh context per call, from the stored state, closed afterwards. `fn` gets a `BrowserPage` with only `goto`, `url`, `click`, `fill`, `text` and `json(urlPrefix, trigger)`; `json` only matches responses on `domains`. Top-level navigations off `domains` are aborted, including a popup's (`target=_blank`, `window.open`). When `fn` returns, the updated state is saved the same way. Calls for one connection run one at a time per process, and a call that runs over 2 minutes (from opening its context) fails and closes its browser, so it can't hold that queue. `BrowserPage` errors are cut to their first line too.
 - **Saving:** a three-way merge (what this call changed, applied to the row as it is now), so concurrent calls keep each other's cookies and an identical change writes once. Cookies and localStorage off `domains` (CDNs, trackers) are never kept.
@@ -15,7 +15,7 @@ The runtime half of [ADR 0005](../../../../docs/adr/0005-browser-sessions.md) (#
 
 Not reachable from HTTP or the web app yet. A connector author gets it through `ctx` in a `session()` connector. Two pieces are missing before a person can use it:
 - the live sign-in that creates the credential (#17)
-- the gateway running actions (#12; actions answer 501 today, see [gateway-actions.md](gateway-actions.md))
+- a session connector's action through the gateway: the gateway runs actions (#12, [gateway-actions.md](gateway-actions.md)), but no session connection exists until #17
 
 Developers get the browser service with `docker compose up -d --wait`, which builds `mindspace-hub-browser:1.65.0` the first time (about two minutes).
 
@@ -49,7 +49,7 @@ docker stop msv-nofw
 ```
 
 **verified-unreachable:**
-- A Bruno action on a session connector that reads through `ctx.fetch` and `ctx.browser`. It needs #12 (the gateway runs actions) and #17 (sign-in creates the credential). Add it to `bruno/gateway/` when both land.
+- A Bruno action on a session connector that reads through `ctx.fetch` and `ctx.browser`. It needs #17 (sign-in creates the credential); the gateway already runs actions (#12). Add it to `bruno/gateway/` when both land.
 - `form` re-sign-in is not built: a dead session always goes to `needs_reconnect`.
 
 ## Gotchas

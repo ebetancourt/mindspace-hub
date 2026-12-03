@@ -103,6 +103,16 @@ export interface BrowserPage {
   json<T = unknown>(urlPrefix: string, trigger: () => Promise<void>): Promise<T>
 }
 
+/** The upstream answered with a non-2xx status. ctx.json throws it; a connector that
+ * reads ctx.fetch itself throws it too, so the gateway can answer in the same status class. */
+export class UpstreamError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 export type Identity = { externalId: string; name: string }
 
 // ---- What a connector exposes ---------------------------------------------

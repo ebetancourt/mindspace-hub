@@ -1,6 +1,6 @@
 // API tokens and the bearer middleware against the real database, as the app
 // role, with Redis for the failed-lookup limit. Connections are seeded as the
-// owner (no route creates them yet). Needs DATABASE_URL, MIGRATION_DATABASE_URL
+// owner, without credentials. Needs DATABASE_URL, MIGRATION_DATABASE_URL
 // and REDIS_URL (docker compose up -d && pnpm db:migrate).
 import { connectors } from '@mindspace-hub/connectors'
 import { createDb, schema } from '@mindspace-hub/db'
@@ -16,6 +16,9 @@ const redisUrl = process.env.REDIS_URL
 const run = `${Date.now()}`
 // Rate-limit windows outlive a run, so each run uses its own IPs.
 const ip = (n: number) => `10.${(Date.now() / 1000) & 255}.${n}.${Math.floor(Math.random() * 250)}`
+
+/** Past auth and the connection lookup: these seeded connections have no credential, so the gateway answers 503 credential_unavailable. */
+const PAST_AUTH = 503
 
 const catalogueScopes = connectors.flatMap((c) => Object.keys(c.scopes)).length
 
@@ -92,7 +95,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('API tokens', { timeout: 60_000 
   test('a valid token reaches the action and records last_used_at', async () => {
     const secret = await secretOf('a', { scopes: ['gmail:read'] })
     const res = await call(secret, gmail(acct.a.gmail))
-    expect(res.statusCode).toBe(501) // past auth; the gateway runs actions in #12
+    expect(res.statusCode).toBe(PAST_AUTH)
     const [row] = await owner.select().from(schema.apiTokens).where(eq(schema.apiTokens.tokenHash, sha256(secret)))
     expect(row!.lastUsedAt).toBeInstanceOf(Date)
   })
@@ -112,7 +115,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('API tokens', { timeout: 60_000 
   test('a revoked token gets 401', async () => {
     const res = await create('a', { name: 'revoke me', scopes: ['gmail:read'] })
     const { token, secret } = res.json()
-    expect((await call(secret, gmail(acct.a.gmail))).statusCode).toBe(501)
+    expect((await call(secret, gmail(acct.a.gmail))).statusCode).toBe(PAST_AUTH)
     expect((await web(acct.a.session, 'DELETE', `/v1/tokens/${token.id}`)).statusCode).toBe(204)
     expect((await call(secret, gmail(acct.a.gmail))).statusCode).toBe(401)
     const [row] = await owner.select().from(schema.apiTokens).where(eq(schema.apiTokens.id, token.id))
@@ -124,7 +127,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('API tokens', { timeout: 60_000 
   test('an expired token gets 401', async () => {
     const res = await create('a', { name: 'short', scopes: ['gmail:read'], expiresAt: new Date(Date.now() + 60_000).toISOString() })
     const { token, secret } = res.json()
-    expect((await call(secret, gmail(acct.a.gmail))).statusCode).toBe(501)
+    expect((await call(secret, gmail(acct.a.gmail))).statusCode).toBe(PAST_AUTH)
     await owner.update(schema.apiTokens).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.apiTokens.id, token.id))
     expect((await call(secret, gmail(acct.a.gmail))).statusCode).toBe(401)
     // An expiry in the past is refused at creation.
@@ -136,12 +139,12 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('API tokens', { timeout: 60_000 
     const res = await call(secret, gmail(acct.a.gmail))
     expect(res.statusCode).toBe(403)
     expect(res.json()).toEqual({ error: 'insufficient_scope' })
-    expect((await call(secret, `/v1/google/${acct.a.gmail}/calendar/events`)).statusCode).toBe(501)
+    expect((await call(secret, `/v1/google/${acct.a.gmail}/calendar/events`)).statusCode).toBe(PAST_AUTH)
   })
 
   test('a connection outside the allowlist gets 404', async () => {
     const secret = await secretOf('a', { scopes: ['gmail:read'], connectionIds: [acct.a.gmail] })
-    expect((await call(secret, gmail(acct.a.gmail))).statusCode).toBe(501)
+    expect((await call(secret, gmail(acct.a.gmail))).statusCode).toBe(PAST_AUTH)
     const res = await call(secret, gmail(acct.a.gmail2))
     expect(res.statusCode).toBe(404)
     expect(res.json()).toEqual({ error: 'not_found' })
@@ -172,7 +175,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('API tokens', { timeout: 60_000 
       const listA = (await web(acct.a.session, 'GET', '/v1/tokens')).json().tokens as { id: string }[]
       expect(listA.map((t) => t.id)).not.toContain(bToken.id)
       expect((await web(acct.a.session, 'DELETE', `/v1/tokens/${bToken.id}`)).statusCode).toBe(404)
-      expect((await call(b.json().secret, gmail(acct.b.gmail))).statusCode).toBe(501) // still live
+      expect((await call(b.json().secret, gmail(acct.b.gmail))).statusCode).toBe(PAST_AUTH) // still live
       const res = await create('a', { name: 'x', scopes: ['gmail:read'], connectionIds: [acct.b.gmail] })
       expect(res.statusCode).toBe(400)
       expect(res.json()).toEqual({ error: 'unknown_connection' })
@@ -199,6 +202,6 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('API tokens', { timeout: 60_000 
     // Even a good token is refused from that IP until the window ends; other IPs are unaffected.
     const secret = await secretOf('a', { scopes: ['gmail:read'] })
     expect((await call(secret, gmail(acct.a.gmail), from)).statusCode).toBe(429)
-    expect((await call(secret, gmail(acct.a.gmail), ip(6))).statusCode).toBe(501)
+    expect((await call(secret, gmail(acct.a.gmail), ip(6))).statusCode).toBe(PAST_AUTH)
   })
 })

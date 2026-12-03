@@ -1,11 +1,11 @@
 meta {
-  name: Karakeep action with a token
+  name: Karakeep: list bookmarks, at the connection's own address
   type: http
-  seq: 12
+  seq: 10
 }
 
 get {
-  url: {{baseUrl}}/v1/karakeep/{{googleConnectionId}}/bookmarks?cursor=x
+  url: {{baseUrl}}/v1/karakeep/{{karakeepConn}}/bookmarks
   body: none
   auth: none
 }
@@ -14,13 +14,9 @@ headers {
   Authorization: Bearer {{token}}
 }
 
-params:query {
-  cursor: x
-}
-
 tests {
-  test("is mounted and authenticated: 404 not_found, as no such connection is in this workspace", function () {
-    expect(res.getStatus()).to.equal(404);
-    expect(res.getBody()).to.eql({ error: "not_found" });
+  test("200 with the upstream's answer", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.eql({ bookmarks: [{ id: 'bm-1', title: "gateway's bookmark" }], nextCursor: null });
   });
 }

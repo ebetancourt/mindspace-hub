@@ -3,9 +3,11 @@ meta {
 }
 
 docs {
-  Connector action routes. 1-3 sign up a fresh account and create a token
-  (Google read scopes, no Todoist) into the `token` var; every request after
-  that sends `Authorization: Bearer {{token}}`, except missing-token. No connection exists on the
-  verify instance, so an authenticated call ends at the connection lookup with
-  404 not_found. The 501 past it is proven by apps/server/src/routes/tokens.test.ts.
+  Connector actions running for real against the fake upstream. 1-3 sign up a
+  fresh account and create a token (Google, Karakeep read scopes, no Todoist)
+  into the `token` var; 4-6 connect Google (OAuth round trip) and Karakeep (API
+  key at the fake upstream's instance address). Every request after that sends
+  `Authorization: Bearer {{token}}` unless it says otherwise. audit-log checks
+  the audit_log rows the folder's calls wrote. Idempotency and confirmation are
+  in gateway-writes (#13).
 }
