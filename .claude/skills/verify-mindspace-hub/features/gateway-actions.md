@@ -98,7 +98,7 @@ Expect 13 tests passed. The 7 in `buildCtx and refresh (database)` (one exchange
 
 Every OAuth and API-key `ctx.fetch` goes through the SSRF guard (`apps/server/src/services/ssrf.ts`; proof `ssrf.test.ts`, see [connect-api-key.md](connect-api-key.md)); the tests allowlist loopback for the fake upstream. A session connector's `ctx.fetch` (#16) does not: it reaches only the connector's own `domains`, and `ctx.browser` is fenced by the browser service's egress rules ([browser-sessions.md](browser-sessions.md)). The gateway passes `BROWSER_WS_URL` to `buildCtx` for `ctx.browser`.
 
-The fake upstream (`fake-upstream.ts`) serves the read actions with canned data, answers `?fail=<status>` (or `q=fail:<status>`) on any API call with that status, and counts Google and Todoist API calls at `GET /calls`.
+The fake upstream (`fake-upstream.ts`) serves the read actions with canned data, answers `?fail=<status>` (or `q=fail:<status>`) on any API call with that status, serves the write actions (see `gateway-writes` below), counts Google and Todoist API calls (identify included, failed calls included) at `GET /calls`, and returns the last request body for a call at `GET /last?call=METHOD /provider/path`.
 
 ## Owner-run live checklist (verified-unreachable here: needs real Google and Todoist accounts)
 
