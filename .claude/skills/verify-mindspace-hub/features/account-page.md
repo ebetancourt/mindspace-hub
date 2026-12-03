@@ -39,10 +39,10 @@ docker compose -p "${MSV_PROJECT:?}" exec -T postgres psql -U mindspace -d minds
   -c "select count(*) from workspaces w where not exists (select 1 from memberships m where m.workspace_id=w.id)"
 ```
 
-Expect 0 and 0. `auth.test.ts` proves the cascade into tenant rows (a connection) under RLS, and that a workspace with another member survives; the verify instance has no way to create either yet (#7, #27).
+Expect 0 and 0. `auth.test.ts` proves the cascade into tenant rows (a connection) under RLS, and that a workspace with another member survives; the verify instance can create connections now, but has no second member yet (#27). Deleting does not revoke upstream OAuth grants (a `ponytail:` in `auth.ts`).
 
 ## Gotchas
 
-- Bruno's cookie jar sends the cookies the server set, whatever the request's `Cookie` header says, so the CSRF header must echo the jar's token. `bruno/me/01` captures it when the server sets one and otherwise keeps the `csrf` var the auth folder captured. Folders run alphabetically, so `me` runs after `auth`.
+- `verify.sh bru` runs with `--disable-cookies`: each request sends only the `Cookie` header it names. `bruno/me/01` sends none, so the server always sets a fresh `msh_csrf`, which it captures.
 - The page has two buttons named "Delete account". With the dialog open, the page behind it is inert, so `click_button("Delete account")` clicks the dialog's (`click_button` skips ignored accessibility nodes).
 - `click_button(name, role="link")` follows a sidebar link.

@@ -11,8 +11,7 @@ get {
 }
 
 script:post-response {
-  // Bruno's cookie jar sends the cookies the server set, so the header must
-  // echo the jar's csrf: the one set now, or the one the auth folder captured.
+  // This request sends no cookie, so the server always sets a fresh csrf.
   const set = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith('msh_csrf='));
   if (set) bru.setVar('csrf', set.split(';')[0].slice('msh_csrf='.length));
 }

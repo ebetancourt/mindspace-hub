@@ -242,7 +242,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('live sign-in', { timeout: 60_00
     expect((await credentialOf(done.connection!.id)).form).toBeUndefined()
   })
 
-  test('without a browser service a session connector is not offered for connecting', async () => {
+  test('without a browser service, connecting a session connector answers not_configured', async () => {
     const { buildApp } = await import('../app.ts')
     const bare = await buildApp({}, { db, redis, secrets, env: { PUBLIC_URL, MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } })
     const res = await bare.inject({

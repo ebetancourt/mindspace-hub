@@ -122,7 +122,7 @@ Each feature's browse recipe is a file, `features/drives/<feature>.py`, which it
 
 Each `up` creates `.verify-evidence/<YYYYmmdd-HHMMSS>-<instance>/`. It is gitignored and **never deleted by `down`**. It holds:
 
-- `api.log`, `worker.log`, `web.log`, `chrome.log`, `fake-upstream.log` and `migrate.log`
+- `api.log`, `worker.log`, `web.log`, `chrome.log`, `fake-upstream.log`, `fake-cookie-site.log`, `signin-browser.log` and `migrate.log`
 - `cli-*.log` and `cli.tsv`
 - `bruno-<path>.json`, `.xml` (JUnit) and `.log`
 - `drive-<feature>.log`, and `storybook.log` if a drive started Storybook
@@ -141,7 +141,7 @@ A proof must meet these standards:
 .claude/skills/verify-mindspace-hub/verify.sh down
 ```
 
-This kills only this instance's tmux session (API, worker, Vite, Chromium and the fake upstream are all inside it) and stops only its browser-use daemon. It runs `docker compose -p mindspace-hub-verify[-<n>] down -v` and removes its `.verify/<instance>/` state, then prints the evidence path it kept. Run it after the last drive, and after every failed iteration before retrying `up`. It never kills by process name, and it never touches the `mindspace-hub` dev project.
+This kills only this instance's tmux session (API, worker, Vite, Chromium, the fake upstream, the fake cookie site and the sign-in browser are all inside it) and stops only its browser-use daemon. It runs `docker compose -p mindspace-hub-verify[-<n>] down -v` and removes its `.verify/<instance>/` state, then prints the evidence path it kept. Run it after the last drive, and after every failed iteration before retrying `up`. It never kills by process name, and it never touches the `mindspace-hub` dev project.
 
 ## CI
 

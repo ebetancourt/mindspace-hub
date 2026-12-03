@@ -19,7 +19,7 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
 - **Page header:**
   - an `h1` reading "Connections"
   - the description "Accounts Mindspace Hub syncs for you. Connect as many accounts of each type as you need."
-  - one **Connect {name}** button per catalogue entry from `GET /v1/connectors`, in registry order: Google, Todoist, Karakeep
+  - one **Connect {name}** button per catalogue entry from `GET /v1/connectors`, in registry order: Google, Todoist, Karakeep, and Test site on the verify instance (`MINDSPACE_TEST_SITE=1`)
 - **Loading:** "Loading connections…" (`role="status"`) until both `GET /v1/connectors` and `GET /v1/connections` answer.
 - **Load error:** if either fails (after react-query's 3 retries, about 7 seconds), a `role="alert"` banner "Connections could not be loaded. Reload the page to try again." and no empty state.
 - **Empty state:** "No connections yet" (`[data-slot=empty-title]`) and "Connect an account to start syncing it."
@@ -29,10 +29,11 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
   - a `role="status"` warning banner per connection that needs reconnecting: "… needs reconnecting" / "Sync is paused until you reconnect."
 - **Rename** opens a dialog "Rename connection" with a **Label** input (`#connection-label`) prefilled with the current label, **Cancel** and **Save**. Saving an empty label clears it.
 - **Disconnect** opens an alert dialog "Disconnect {title} ({account})?" with **Cancel** and **Disconnect**. Only the confirm sends the DELETE (with `Confirm: true`).
-- Connecting (`POST /v1/connections`, the OAuth callback and the API-key dialog) is in [connect-oauth.md](connect-oauth.md) and [connect-api-key.md](connect-api-key.md), each with its own Bruno folder and drive. An OAuth connect that fails to start shows a page banner; API-key errors stay in the dialog.
+- Connecting (`POST /v1/connections`, the OAuth callback, the API-key dialog and the live sign-in) is in [connect-oauth.md](connect-oauth.md), [connect-api-key.md](connect-api-key.md) and [browser-sessions.md](browser-sessions.md), each with its own Bruno folder and drive. A connect started without a dialog that fails shows a page banner; errors from a dialog stay in it. A session connector's 202 replaces this page with the "Sign in to {name}" view until it connects, is cancelled or fails.
 - A rename or disconnect that fails shows a `role="alert"` banner ("The label was not saved. Try again." / "The account was not disconnected. Try again."). The list refetches either way.
 - **Theme** follows the OS: the `.dark` class on `<html>` tracks `prefers-color-scheme`, at load and on every change.
-- **Connect {name}** and **Reconnect {name}** start the OAuth flow for an OAuth connector ([connect-oauth.md](connect-oauth.md)), and open the "Connect {name}" dialog for an API-key connector, starting with the address field when the connector has an instance ([connect-api-key.md](connect-api-key.md)). **Sync now** calls `POST /v1/connections/{id}/sync` and toasts "Sync started. Follow it on the Sync activity page.", or shows the banner "The sync did not start. Try again." ([sync.md](sync.md)).
+- **Connect {name}** and **Reconnect {name}** start the OAuth flow for an OAuth connector ([connect-oauth.md](connect-oauth.md)), and open the "Connect {name}" dialog for an API-key connector, starting with the address field when the connector has an instance ([connect-api-key.md](connect-api-key.md)). A session connector with an instance (Test site) opens the same dialog with only the address, then the live sign-in ([browser-sessions.md](browser-sessions.md)); without an instance it goes straight to the sign-in. **Sync now** calls `POST /v1/connections/{id}/sync` and toasts "Sync started. Follow it on the Sync activity page.", or shows the banner "The sync did not start. Try again." ([sync.md](sync.md)).
+
 
 ## How to get to it (user POV)
 
