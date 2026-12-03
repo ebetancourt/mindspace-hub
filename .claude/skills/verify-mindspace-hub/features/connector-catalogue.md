@@ -7,7 +7,7 @@
 - One entry per connector in `packages/connectors/src/registry.ts`: `id`, `name`, `auth`, `scopes[]` and `surfaces[]`.
 - `auth` is a discriminated union: `{kind:'oauth2'}`, `{kind:'api_key', fields: <JSON Schema>}`, and `{kind:'session', fields?: <JSON Schema>}` (browser sign-in, [ADR 0005](../../../../docs/adr/0005-browser-sessions.md)).
 - `scopes[]` holds `{id, description}`, such as `gmail:read`.
-- `surfaces[]` is a subset of `actions`, `streams`, `proxy` and `mcp`.
+- `surfaces[]` is a subset of `actions`, `streams`, `proxy` and `mcp`. The catalogue doesn't list streams or their scopes: each stream declares one of its connector's scopes (`validateConnector` refuses an undeclared one at boot), and the records API checks it ([sync.md](sync.md)).
 - `instance` (optional): `{label, example, default?}` when the connect form must ask for the service's address ([connect-api-key.md](connect-api-key.md)).
 - `buildApp` runs `validateConnector` on every connector. One failure stops the server from starting, and also stops `pnpm gen` (`openapi.ts` builds the same app).
 
@@ -24,7 +24,7 @@
 `bruno/connectors/list-connectors.bru` pins today's catalogue exactly. It checks:
 - 200 JSON
 - the ids `google`, `todoist` and `karakeep`, in registry order
-- Google and Todoist are `oauth2`; Karakeep is `api_key` with `fields` JSON Schema (`apiKey`: string, title "API key", description "In Karakeep: Settings → API Keys", `maxLength` 512, required); Google has surfaces `["actions", "streams", "proxy"]`, Todoist `["actions", "streams"]` ([sync.md](sync.md)) and Karakeep `["actions"]`
+- Google and Todoist are `oauth2`; Karakeep is `api_key` with `fields` JSON Schema (`apiKey`: string, title "API key", description "In Karakeep: Settings → API Keys", required; the source also sets `maxLength` 512, which Bruno doesn't check); Google has surfaces `["actions", "streams", "proxy"]`, Todoist `["actions", "streams"]` ([sync.md](sync.md)) and Karakeep `["actions"]`
 - Google's eight scopes (`google:proxy` among them), Todoist's three and Karakeep's one, each with a description
 - Karakeep's `instance`: `{label: 'Karakeep address', example: 'https://karakeep.example.com', default: 'https://cloud.karakeep.com'}`; Google has none (Bruno checks it; Todoist has none either)
 

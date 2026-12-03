@@ -16,7 +16,7 @@ headers {
 }
 
 tests {
-  test("49 { error: 'needs_reconnect' }", function () {
+  test("409 { error: 'needs_reconnect' }", function () {
     expect(res.getStatus()).to.equal(409);
     expect(res.getBody()).to.eql({ error: 'needs_reconnect' });
   });
