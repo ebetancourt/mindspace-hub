@@ -132,7 +132,6 @@ export async function runSync(deps: SyncDeps, job: Pick<Job<SyncJob>, 'data'>): 
   return { status: 'ok', records }
 }
 
-/** A job the worker will never run: its workspace doesn't own the connection, or the stream is gone. */
 /** One page in one transaction: its records (deletes as tombstones) and the cursor that follows them. */
 export async function savePage(tx: Tx, { connectionId, workspaceId, stream }: { connectionId: string; workspaceId: string; stream: string }, records: SyncRecord[], cursor: unknown) {
   await lockRecords(tx, connectionId, stream, 'write')
@@ -155,6 +154,7 @@ export async function savePage(tx: Tx, { connectionId, workspaceId, stream }: { 
     .onConflictDoUpdate({ target: [schema.syncState.connectionId, schema.syncState.stream], set: { cursor, updatedAt: new Date() } })
 }
 
+/** A job the worker will never run: its workspace doesn't own the connection. The worker drops its scheduler. */
 export class RefusedJob extends Error {}
 
 /**
