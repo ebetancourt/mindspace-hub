@@ -91,6 +91,7 @@ Expect 21 tests passed, none skipped (the last 6 are the raw proxy's, see [raw-p
 The signed ctx and token refresh have their own unit proofs too:
 
 ```sh
+V=.claude/skills/verify-mindspace-hub/verify.sh
 $V cli ctx pnpm exec vitest run --project unit apps/server/src/services/ctx.test.ts --reporter=verbose
 ```
 
