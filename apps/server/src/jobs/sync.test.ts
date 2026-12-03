@@ -149,6 +149,23 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('sync', () => {
     expect(await owner.select().from(schema.syncRuns).where(eq(schema.syncRuns.workspaceId, attacker.workspaceId))).toEqual([])
   })
 
+  test('an unknown stream fails the job without refusing it, so its scheduler survives an older worker', async () => {
+    const { job } = await connection()
+    const err = await runSync(deps, { data: { ...job.data, stream: 'newer' } }).catch((e) => e)
+    expect(err.message).toBe('synctest has no stream newer')
+    expect(err).not.toBeInstanceOf(RefusedJob)
+  })
+
+  test("an ok run keeps a reconnect reason set while it ran", async () => {
+    const { job } = await connection()
+    run = async () => {
+      await owner.update(schema.connections).set({ status: 'needs_reconnect', lastError: 'Google refused the refresh token.' }).where(eq(schema.connections.id, job.data.connectionId))
+      return { records: [], cursor: null, done: true }
+    }
+    await runSync(deps, job)
+    expect(await conn(job.data.connectionId)).toMatchObject({ status: 'needs_reconnect', lastError: 'Google refused the refresh token.' })
+  })
+
   test('a connection that needs reconnecting is skipped, and a stream already running is not run twice', async () => {
     const paused = await connection('needs_reconnect')
     calls.length = 0

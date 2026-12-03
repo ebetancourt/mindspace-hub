@@ -65,7 +65,8 @@ export async function runSync(deps: SyncDeps, job: Pick<Job<SyncJob>, 'data'>): 
   if (!conn) throw new RefusedJob(`connection ${connectionId} is not in workspace ${workspaceId}`)
   const connector = (deps.find ?? connectorById)(conn.connectorId)
   const stream = connector?.streams?.[streamName]
-  if (!connector || !stream) throw new RefusedJob(`${conn.connectorId} has no stream ${streamName}`)
+  // Not RefusedJob: a worker older than the API may not know a new stream yet, and its scheduler must survive.
+  if (!connector || !stream) throw new Error(`${conn.connectorId} has no stream ${streamName}`)
   // A connection waiting for its owner to reconnect, or paused, isn't called upstream.
   if (conn.status === 'needs_reconnect' || conn.status === 'disabled') return { status: 'skipped', records: 0 }
 
@@ -122,13 +123,20 @@ export async function runSync(deps: SyncDeps, job: Pick<Job<SyncJob>, 'data'>): 
     const now = new Date()
     await tx.update(schema.syncRuns).set({ status: 'ok', finishedAt: now }).where(eq(schema.syncRuns.id, run.id))
     // Health is per connection, runs are per stream: stay failing while another stream's latest run failed.
+    // The row lock orders this against a sibling stream's failure committing at the same moment.
+    await tx.select({ id: schema.connections.id }).from(schema.connections).where(eq(schema.connections.id, connectionId)).for('update')
     const failing = await tx.execute(sql`
       select 1 from (
         select distinct on (stream) status from sync_runs
         where connection_id = ${connectionId} and status <> 'running'
         order by stream, started_at desc
       ) latest where status = 'failed' limit 1`)
-    const healthy = failing.length === 0 && { lastError: null, status: sql`case when ${schema.connections.status} = 'error' then 'active' else ${schema.connections.status} end` }
+    // Only a sync error is cleared: needs_reconnect's reason (set by a refresh) stays.
+    const isError = sql`${schema.connections.status} = 'error'`
+    const healthy = failing.length === 0 && {
+      lastError: sql`case when ${isError} then null else ${schema.connections.lastError} end`,
+      status: sql`case when ${isError} then 'active' else ${schema.connections.status} end`,
+    }
     await tx
       .update(schema.connections)
       .set({ lastSyncAt: now, ...healthy })

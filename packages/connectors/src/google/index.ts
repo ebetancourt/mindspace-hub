@@ -275,6 +275,8 @@ export default defineConnector({
           `${GMAIL}/history?${q}`,
           404, // the history id is too old
         )
+        // ponytail: a restarted full sync can't see what was deleted during the gap, so those records stay live.
+        // Tombstone what the full sync didn't return, if stale records show up.
         if (!page) return { records: [], cursor: null, done: false }
         const deleted = new Set<string>()
         const changed = new Set<string>()
