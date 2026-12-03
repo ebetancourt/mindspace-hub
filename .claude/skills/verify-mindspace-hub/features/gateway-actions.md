@@ -98,7 +98,7 @@ Expect 13 tests passed. The 7 in `buildCtx and refresh (database)` (one exchange
 
 Every OAuth and API-key `ctx.fetch` goes through the SSRF guard (`apps/server/src/services/ssrf.ts`; proof `ssrf.test.ts`, see [connect-api-key.md](connect-api-key.md)); the tests allowlist loopback for the fake upstream. A session connector's `ctx.fetch` (#16) does not: it reaches only the connector's own `domains`, and `ctx.browser` is fenced by the browser service's egress rules ([browser-sessions.md](browser-sessions.md)). The gateway passes `BROWSER_WS_URL` to `buildCtx` for `ctx.browser`.
 
-The fake upstream (`fake-upstream.ts`) serves the read actions with canned data, answers `?fail=<status>` (or `q=fail:<status>`) on any API call with that status, serves the write actions (see `gateway-writes` below), counts Google and Todoist API calls (identify included, failed calls included) at `GET /calls`, and returns the last request body for a call at `GET /last?call=METHOD /provider/path`.
+The fake upstream (`fake-upstream.ts`) serves the read actions with canned data, answers `?fail=<status>` (or `q=fail:<status>`) on any API call with that status, serves the write actions (see `gateway-writes` above), counts Google and Todoist API calls (identify included, failed calls included) at `GET /calls`, and returns the last request body for a call at `GET /last?call=METHOD /provider/path`.
 
 ## Owner-run live checklist (verified-unreachable here: needs real Google and Todoist accounts)
 
@@ -108,7 +108,7 @@ On a dev stack with real OAuth clients (`MINDSPACE_GOOGLE_CLIENT_ID`/`_SECRET`, 
 3. Writes, each with a fresh `Idempotency-Key`, checking the result in the provider's own UI:
    - `POST /gmail/messages/labels` `{id: <a message id from step 2>, addLabelIds: ["STARRED"]}` → starred in Gmail; `POST /gmail/messages/archive` `{id}` → out of the inbox; `POST /gmail/drafts` `{to: ["<you>"], subject: "Café test", body: "Hello"}` → a draft with that subject (accent intact) and body.
    - `POST /calendar/events` with a `start` and `end` an hour apart → on the calendar; `PATCH /calendar/events` `{id, summary: "Renamed"}` → renamed; `DELETE /calendar/events` `{id}` with `Confirm: true` → gone.
-   - `POST /drive/files` `{name: "mshub.txt", content: "hello"}` → a text file with that content; `PATCH /drive/files` `{id, content: "v2"}` → content replaced.
+   - `POST /drive/files` `{name: "mshub.txt", content: "hello"}` → a text file with that content; `PATCH /drive/files` `{id, content: "v2"}` → content replaced. Also: `PATCH` a `.md` file uploaded as `text/markdown` with `{id, content}` and check its type is still `text/markdown`, and `POST` `{name, mimeType: "application/vnd.google-apps.document", content: "hi"}` and check a Google Doc results. If either fails, the media part needs the file's own type or `text/plain`.
    - Todoist: create, update, complete and delete a task, and create, update and delete a project (deletes with `Confirm: true`) → each visible in the Todoist app.
 4. Wait over an hour (or set `credentials.expires_at` in the past) and call Gmail again → **200**, and `credentials.expires_at` moved forward: the refresh worked against Google.
 5. `select action, status from audit_log order by created_at` shows one row per call.
@@ -118,4 +118,6 @@ On a dev stack with real OAuth clients (`MINDSPACE_GOOGLE_CLIENT_ID`/`_SECRET`, 
 - Path parameters inside action paths are not supported. IDs go in the query or the body.
 - `timeMin` must be UTC (`…Z`). An offset such as `+01:00` gets 400, because `z.iso.datetime()` defaults to UTC only. A repeated query key becomes an array and also gets 400.
 - A connection's granted upstream scopes aren't checked before a call: a Google account that granted only some scopes gets the upstream's 403 as **403** `upstream_error`.
+- `updateEvent` can't switch an event between all-day (`date`) and timed (`dateTime`): `events.patch` merges, so the old field stays and Google answers 400.
+- A Todoist connection authorised before #13 lacks `project:delete`, so `deleteProject` gets **403** `upstream_error` until it is reconnected.
 - Disconnecting a connection deletes its `audit_log` rows (the composite foreign key cascades, like every table that hangs off a connection).
