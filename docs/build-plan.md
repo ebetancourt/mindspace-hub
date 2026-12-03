@@ -22,23 +22,19 @@ Every issue lists the issues it is blocked by, using GitHub's issue dependencies
   - #3 ADR 0006: auth library (#29) → #4 Sign-up, sign-in and sessions (#33)
   - #5 Verification skill in CI (#31)
   - `/maintain-verification-skill` vendored into the repo (#34)
+- **Wave 2, connect and tokens:**
+  - #7 Connections API (#37) → #8 OAuth connect (#42) → #10 API-key connect (#43) → #15 Instance URL and SSRF guard (#44)
+  - #9 API tokens and bearer middleware (#39)
+  - #11 Account page (#38) → #35 Auth form errors (#41)
+  - #16 Browser service, cookie-jar fetch and `ctx.browser` (#40)
 
 ## Waves and lanes
 
 A **lane** is a chain of issues delivered as one stack of PRs, where each layer is based on the previous layer's branch. Lanes run in parallel, in separate worktrees with separate verify instances. **Every lane has its own `MSV_OFFSET`**, unique across all waves, because a lane can still be open when the next wave starts. A wave starts when the issues it depends on have **merged**, not just when they are open.
 
-Wave 1 (done) used offsets 10, 20 and 30 for lanes L1 secrets-ctx, L2 auth and L3 verify-ci.
+Done waves used offsets 10, 20 and 30 (Wave 1) and 40, 50, 60 and 70 (Wave 2). L9 keeps 70 for part 2.
 
-### Wave 2: connect and tokens (start now: #4 and #6 have merged)
-
-| Lane | Offset | Stack |
-| --- | --- | --- |
-| L4 connect | 40 | #7 Connections API → #8 OAuth connect → #10 API-key connect → #15 Instance URL and SSRF guard (v0.1, may trail) |
-| L5 tokens | 50 | #9 API tokens and bearer middleware |
-| L6 account | 60 | #11 Account page and remaining primitives |
-| L9 browser (part 1) | 70 | #16 Browser service, cookie-jar fetch and `ctx.browser`. It needs only #6. |
-
-### Wave 3: run actions and sync (after #8 and #9 merge)
+### Wave 3: run actions and sync (start now: #8, #9 and #15 have merged)
 
 | Lane | Offset | Stack |
 | --- | --- | --- |
