@@ -1,13 +1,16 @@
-// A fake OAuth provider standing in for Google and Todoist, so a connect round
-// trip runs with no real account. `verify.sh up` starts it (window fake-oauth)
+// A fake upstream standing in for Google and Todoist (OAuth) and Karakeep (API
+// key), so connect round trips run with no real account. `verify.sh up` starts it (window fake-upstream)
 // and points the connectors at it with MINDSPACE_<ID>_{CLIENT_ID,CLIENT_SECRET,
-// AUTHORIZE_URL,TOKEN_URL,BASE_URL}. apps/server's connect tests import it too.
+// AUTHORIZE_URL,TOKEN_URL,BASE_URL} and MINDSPACE_KARAKEEP_BASE_URL. apps/server's
+// connect tests import it too.
 //   GET  /<provider>/authorize   consent page: an Account field, Allow and Deny
 //   POST /<provider>/token       authorization_code (client secret and PKCE checked) and refresh_token
 //   GET  /google/oauth2/v3/userinfo, GET /todoist/user   identify(), by bearer token
 // Google tokens expire in an hour and come with a refresh token, except for an
 // account whose name starts with "norefresh". Todoist tokens never expire.
 // Client ids are fake-<provider>-client, secrets fake-<provider>-secret.
+//   GET  /karakeep/api/v1/users/me   identify() for an API key: a key "kk-<account>" (anything
+//        after a dot is ignored, so kk-ada.2 is another key for ada) is valid (kk-noid answers 200 with no id); any other is 401.
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -16,7 +19,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 /** A stable upstream account id for an account name. */
 export const fakeAccountId = (account: string) => createHash('sha256').update(account).digest('hex').slice(0, 12)
 
-export function startFakeOAuth(port = 0) {
+export function startFakeUpstream(port = 0) {
   const codes = new Map<string, { account: string; challenge: string | null; redirect: string; client: string }>()
   const tokens = new Map<string, string>() // access token -> account
 
@@ -27,6 +30,12 @@ export function startFakeOAuth(port = 0) {
     const json = (status: number, body: object) => res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body))
     console.log(req.method, url.pathname)
     if (url.pathname === '/health') return json(200, { ok: true })
+    if (provider === 'karakeep' && path === '/api/v1/users/me') {
+      const account = /^Bearer kk-([^.]+)/.exec(req.headers.authorization ?? '')?.[1]
+      if (!account) return res.writeHead(401, { 'content-type': 'text/plain' }).end('Unauthorized')
+      if (account === 'noid') return json(200, { name: 'noid', email: null, localUser: true }) // a 200 with no account id
+      return json(200, { id: fakeAccountId(account), name: account, email: `${account}@karakeep.example`, image: null, localUser: true })
+    }
     if (provider !== 'google' && provider !== 'todoist') return json(404, { error: 'not_found' })
 
     if (req.method === 'GET' && path === '/authorize') {
@@ -94,6 +103,6 @@ export function startFakeOAuth(port = 0) {
 }
 
 if (import.meta.main) {
-  const { url } = await startFakeOAuth(Number(process.argv[2]))
-  console.log(`fake oauth listening on ${url}`)
+  const { url } = await startFakeUpstream(Number(process.argv[2]))
+  console.log(`fake upstream listening on ${url}`)
 }

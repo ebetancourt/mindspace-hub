@@ -3,8 +3,8 @@ meta {
 }
 
 docs {
-  OAuth connect (#8) against the fake provider that verify.sh up starts
-  (fake-oauth.ts; the instance's env points Google and Todoist at it).
+  OAuth connect (#8) against the fake upstream that verify.sh up starts
+  (fake-upstream.ts; the instance's env points Google and Todoist at it).
   Run in order: 01 signs up, 02 and 03 start connects and check the
   authorize URLs, 05 plays the person at the fake consent page and follows
   the provider back into the callback with the session cookie, then checks

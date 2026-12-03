@@ -1,0 +1,27 @@
+meta {
+  name: A key the service rejects
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/connections
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "connectorId": "karakeep", "fields": { "apiKey": "not-a-karakeep-key" } }
+}
+
+tests {
+  test("400 identify_failed", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody()).to.eql({ error: "identify_failed" });
+  });
+}

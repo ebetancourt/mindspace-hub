@@ -21,21 +21,24 @@ tests {
   });
 
   // Pinned on purpose: adding or changing a connector must update this request and features/connector-catalogue.md.
-  test("lists exactly google then todoist", function () {
-    expect(list.map((c) => c.id)).to.eql(["google", "todoist"]);
-    expect(list.map((c) => c.name)).to.eql(["Google", "Todoist"]);
+  test("lists exactly google, todoist then karakeep", function () {
+    expect(list.map((c) => c.id)).to.eql(["google", "todoist", "karakeep"]);
+    expect(list.map((c) => c.name)).to.eql(["Google", "Todoist", "Karakeep"]);
   });
 
-  test("both are OAuth connectors exposing typed actions only", function () {
-    list.forEach((c) => {
-      expect(c.auth).to.eql({ kind: "oauth2" });
-      expect(c.surfaces).to.eql(["actions"]);
-    });
+  test("Google and Todoist are OAuth; Karakeep is an API key with its form's JSON Schema; all expose typed actions only", function () {
+    expect(byId.google.auth).to.eql({ kind: "oauth2" });
+    expect(byId.todoist.auth).to.eql({ kind: "oauth2" });
+    expect(byId.karakeep.auth.kind).to.equal("api_key");
+    expect(byId.karakeep.auth.fields.properties.apiKey).to.include({ type: "string", title: "API key", description: "In Karakeep: Settings → API Keys" });
+    expect(byId.karakeep.auth.fields.required).to.eql(["apiKey"]);
+    list.forEach((c) => expect(c.surfaces).to.eql(["actions"]));
   });
 
   test("declares the expected scopes, each described", function () {
     expect(scopeIds(byId.google)).to.have.members(["gmail:read", "gmail:write", "calendar:read", "calendar:write", "drive:read", "drive:write"]);
     expect(scopeIds(byId.todoist)).to.have.members(["todoist:read", "todoist:write", "todoist:delete"]);
+    expect(scopeIds(byId.karakeep)).to.have.members(["karakeep:read"]);
     list.flatMap((c) => c.scopes).forEach((s) => expect(s.description).to.be.a("string").and.not.empty);
   });
 }
