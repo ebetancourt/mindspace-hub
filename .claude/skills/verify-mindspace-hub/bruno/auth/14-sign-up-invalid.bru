@@ -1,0 +1,27 @@
+meta {
+  name: Sign up with an email the browser accepts but the API refuses
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/sign-up
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "email": "me@localhost", "password": "{{password}}" }
+}
+
+tests {
+  test("400: the web app maps it to a message saying what to fix (#35)", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody().statusCode).to.equal(400);
+  });
+}

@@ -55,7 +55,7 @@ export function SignInPage({ mode, onSubmit, error, pending, googleHref, switchH
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="email">Email</FieldLabel>
-                <Input id="email" name="email" type="email" autoComplete="email" required />
+                <Input id="email" name="email" type="email" autoComplete="email" required maxLength={254} />
               </Field>
               <Field>
                 <FieldLabel htmlFor="password">Password</FieldLabel>
@@ -65,10 +65,11 @@ export function SignInPage({ mode, onSubmit, error, pending, googleHref, switchH
                   type="password"
                   required
                   minLength={8}
+                  maxLength={256}
                   autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
                   aria-describedby={mode === 'sign-up' ? 'password-help' : undefined}
                 />
-                {mode === 'sign-up' && <FieldDescription id="password-help">At least 8 characters.</FieldDescription>}
+                {mode === 'sign-up' && <FieldDescription id="password-help">8 to 256 characters.</FieldDescription>}
               </Field>
               <Button type="submit" disabled={pending}>
                 {t.submit}

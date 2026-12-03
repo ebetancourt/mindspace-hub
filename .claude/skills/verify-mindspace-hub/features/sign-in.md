@@ -8,7 +8,7 @@ A person creates an account with an email and password, or with Google. The acco
   - `POST /v1/auth/sign-up` `{email, password}`:
     - **201** returns `{user, workspace}` and sets the session cookie. The new workspace is named "My workspace".
     - **409** `email_taken`. The email is lowercased first, so a different case is still taken.
-    - **400** for an invalid email or a password outside 8 to 256 characters.
+    - **400** for an invalid email (or one over 254 characters) or a password outside 8 to 256 characters.
   - `POST /v1/auth/sign-in` `{email, password}`: **200** `{user, workspace}` with a new session cookie, or **401** `invalid_credentials`. An unknown email and a wrong password look the same.
   - `POST /v1/auth/sign-out`: **204**. It deletes the session row and clears the cookie.
   - `GET /v1/me`: **200** `{user: {id, email, name}, workspace: {id, name}}`, or **401** `unauthenticated`. A request with an `Authorization` header is never authenticated by the cookie.
@@ -29,8 +29,10 @@ A person creates an account with an email and password, or with Google. The acco
     - "An account with this email already exists. Sign in instead." (409)
     - "Too many attempts. Try again in a minute." (429)
     - "Too many people are signing in right now. Try again in a moment." (503)
+    - "Enter a full email address, like name@example.com, and a password of 8 to 256 characters." (400). The form's `type=email` accepts addresses the API refuses, such as `me@localhost`; the email field has `maxLength=254` and the password field `maxLength=256`, which truncates a longer typed or pasted value (a script-filled one still gets the 400).
     - the Google `?error=` messages, which you can open directly, e.g. `/sign-in?error=email_taken`
-    - anything else, a 400 included, shows "Mindspace Hub could not be reached. Try again." That is a bug (#35): `me@localhost` passes the form's `type=email` check, then the API rejects it.
+    - any other status: "Mindspace Hub couldn't finish that (error <status>). Try again."
+    - no answer at all (a network error), or 502 or 504 from a proxy in front of a stopped API: "Mindspace Hub could not be reached. Try again."
 - **Passwords:** scrypt, stored as `scrypt$131072$8$1$<salt>$<key>`. At most 4 hash at once per process; beyond that the answer is **503**.
 
 ## How to get to it (user POV)
@@ -53,10 +55,11 @@ HTTP: `verify.sh bru auth` runs `bruno/auth/` in order:
 11. `GET /v1/auth/methods` (`google: false`)
 12. `GET /v1/auth/google` without a client (404)
 13. a percent-encoded path (`/%761/…`) without CSRF (403)
+14. sign up with `me@localhost`, which the browser's `type=email` accepts (400)
 
-It should report 13 requests and 15 tests passing.
+It should report 14 requests and 16 tests passing.
 
-Web: the full drive. It signs up through the form, reloads, signs out, sees the wrong-password error, and signs back in.
+Web: the full drive. It submits `me@localhost` on the sign-up form and sees the 400 message, signs up through the form, reloads, signs out, sees the wrong-password error, and signs back in.
 
 ```sh
 .claude/skills/verify-mindspace-hub/verify.sh drive sign-in
