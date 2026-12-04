@@ -2,7 +2,7 @@
 // closure and exposes only a signed fetch, so connectors never see a secret.
 import type { Db } from '@mindspace-hub/db'
 import { schema, withTenant } from '@mindspace-hub/db'
-import type { Connector, Ctx } from '@mindspace-hub/sdk'
+import { type Connector, type Ctx, UpstreamError } from '@mindspace-hub/sdk'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Secrets } from './secrets.ts'
 import { type SessionSecret, sessionCtx, type StorageState, mergeState } from './session.ts'
@@ -191,13 +191,20 @@ function signedCtx(connector: Connector, secret: unknown, conn: ConnectionRef): 
   }
 }
 
-/** ctx.json: fetch, throw on non-2xx, parse. */
+/** ctx.json: fetch, throw on non-2xx, parse. An empty body (a 204) is null; a body that isn't JSON throws. */
 const jsonVia =
   (connector: Connector, fetch: Ctx['fetch']): Ctx['json'] =>
   async <T>(url: string, init?: RequestInit) => {
     const res = await fetch(url, init)
-    if (!res.ok) throw new Error(`${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`)
-    return (await res.json()) as T
+    const said = `${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`
+    if (!res.ok) throw new UpstreamError(res.status, said)
+    const text = await res.text()
+    if (!text) return null as T
+    try {
+      return JSON.parse(text) as T
+    } catch {
+      throw new UpstreamError(res.status, `${said} with a body that is not JSON`)
+    }
   }
 
 /** Relative URLs append to baseUrl (keeping its path). Credentials only travel over https, or plain http to loopback. */

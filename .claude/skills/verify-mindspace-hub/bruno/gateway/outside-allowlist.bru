@@ -1,0 +1,22 @@
+meta {
+  name: A connection outside the token's allowlist
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/gmail/messages
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{narrowToken}}
+}
+
+tests {
+  test("404 not_found, as if it did not exist", function () {
+    expect(res.getStatus()).to.equal(404);
+    expect(res.getBody()).to.eql({ error: "not_found" });
+  });
+}

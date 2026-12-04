@@ -1,0 +1,32 @@
+meta {
+  name: A connection that needs reconnecting
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/gmail/messages
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+script:pre-request {
+  const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+  sql(`update connections set status = 'needs_reconnect', last_error = 'refresh token rejected' where id = '${bru.getVar('googleConn')}'`);
+}
+
+script:post-response {
+  const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+  sql(`update connections set status = 'active', last_error = null where id = '${bru.getVar('googleConn')}'`);
+}
+
+tests {
+  test("409 needs_reconnect, with the reason", function () {
+    expect(res.getStatus()).to.equal(409);
+    expect(res.getBody()).to.eql({ error: 'needs_reconnect', message: 'refresh token rejected' });
+  });
+}

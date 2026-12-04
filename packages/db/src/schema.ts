@@ -218,3 +218,25 @@ export const records = pgTable(
   },
   (t) => [primaryKey({ columns: [t.connectionId, t.stream, t.externalId] }), connectionFk('records', t), tenantPolicy('records')],
 )
+
+// ---- Audit -----------------------------------------------------------------
+
+/** One row per gateway call that reached a connection: who called what, the
+ * outcome and how long it took. Never the input or output. */
+export const auditLog = pgTable(
+  'audit_log',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id').notNull(),
+    connectionId: uuid('connection_id').notNull(),
+    /** The API token that made the call. */
+    tokenId: uuid('token_id').notNull(),
+    /** `<connectorId>.<action>`, e.g. google.listMessages. */
+    action: text().notNull(),
+    /** The HTTP status the caller got. */
+    status: integer().notNull(),
+    latencyMs: integer('latency_ms').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('audit_log_recent').on(t.connectionId, t.createdAt.desc()), connectionFk('audit_log', t), tenantPolicy('audit_log')],
+)

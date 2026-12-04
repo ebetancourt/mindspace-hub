@@ -69,13 +69,21 @@ export const limiter = (redis: Deps['redis']) => async (key: string, max = 10, w
 
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS'])
 
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    /** Bearer-token routes (the gateway): they never read the cookie, so CSRF doesn't apply. */
+    bearerOnly?: boolean
+  }
+}
+
 /** Root-level hook (not encapsulated): every request without an Authorization
  * header gets a csrf cookie, and a state-changing one must echo it in X-CSRF-Token.
- * No path test: the router decodes paths, so `/%761/…` would dodge one. */
+ * No path test: the router decodes paths, so `/%761/…` would dodge one. Routes marked
+ * `bearerOnly` skip it, so a write with no token gets the bearer check's 401. */
 export function csrfProtection(app: App, env: Deps['env']) {
   const c = cookies(env)
   app.addHook('onRequest', async (req, reply) => {
-    if (req.headers.authorization) return
+    if (req.headers.authorization || req.routeOptions.config.bearerOnly) return
     const have = req.cookies[c.csrf]
     if (!have) reply.setCookie(c.csrf, newToken(), { path: '/', sameSite: 'lax', secure: c.secure })
     if (SAFE.has(req.method)) return

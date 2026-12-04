@@ -6,7 +6,7 @@ A signed-in person sees their name, email and workspace name, renames themselves
 
 - **Routes** (in the OpenAPI spec and the generated client, tag `Auth`; cookie session plus the CSRF header, like every state-changing cookie request):
   - `PATCH /v1/me` `{name?, workspaceName?}`: **200** with the new `{user, workspace}`. Both are trimmed and at most 100 characters. An empty `name` clears it (`null`); a blank `workspaceName` is **400**. Only the fields sent change. **401** `unauthenticated` signed out, **403** `csrf` without the header.
-  - `DELETE /v1/me` `{confirm: true}`: **204**, clears the session cookie. Deletes the user (their memberships and sessions cascade) and every workspace no one else belongs to, whose tenant rows (connections, credentials, tokens, sync, records) cascade. A missing or false `confirm` is **400**.
+  - `DELETE /v1/me` `{confirm: true}`: **204**, clears the session cookie. Deletes the user (their memberships and sessions cascade) and every workspace no one else belongs to, whose tenant rows (connections, credentials, tokens, sync, records, audit log) cascade. A missing or false `confirm` is **400**.
   - Any member may rename the workspace: v0 has one owner per workspace, and roles come with #27.
 - **Web** `/account` (the `AccountPage` template inside the AppShell, Account current):
   - the `h1` "Account", a **Profile and workspace** card with Name (`#name`), Email (`#email`, read-only, "You sign in with this email. It can't be changed yet.") and Workspace name (`#workspaceName`, required), and **Save changes**

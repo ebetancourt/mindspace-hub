@@ -15,9 +15,13 @@ const { apiTokens, connections } = schema
 /** What the bearer middleware hands the gateway. */
 export type Bearer = { id: string; workspaceId: string; scopes: string[]; connectionIds: string[] | null }
 
+/** The route's connection, as the gateway needs it. */
+export type GatewayConnection = Pick<typeof connections.$inferSelect, 'id' | 'status' | 'settings' | 'lastError'>
+
 declare module 'fastify' {
   interface FastifyRequest {
     bearer?: Bearer
+    gatewayConnection?: GatewayConnection
   }
 }
 
@@ -63,12 +67,16 @@ export function bearer({ db, redis }: Pick<Deps, 'db' | 'redis'>) {
       const { connectionId } = req.params as { connectionId: string }
       const t = req.bearer!
       const allowed = !t.connectionIds || t.connectionIds.includes(connectionId)
-      const found =
-        allowed &&
-        (await withTenant(db, t.workspaceId, (tx) =>
-          tx.select({ id: connections.id }).from(connections).where(and(eq(connections.id, connectionId), eq(connections.connectorId, connectorId))),
-        )).length > 0
+      const [found] = allowed
+        ? await withTenant(db, t.workspaceId, (tx) =>
+            tx
+              .select({ id: connections.id, status: connections.status, settings: connections.settings, lastError: connections.lastError })
+              .from(connections)
+              .where(and(eq(connections.id, connectionId), eq(connections.connectorId, connectorId))),
+          )
+        : []
       if (!found) return reply.code(404).send({ error: 'not_found' })
+      req.gatewayConnection = found
     },
   }
 }
