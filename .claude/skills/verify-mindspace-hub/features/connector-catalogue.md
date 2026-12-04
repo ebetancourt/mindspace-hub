@@ -23,8 +23,9 @@
 
 `bruno/connectors/list-connectors.bru` pins today's catalogue exactly. It checks:
 - 200 JSON
-- the ids `google`, `todoist` and `karakeep`, in registry order
+- the ids `google`, `todoist`, `karakeep` and `test-site`, in registry order (`test-site` only because the verify instance sets `MINDSPACE_TEST_SITE=1`; production lists the first three)
 - Google and Todoist are `oauth2`; Karakeep is `api_key` with `fields` JSON Schema (`apiKey`: string, title "API key", description "In Karakeep: Settings → API Keys", required; the source also sets `maxLength` 512, which Bruno doesn't check); Google has surfaces `["actions", "streams", "proxy"]`, Todoist `["actions", "streams"]` ([sync.md](sync.md)) and Karakeep `["actions"]`
+- Test site is `session` with `fields` (`email`, `password`), `instance` `{label: 'Site address', example: 'https://site.example'}`, no scopes and no surfaces
 - Google's eight scopes (`google:proxy` among them), Todoist's three and Karakeep's one, each with a description
 - Karakeep's `instance`: `{label: 'Karakeep address', example: 'https://karakeep.example.com', default: 'https://cloud.karakeep.com'}`; Google has none (Bruno checks it; Todoist has none either)
 
@@ -33,5 +34,5 @@ The pinning is deliberate. **Adding or changing a connector fails this request u
 ## Gotchas
 
 - An invalid connector doesn't produce a bad entry: the API fails to boot. Check `api.log` when `up` times out on `/health`.
-- `session` connectors can appear here before a person can connect one: the runtime (#16) exists, but the live sign-in (#17) doesn't yet. See [browser-sessions.md](browser-sessions.md).
+- A `session` connector's `fields` are its optional "Sign in for me" form, not a connect form: the person signs in in the live view ([browser-sessions.md](browser-sessions.md)).
 - A surface is listed when its property is truthy, so `actions: {}` would still advertise `actions`.

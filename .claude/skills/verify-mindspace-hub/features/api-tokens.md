@@ -18,10 +18,11 @@ Apps and agents call Mindspace Hub with a scoped API token. A person creates, li
 - **Web** (`/tokens`, the `ApiTokensPage` template):
   - `h1` "API tokens", the sidebar's API tokens link current. Empty state "No API tokens yet".
   - A table: Name, Scopes, Created, Last used ("Never" until used), Expires ("Never" for none), Status (Active, Revoked, Expired).
-  - **Create token** opens a dialog: Name, one checkbox per scope grouped by connector (from `GET /v1/connectors`), Expires (In 30 days, **In 90 days** (default), In 1 year, Never). Its Create token button stays disabled until a scope is ticked.
+  - **Create token** opens a dialog: Name, one checkbox per scope grouped by connector (from `GET /v1/connectors`; a connector with no scopes, like the verify instance's Test site, shows an empty group), Expires (In 30 days, **In 90 days** (default), In 1 year, Never). Its Create token button stays disabled until a scope is ticked.
   - After creating, the dialog shows the token once in a read-only field (`#token-secret`) with **Copy token** (writes the clipboard, then "Copied.") and **Done**. Closing the dialog forgets it.
   - Each active row has **Revoke token** (accessible name "Revoke token <name>"), which asks in an alert dialog ("Revoke <name>?") before revoking.
-  - The connection allowlist is API-only for now: the page has no picker for it.
+  - The connection allowlist is API-only for now: the page has no picker for it and sends no `connectionIds`.
+  - A failed create shows "Mindspace Hub could not be reached. Try again." (even for a 400); a failed revoke, an `alert` "The token was not revoked. Try again."
 
 ## How to get to it (user POV)
 

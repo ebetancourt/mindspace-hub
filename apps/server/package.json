@@ -16,6 +16,7 @@
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
     "@fastify/swagger": "^9.9.3",
+    "@fastify/websocket": "11.3.8",
     "@mindspace-hub/connectors": "workspace:*",
     "@mindspace-hub/db": "workspace:*",
     "@mindspace-hub/sdk": "workspace:*",

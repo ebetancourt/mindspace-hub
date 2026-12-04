@@ -5,8 +5,9 @@ import { schema, withTenant } from '@mindspace-hub/db'
 import { type Connector, type Ctx, UpstreamError } from '@mindspace-hub/sdk'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Secrets } from './secrets.ts'
-import { type SessionSecret, sessionCtx, type StorageState, mergeState } from './session.ts'
-import { checkUrl, guardedDispatcher } from './ssrf.ts'
+import { type SessionSecret, sessionAuthFor, sessionCtx, type StorageState, mergeState } from './session.ts'
+import { formSignIn } from './sign-in.ts'
+import { checkHost, checkUrl, guardedDispatcher } from './ssrf.ts'
 
 /** What `credentials.ciphertext` decrypts to. OAuth: tokens. API key: the connect form's fields. Session: see session.ts. */
 export type OAuthSecret = { accessToken: string; refreshToken?: string }
@@ -29,10 +30,11 @@ export async function buildCtx(deps: CtxDeps, connector: Connector, connection: 
   return signedCtx(connector, secret, connection)
 }
 
-/** A session ctx, checked live first: a dead session moves the connection to needs_reconnect. */
+/** A session ctx, checked live first. A dead session signs in again with saved form fields if the person kept
+ * them; otherwise the connection moves to needs_reconnect. */
 async function buildSessionCtx({ db, secrets, browserWsUrl }: CtxDeps, connector: Connector, secret: SessionSecret, conn: ConnectionRef): Promise<Ctx> {
-  const auth = connector.auth
-  if (auth.kind !== 'session') throw new Error(`${connector.id}: not a session connector`)
+  if (connector.auth.kind !== 'session') throw new Error(`${connector.id}: not a session connector`)
+  const auth = sessionAuthFor(connector.auth, conn.baseUrl)
   const where = eq(schema.credentials.connectionId, conn.id)
   const save = (before: StorageState, after: StorageState) =>
     withTenant(db, conn.workspaceId, async (tx) => {
@@ -45,26 +47,46 @@ async function buildSessionCtx({ db, secrets, browserWsUrl }: CtxDeps, connector
       if (merged) await tx.update(schema.credentials).set(secrets.encrypt({ ...current, state: merged })).where(where)
       return merged ?? current.state
     })
-  const session = sessionCtx({
-    connectorId: connector.id,
-    connectionId: conn.id,
-    auth,
-    state: secret.state,
-    save,
-    resolve: (url) => resolve(connector, url),
-    browserWsUrl,
-  })
+  const open = (state: StorageState) =>
+    sessionCtx({ connectorId: connector.id, connectionId: conn.id, auth, state, save, resolve: (url) => resolve(connector, url, conn.baseUrl), browserWsUrl, guard: guardFor(connector) })
+  let session = open(secret.state)
   if (!(await session.alive())) {
-    const lastError = 'signed out: sign in again'
-    await withTenant(db, conn.workspaceId, (tx) =>
-      tx
-        .update(schema.connections)
-        .set({ status: 'needs_reconnect', lastError })
-        .where(and(eq(schema.connections.id, conn.id), eq(schema.connections.status, 'active'))),
-    )
-    throw new NeedsReconnect(lastError)
+    const fresh = secret.form && browserWsUrl ? await formSignIn(browserWsUrl, auth, secret.form).catch(() => null) : null
+    if (fresh) session = open(await save(secret.state, fresh))
+    else {
+      const lastError = 'signed out: sign in again'
+      await withTenant(db, conn.workspaceId, (tx) =>
+        tx
+          .update(schema.connections)
+          .set({ status: 'needs_reconnect', lastError })
+          .where(and(eq(schema.connections.id, conn.id), eq(schema.connections.status, 'active'))),
+      )
+      throw new NeedsReconnect(lastError)
+    }
   }
   return { connectionId: conn.id, workspaceId: conn.workspaceId, fetch: session.fetch, json: jsonVia(connector, session.fetch), browser: session.browser }
+}
+
+/** A session on an address the person typed goes through the SSRF guard; declared domains are the connector's own. */
+const guardFor = (connector: Connector) => (connector.instance ? (u: URL) => checkHost(u.hostname) : undefined)
+
+/** For the sign-in: identify() on a just-captured session, before a connection row exists. `state()` is the
+ * session as identify() left it (a site may set cookies on the way). */
+export function sessionCtxFromState(connector: Connector, state: StorageState, baseUrl: string | undefined, browserWsUrl: string) {
+  if (connector.auth.kind !== 'session') throw new Error(`${connector.id}: not a session connector`)
+  let current = state
+  const session = sessionCtx({
+    connectorId: connector.id,
+    connectionId: '',
+    auth: sessionAuthFor(connector.auth, baseUrl),
+    state,
+    save: async (before, after) => (current = mergeState(current, before, after) ?? current),
+    resolve: (url) => resolve(connector, url, baseUrl),
+    browserWsUrl,
+    guard: guardFor(connector),
+  })
+  const ctx: Ctx = { connectionId: '', workspaceId: '', fetch: session.fetch, json: jsonVia(connector, session.fetch), browser: session.browser }
+  return { ctx, state: () => current }
 }
 
 /** For the connect flows: run identify() with a fresh token before a connection row exists. */

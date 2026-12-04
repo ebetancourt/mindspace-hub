@@ -1389,7 +1389,7 @@
         "tags": [
           "Connections"
         ],
-        "description": "OAuth connectors: returns 200 `{authorizeUrl}` to send the person to; the provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`. API-key connectors: send `fields` (the catalogue's JSON Schema); the server checks them, runs identify() and returns 201 `{connection}`.",
+        "description": "OAuth connectors: returns 200 `{authorizeUrl}` to send the person to; the provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`. API-key connectors: send `fields` (the catalogue's JSON Schema); the server checks them, runs identify() and returns 201 `{connection}`. Browser-session connectors: returns 202 `{signIn: {state}}`; the web app opens the WebSocket `/v1/connections/sign-in/{state}` within 10 minutes, from the same session, for the live sign-in view.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1502,6 +1502,34 @@
                   },
                   "required": [
                     "connection"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "signIn": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "state"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "signIn"
                   ],
                   "additionalProperties": false
                 }

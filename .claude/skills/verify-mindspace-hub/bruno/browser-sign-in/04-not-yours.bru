@@ -1,0 +1,40 @@
+meta {
+  name: Only that session may open it
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/connections/sign-in/{{signInState}}
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  // Another person (seeded as the owner role: a second sign-up would spend the collection's sign-up rate
+  // limit) and an unknown state, through axios: each must be refused.
+  const axios = require('axios');
+  const base = bru.getEnvVar('baseUrl');
+  const token = `bruno-signin-other-${Date.now()}`;
+  const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+  sql(`with u as (insert into users (email) values ('${token}@example.com') returning id),
+    w as (insert into workspaces (name) values ('other') returning id),
+    m as (insert into memberships (workspace_id, user_id) select w.id, u.id from w, u)
+    insert into sessions (id_hash, user_id, active_workspace_id, expires_at)
+    select rtrim(translate(encode(sha256(convert_to('${token}', 'UTF8')), 'base64'), '+/', '-_'), '='), u.id, w.id, now() + interval '1 hour' from u, w`);
+  const get = (state, cookie) => axios.get(`${base}/v1/connections/sign-in/${state}`, { headers: cookie ? { Cookie: cookie } : {}, validateStatus: () => true });
+  bru.setVar('otherStatus', (await get(bru.getVar('signInState'), `msh_session=${token}`)).status);
+  bru.setVar('unknownStatus', (await get('not-a-state', `msh_session=${bru.getVar('session')}`)).status);
+}
+
+tests {
+  test("signed out: 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+  test("another person's session: 404, as if there were no such sign-in", function () {
+    expect(bru.getVar('otherStatus')).to.equal(404);
+  });
+  test("an unknown state: 404", function () {
+    expect(bru.getVar('unknownStatus')).to.equal(404);
+  });
+}

@@ -44,8 +44,8 @@ export type ConnectField = {
   name: string
   label: string
   description?: string
-  /** password (default) for secrets; url for an address the person enters. */
-  type?: 'password' | 'url'
+  /** password (default) for secrets; url for an address the person enters; text for the rest, e.g. an email. */
+  type?: 'password' | 'url' | 'text'
   defaultValue?: string
   placeholder?: string
 }

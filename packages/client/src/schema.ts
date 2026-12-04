@@ -189,7 +189,7 @@ export interface paths {
         put?: never;
         /**
          * Connect an account
-         * @description OAuth connectors: returns 200 `{authorizeUrl}` to send the person to; the provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`. API-key connectors: send `fields` (the catalogue's JSON Schema); the server checks them, runs identify() and returns 201 `{connection}`.
+         * @description OAuth connectors: returns 200 `{authorizeUrl}` to send the person to; the provider redirects back to `/v1/oauth/callback`, which stores the connection and redirects to `/?connected=<connectorId>` or `/?connect_error=<reason>`. API-key connectors: send `fields` (the catalogue's JSON Schema); the server checks them, runs identify() and returns 201 `{connection}`. Browser-session connectors: returns 202 `{signIn: {state}}`; the web app opens the WebSocket `/v1/connections/sign-in/{state}` within 10 minutes, from the same session, for the live sign-in view.
          */
         post: operations["connect"];
         delete?: never;
@@ -1297,6 +1297,19 @@ export interface operations {
                             lastError: string | null;
                             /** Format: date-time */
                             createdAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        signIn: {
+                            state: string;
                         };
                     };
                 };

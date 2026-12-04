@@ -1,6 +1,6 @@
 # Connectivity
 
-This page lists every way Mindspace Hub connects: how people, apps and agents reach it, how it signs in to upstream services, and what it can't connect to yet. Statuses are as of 2026-12-02.
+This page lists every way Mindspace Hub connects: how people, apps and agents reach it, how it signs in to upstream services, and what it can't connect to yet. Statuses are as of 2026-12-03.
 
 - **Contract**: declared in `packages/sdk` and checked by `validateConnector`. The runtime is not built yet.
 - **Built**: works today.
@@ -27,7 +27,7 @@ Each connection is one upstream account, and every type supports multiple accoun
 | `oauth2({ authorizeUrl, tokenUrl, scopes })` | Authorization code, PKCE on by default, refresh tokens refreshed under `FOR UPDATE`. One OAuth app per deployment (`MINDSPACE_<ID>_CLIENT_ID/SECRET`). | Google (Gmail, Calendar, Drive), Todoist, Synci, Trakt, YNAB, Microsoft 365, Notion, Slack, Dropbox | Built: connect and reconnect (#8), refresh (#6); used by sync (#14) and, from #12, actions |
 | `oauth2({ discover: 'mcp' })` | MCP authorization: protected-resource and authorization-server discovery, dynamic client registration, PKCE | Remote MCP servers with OAuth, such as Linear's and Notion's | Contract; runtime v0.1 (#22) |
 | `apiKey({ fields, header, format })` | The user fills a form rendered from zod. One header is filled from a template, e.g. `Bearer {key}` or `Token {key}`. | Readwise, Hardcover (GraphQL), Karakeep, YNAB personal tokens, OpenAI-style APIs, MCP servers that take a bearer key | Built (#10): connect form, `identify()`, encrypted fields; first connector Karakeep |
-| `session({ loginUrl, domains, signedIn, form? })` | The user signs in inside Chromium on the server through a live view. Cookies and storage become the encrypted credential, replayed by `ctx.fetch` or used in `ctx.browser`. Optional saved-form re-sign-in. See [ADR 0005](adr/0005-browser-sessions.md). | Sites with only a web sign-in: Booksy-style booking, Every-style paywalled reading, PRONOTE-style school portals (see the instance URL gap) | Contract; `ctx.fetch`, `ctx.browser` and the browser service built (#16); live sign-in planned (#17) |
+| `session({ loginUrl, domains, signedIn, form? })` | The user signs in inside Chromium on the server through a live view. Cookies and storage become the encrypted credential, replayed by `ctx.fetch` or used in `ctx.browser`. Optional saved-form re-sign-in. See [ADR 0005](adr/0005-browser-sessions.md). | Sites with only a web sign-in: Booksy-style booking, Every-style paywalled reading, PRONOTE-style school portals (with an instance address) | Built: `ctx.fetch`, `ctx.browser` and the browser service (#16); live sign-in, "Sign in for me" and re-sign-in with kept fields (#17). First real connector: #19 |
 
 ## 3. What a connector exposes
 
@@ -38,9 +38,9 @@ Each connection is one upstream account, and every type supports multiple accoun
 | `proxy` | Allowlisted raw passthrough | Signed by the server |
 | `mcp` | MCP upstream proxied byte for byte | Credential swapped in by the server |
 
-**Per-connection instance URL** (built, #15): a connector declares `instance: { label, example, default?, path? }`, and the connect form asks for the service's address (self-hosted Karakeep, Home Assistant, Nextcloud, a Jira site). The server takes https only (http just to loopback, which the guard still refuses in production), refuses an address that resolves to a private, loopback, link-local or reserved address, and stores `<address><path>` as the connection's base URL (`connections.settings.baseUrl`). API-key connectors only so far.
+**Per-connection instance URL** (built, #15): a connector declares `instance: { label, example, default?, path? }`, and the connect form asks for the service's address (self-hosted Karakeep, Home Assistant, Nextcloud, a Jira site). The server takes https only (http just to loopback, which the guard still refuses in production), refuses an address that resolves to a private, loopback, link-local or reserved address, and stores `<address><path>` as the connection's base URL (`connections.settings.baseUrl`). API-key and session connectors (#17: the address's host becomes a session domain, and `loginUrl` may be a path on it).
 
-**SSRF guard** (built, #15): every OAuth and API-key `ctx.fetch` resolves its host through a check that refuses private, loopback, link-local (cloud metadata), CGNAT, multicast and reserved ranges, IPv4 and IPv6, and connects to the address it checked, so a second DNS answer can't swap in a private one. Signed requests follow no redirect and time out after 30 seconds unless the connector passes its own signal. A dev or verify instance may allow ranges with `MINDSPACE_SSRF_ALLOW` (CIDRs); production leaves it unset. See `apps/server/src/services/ssrf.ts`. A session connector's `ctx.fetch` (#16) does not go through it: it sends only to the connector's own `domains`, and `ctx.browser` is fenced by the browser service's egress rules ([ADR 0005](adr/0005-browser-sessions.md)). Routing it through the guard too waits for the first session connector with an instance address (#19).
+**SSRF guard** (built, #15): every OAuth and API-key `ctx.fetch` resolves its host through a check that refuses private, loopback, link-local (cloud metadata), CGNAT, multicast and reserved ranges, IPv4 and IPv6, and connects to the address it checked, so a second DNS answer can't swap in a private one. Signed requests follow no redirect and time out after 30 seconds unless the connector passes its own signal. A dev or verify instance may allow ranges with `MINDSPACE_SSRF_ALLOW` (CIDRs); production leaves it unset. See `apps/server/src/services/ssrf.ts`. A session connector's `ctx.fetch` (#16) sends only to the connector's own `domains`; with an instance address it also checks the host through the guard before each request (#17), though Playwright connects itself, so it can't pin the checked address. `ctx.browser` and the live sign-in are fenced by the browser service's egress rules ([ADR 0005](adr/0005-browser-sessions.md)).
 
 Anything that runs over HTTP(S) can be called from `ctx.fetch`: REST, GraphQL, form posts, XML and SOAP, file downloads, and WebDAV, CalDAV and CardDAV methods such as `PROPFIND` and `REPORT`.
 
@@ -50,7 +50,7 @@ Each gap is listed with what it would take. Most are one new strategy in `packag
 
 | Gap | Examples | What it would take |
 | --- | --- | --- |
-| Per-connection instance URL with OAuth or a browser session | Mastodon (an app registered per server), a school's own PRONOTE address | Built for API keys (#15, see section 3). For `session()`, the instance's host becomes a session domain (#19, with the first such connector); for OAuth, per-instance app registration. |
+| Per-connection instance URL with OAuth | Mastodon (an app registered per server) | Built for API keys (#15) and sessions (#17), see section 3. For OAuth, per-instance app registration. |
 | API keys in the query string, several headers, or HTTP Basic | Trello (key and token in the query), Jira Cloud and Twilio (Basic), Zendesk | Extend `apiKey` with `in: 'query'`, a `headers` map, and Basic encoding (#24) |
 | OAuth 2 device flow (RFC 8628) | TVs and CLIs; optional for Trakt | An `oauth2({ device: true })` variant: show the user code and poll (#26) |
 | OAuth 2 client credentials and service accounts | Google service-account JWT, Microsoft app-only, B2B APIs | A strategy that mints tokens from a stored key, with no user redirect (#26) |

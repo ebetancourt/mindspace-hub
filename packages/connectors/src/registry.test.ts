@@ -1,9 +1,10 @@
 import { action, apiKey, defineConnector, session, validateConnector, z } from '@mindspace-hub/sdk'
 import { expect, test } from 'vitest'
 import template from './_template/index.ts'
+import testSite from './test-site/index.ts'
 import { connectors } from './registry.ts'
 
-test.each([...connectors, template].map((c) => [c.id, c] as const))('%s satisfies the connector contract', (_, c) => {
+test.each([...connectors, template, testSite].map((c) => [c.id, c] as const))('%s satisfies the connector contract', (_, c) => {
   expect(validateConnector(c)).toEqual([])
 })
 
@@ -70,7 +71,7 @@ test('session validation keeps sign-in and cookies on the declared domains', () 
   ])
 })
 
-test('instance validation: https samples, a clean path, no static baseUrl, API keys only', () => {
+test('instance validation: https samples, a clean path, no static baseUrl, API keys and sessions only', () => {
   const ok = { ...template, baseUrl: undefined, instance: { label: 'Address', example: 'https://x.example', path: '/api' } }
   expect(validateConnector(ok)).toEqual([])
   const bad = { ...template, instance: { label: ' ', example: 'http://x.example', default: 'https://x.example?q=1', path: 'api/' } }
@@ -81,7 +82,19 @@ test('instance validation: https samples, a clean path, no static baseUrl, API k
     'example: instance.path must start with / and not end with /',
     'example: a connector with an instance takes its base URL from it: drop baseUrl',
   ])
-  expect(validateConnector({ ...salon, baseUrl: undefined, instance: ok.instance })).toEqual(['salon: instance is supported for api_key auth only so far, not session'])
+  // A session on an instance: the instance's host joins domains, and loginUrl and signedIn.url may be paths on it.
+  const onInstance = { ...salon, baseUrl: undefined, instance: ok.instance, auth: { ...salon.auth, domains: [], loginUrl: '/login', signedIn: { url: '/home' } } }
+  expect(validateConnector(onInstance)).toEqual([])
+  expect(validateConnector({ ...onInstance, auth: { ...onInstance.auth, loginUrl: '//evil.example/login', signedIn: { url: 'https://evil.example/' } } })).toEqual([
+    'salon: session loginUrl must be https and on one of its domains, or a path on the instance',
+    'salon: signedIn.url must be on one of the session domains',
+  ])
+  expect(validateConnector({ ...salon, baseUrl: undefined, auth: { ...salon.auth, domains: [], loginUrl: '/login' } })).toEqual([
+    'salon: session auth needs at least one domain',
+    'salon: session loginUrl must be https and on one of its domains',
+  ])
+  const oauthInstance = { ...ok, auth: { kind: 'oauth2' as const, authorizeUrl: 'https://a.example', tokenUrl: 'https://a.example', scopes: [] } }
+  expect(validateConnector(oauthInstance)).toEqual(['example: instance is supported for api_key and session auth only so far, not oauth2'])
   const clash = { ...ok, auth: apiKey({ fields: z.object({ instance: z.string() }), header: 'X', format: '{instance}' }) }
   expect(validateConnector(clash)).toEqual(['example: a field named "instance" would clash with the instance address'])
 })

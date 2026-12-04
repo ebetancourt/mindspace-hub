@@ -1,5 +1,6 @@
 import cookie from '@fastify/cookie'
 import swagger from '@fastify/swagger'
+import websocket from '@fastify/websocket'
 import type { Db } from '@mindspace-hub/db'
 import Fastify, { type FastifyServerOptions } from 'fastify'
 import { jsonSchemaTransform, serializerCompiler, validatorCompiler, type ZodTypeProvider } from 'fastify-type-provider-zod'
@@ -48,6 +49,7 @@ export async function buildApp(opts: FastifyServerOptions, deps: Deps) {
   })
 
   await app.register(cookie)
+  await app.register(websocket, { options: { maxPayload: 64 * 1024 } }) // the live sign-in view (routes/connections.ts)
   csrfProtection(app, deps.env)
 
   await app.register(healthRoutes)

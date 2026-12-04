@@ -14,9 +14,10 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 | Web (Vite) | :5273, proxying `/v1` to :3160 | :5173 |
 | Fake upstream | `fake-upstream.ts` on :7160, standing in for Google and Todoist ([connect-oauth.md](features/connect-oauth.md)), their sync feeds ([sync.md](features/sync.md)) and Karakeep ([connect-api-key.md](features/connect-api-key.md)) | real providers, from `.env` |
 | Browser | headless Chromium (Playwright's build) on CDP :9333, at 1280×900, profile in `.verify/mshub-verify/chrome` | your Chrome is never attached |
-| Browser service (the product's, for browser sessions) | compose service `browser` on :3570 (`BROWSER_WS_URL`), image `mindspace-hub-browser:1.65.0` | `browser` on :3470 |
+| Browser service (the product's, for browser sessions) | compose service `browser` on :3570 (`BROWSER_WS_URL` for `cli`), image `mindspace-hub-browser:1.65.0` | `browser` on :3470 |
+| Fake cookie site and sign-in browser | `fake-cookie-site.ts` on :7460 (the "Test site" connector's site, `MINDSPACE_TEST_SITE=1`), and a host Chromium on :7660 that the **API** signs in with, since the browser service refuses loopback ([browser-sessions.md](features/browser-sessions.md)) | none |
 
-**Parallel instances:** set `MSV_OFFSET=<n>` on *every* `verify.sh` call. It moves all eight ports (API, web, CDP, Postgres, Redis, Storybook, the browser service and the fake upstream) by `n` and names the instance `mshub-verify-<n>` (tmux session, compose project `mindspace-hub-verify-<n>`, browser-use daemon). Give each parallel lane its own offset (10, 20, …; see [docs/delivery.md](../../../docs/delivery.md)). Two instances with the same offset can't run at once: `up` refuses if that tmux session exists.
+**Parallel instances:** set `MSV_OFFSET=<n>` on *every* `verify.sh` call. It moves all ten ports (API, web, CDP, Postgres, Redis, Storybook, the browser service, the fake upstream, the fake cookie site and the sign-in browser) by `n` and names the instance `mshub-verify-<n>` (tmux session, compose project `mindspace-hub-verify-<n>`, browser-use daemon). Give each parallel lane its own offset (10, 20, …; see [docs/delivery.md](../../../docs/delivery.md)). Two instances with the same offset can't run at once: `up` refuses if that tmux session exists.
 
 **Prerequisites:** Docker running, `pnpm install` done, `tmux`, `uv` (for `uvx`), `git`, `curl`, `lsof`, `openssl` and `shasum`, and Playwright's Chromium (`pnpm --filter @mindspace-hub/ui exec playwright install chromium`). The Bruno CLI and browser-use are fetched on demand at pinned versions (`@usebruno/cli@4.4.0`, `browser-use==1.0.9`). Bump them in `verify.sh`. It runs on macOS and Linux; on Linux it starts Chromium with `--no-sandbox`, as Playwright does, because Ubuntu's AppArmor blocks Chromium's sandbox.
 
@@ -26,7 +27,7 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 .claude/skills/verify-mindspace-hub/verify.sh up
 ```
 
-This starts the compose project (Postgres, Redis and the browser service, whose image it builds on first use) and waits until it is healthy, runs `pnpm db:migrate` into the empty database, then opens tmux session `mshub-verify` with windows `api`, `fake-upstream`, `worker`, `web` and `chrome`. It returns when `GET :3160/health`, `GET :5273/`, `GET :9333/json/version` and the fake upstream's `GET :7160/health` all answer. It prints the evidence directory for this run.
+This starts the compose project (Postgres, Redis and the browser service, whose image it builds on first use) and waits until it is healthy, runs `pnpm db:migrate` into the empty database, then opens tmux session `mshub-verify` with windows `api`, `fake-upstream`, `fake-cookie-site`, `signin-browser`, `worker`, `web` and `chrome`. It returns when `GET :3160/health`, `GET :5273/`, `GET :9333/json/version`, the fake upstream's `GET :7160/health` and the fake cookie site's `GET :7460/login` all answer and the sign-in browser holds :7660. It prints the evidence directory for this run.
 
 The API and worker run with plain `node` and do not reload. **After changing app code: `down`, then `up`.** Vite does hot-reload the web app.
 
@@ -36,7 +37,7 @@ The API and worker run with plain `node` and do not reload. **After changing app
 .claude/skills/verify-mindspace-hub/verify.sh doctor     # exit 0 = worth driving
 ```
 
-The doctor is read-only. It checks that the tmux session exists, the Postgres, Redis and browser containers are healthy, the API, web, CDP and fake upstream ports (:3160, :5273, :9333 and :7160 plus the offset) are held by processes inside this instance's tmux panes (not someone else's), `/health` is `{"ok":true}` (and the fake upstream's), the web app serves `<title>Mindspace Hub</title>`, Vite proxies `/v1` to this API, and the worker's window is alive and it logged `worker listening`. It also warns when app code has changed since launch.
+The doctor is read-only. It checks that the tmux session exists, the Postgres, Redis and browser containers are healthy, the API, web, CDP, fake upstream, fake cookie site and sign-in browser ports (:3160, :5273, :9333, :7160, :7460 and :7660 plus the offset) are held by processes inside this instance's tmux panes (not someone else's), `/health` is `{"ok":true}` (and the fake upstream's), the web app serves `<title>Mindspace Hub</title>`, Vite proxies `/v1` to this API, and the worker's window is alive and it logged `worker listening`. It also warns when app code has changed since launch.
 
 Run it before the first drive, after any failed drive, and whenever something looks off. If it fails and you can't see why, `down` and `up` rather than driving a suspect instance.
 
@@ -48,6 +49,7 @@ There are three harnesses, one per surface. Each writes into the run's evidence 
 - `MSV_API`, `MSV_WEB`, `MSV_CDP` and `MSV_UPSTREAM` (the fake upstream)
 - `MSV_PG_PORT`, `MSV_REDIS_PORT` and `MSV_STORYBOOK_PORT`
 - `MSV_BROWSER_WS` (the browser service; `cli` also exports it as `BROWSER_WS_URL`)
+- `MSV_COOKIE_SITE` (the fake cookie site) and `MSV_SIGNIN_BROWSER_WS` (the API's sign-in browser)
 - `MSV_NAME` (the tmux session) and `MSV_PROJECT` (the compose project)
 - `MSV_RUN` (the evidence directory)
 
@@ -120,7 +122,7 @@ Each feature's browse recipe is a file, `features/drives/<feature>.py`, which it
 
 Each `up` creates `.verify-evidence/<YYYYmmdd-HHMMSS>-<instance>/`. It is gitignored and **never deleted by `down`**. It holds:
 
-- `api.log`, `worker.log`, `web.log`, `chrome.log`, `fake-upstream.log` and `migrate.log`
+- `api.log`, `worker.log`, `web.log`, `chrome.log`, `fake-upstream.log`, `fake-cookie-site.log`, `signin-browser.log` and `migrate.log`
 - `cli-*.log` and `cli.tsv`
 - `bruno-<path>.json`, `.xml` (JUnit) and `.log`
 - `drive-<feature>.log`, and `storybook.log` if a drive started Storybook
@@ -139,7 +141,7 @@ A proof must meet these standards:
 .claude/skills/verify-mindspace-hub/verify.sh down
 ```
 
-This kills only this instance's tmux session (API, worker, Vite, Chromium and the fake upstream are all inside it) and stops only its browser-use daemon. It runs `docker compose -p mindspace-hub-verify[-<n>] down -v` and removes its `.verify/<instance>/` state, then prints the evidence path it kept. Run it after the last drive, and after every failed iteration before retrying `up`. It never kills by process name, and it never touches the `mindspace-hub` dev project.
+This kills only this instance's tmux session (API, worker, Vite, Chromium, the fake upstream, the fake cookie site and the sign-in browser are all inside it) and stops only its browser-use daemon. It runs `docker compose -p mindspace-hub-verify[-<n>] down -v` and removes its `.verify/<instance>/` state, then prints the evidence path it kept. Run it after the last drive, and after every failed iteration before retrying `up`. It never kills by process name, and it never touches the `mindspace-hub` dev project.
 
 ## CI
 

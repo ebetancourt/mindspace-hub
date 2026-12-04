@@ -1,0 +1,42 @@
+meta {
+  name: Start a browser sign-in
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/v1/connections
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "connectorId": "test-site", "instance": "{{cookieSite}}" }
+}
+
+script:post-response {
+  bru.setVar('signInState', res.getBody().signIn?.state);
+}
+
+tests {
+  const redis = (...a) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer').replace('-postgres-', '-redis-'), 'redis-cli', ...a]).toString().trim();
+  test("202 with a 256-bit state", function () {
+    expect(res.getStatus()).to.equal(202);
+    expect(res.getBody().signIn.state).to.match(/^[\w-]{43}$/);
+  });
+  test("the state waits in Redis for 10 minutes, for this person and workspace, with the site's address", function () {
+    const key = `signin:${res.getBody().signIn.state}`;
+    expect(Number(redis('ttl', key))).to.be.within(590, 600);
+    const pending = JSON.parse(redis('get', key));
+    expect(pending).to.include({ workspaceId: bru.getVar('workspaceId'), connectorId: 'test-site', baseUrl: bru.getEnvVar('cookieSite') });
+  });
+  test("nothing stored yet", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-tAc', q]).toString().trim();
+    expect(sql(`select count(*) from connections where workspace_id = '${bru.getVar('workspaceId')}'`)).to.equal('0');
+  });
+}
