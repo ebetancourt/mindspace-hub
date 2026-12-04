@@ -12,6 +12,17 @@ test('connector ids are unique', () => {
   expect(new Set(ids).size).toBe(ids.length)
 })
 
+test('writes use write or delete scopes, and a DELETE a delete scope with confirm', () => {
+  const run = template.actions.listThings.run
+  const scopes = { 'example:read': 'r', 'example:write': 'w', 'example:delete': 'd' }
+  const bad = { ...template, scopes, actions: { a: { method: 'POST' as const, path: '/a', scope: 'example:read', run }, b: { method: 'DELETE' as const, path: '/b', scope: 'example:write', run } } }
+  expect(validateConnector(bad)).toEqual([
+    'example: action a is a write and must use a write or delete scope',
+    'example: action b is a DELETE and must set confirm: true',
+    'example: action b is a DELETE and must use a delete scope',
+  ])
+})
+
 test('validation catches an undeclared scope', () => {
   const bad = { ...template, actions: { x: { ...template.actions.listThings, scope: 'example:write' } } }
   expect(validateConnector(bad)).toEqual(['example: action x uses undeclared scope "example:write"'])

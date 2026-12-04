@@ -23,7 +23,7 @@ tests {
   test("200; scopes joined with commas; no PKCE (pkce: false)", function () {
     expect(res.getStatus()).to.equal(200);
     const q = new URL(res.getBody().authorizeUrl).searchParams;
-    expect(q.get('scope')).to.equal('data:read_write,data:delete');
+    expect(q.get('scope')).to.equal('data:read_write,data:delete,project:delete');
     expect(q.get('code_challenge')).to.equal(null);
     expect(q.get('state')).to.match(/^[\w-]{43}$/);
   });

@@ -1,0 +1,33 @@
+meta {
+  name: Calendar: delete without Confirm
+  type: http
+  seq: 13
+}
+
+delete {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/calendar/events
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  { "id": "{{eventId}}" }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+tests {
+  test("400 confirmation_required, and the upstream is not called", async function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody().error).to.equal('confirmation_required');
+    const calls = (await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data;
+    expect(calls[`DELETE /google/calendar/v3/calendars/primary/events/${bru.getVar('eventId')}`]).to.equal(undefined);
+  });
+}

@@ -69,7 +69,7 @@ Google's review process, not the code, sets the date of a public launch. `gmail.
 | Gmail | `gmail.modify` (read, label, archive, drafts) | Restricted: verification plus an annual CASA assessment |
 | Calendar | `calendar` | Sensitive: verification with a verified domain, privacy policy, scope justification and demo video |
 | Drive | `drive`, full read-write, needed to read existing documents such as meeting notes | Restricted: covered by the same CASA assessment as Gmail |
-| Todoist | `data:read_write`, `data:delete` | Registered app in the Todoist App Management Console; no review gate. Confirm current token-expiry behaviour. |
+| Todoist | `data:read_write`, `data:delete`, `project:delete` | Registered app in the Todoist App Management Console; no review gate. Confirm current token-expiry behaviour. |
 
 Mindspace Hub's OAuth clients must be its own, never shared with another deployment, so neither can revoke the other's tokens.
 

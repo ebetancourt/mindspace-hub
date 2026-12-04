@@ -1,0 +1,31 @@
+meta {
+  name: Calendar: change an event
+  type: http
+  seq: 12
+}
+
+patch {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/calendar/events
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  { "id": "{{eventId}}", "summary": "Retro" }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+tests {
+  test("200 with the upstream's answer", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.include({ id: bru.getVar('eventId'), summary: 'Retro' });
+  });
+}

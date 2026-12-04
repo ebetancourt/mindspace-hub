@@ -1,0 +1,31 @@
+meta {
+  name: Drive: rename a file
+  type: http
+  seq: 16
+}
+
+patch {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/drive/files
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  { "id": "{{fileId}}", "name": "renamed.txt" }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+tests {
+  test("200 with the upstream's answer", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.include({ id: bru.getVar('fileId'), name: 'renamed.txt' });
+  });
+}

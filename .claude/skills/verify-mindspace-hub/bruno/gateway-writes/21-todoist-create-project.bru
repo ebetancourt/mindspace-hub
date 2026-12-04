@@ -1,0 +1,32 @@
+meta {
+  name: Todoist: create a project
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/projects
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  { "name": "Shopping" }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+tests {
+  test("200 with the upstream's answer", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.include({ name: 'Shopping' });
+    bru.setVar('projectId', res.getBody().id);
+  });
+}

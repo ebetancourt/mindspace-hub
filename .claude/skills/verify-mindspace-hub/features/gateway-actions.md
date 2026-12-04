@@ -4,8 +4,34 @@ Every connector action is mounted as a typed REST route, `{METHOD} /v1/{connecto
 
 ## Sub-features
 
-- Google: `GET /gmail/messages` (`q`, `pageToken`), `GET /calendar/events` (`timeMin`, `pageToken`) and `GET /drive/files` (`q`, `pageToken`). Every Google URL is relative to `https://www.googleapis.com`, so `MINDSPACE_GOOGLE_BASE_URL` points them all at the fake upstream.
-- Todoist: `GET /tasks` (`project_id`, `cursor`).
+- **Google** (every URL is relative to `https://www.googleapis.com`, so `MINDSPACE_GOOGLE_BASE_URL` points them all at the fake upstream; each action cites its reference page in `packages/connectors/src/google/index.ts`):
+
+  | Action | Route | Scope | Upstream |
+  | --- | --- | --- | --- |
+  | `listMessages` | `GET /gmail/messages` (`q`, `pageToken`) | `gmail:read` | `GET /gmail/v1/users/me/messages` |
+  | `labelMessage` | `POST /gmail/messages/labels` `{id, addLabelIds?, removeLabelIds?}` | `gmail:write` | `POST …/messages/{id}/modify` |
+  | `archiveMessage` | `POST /gmail/messages/archive` `{id}` | `gmail:write` | `modify` removing `INBOX` |
+  | `createDraft` | `POST /gmail/drafts` `{to[], cc?[], subject, body, threadId?}` | `gmail:write` | `POST …/drafts`, `message.raw` = base64url RFC 2822, plain text UTF-8 |
+  | `listEvents` | `GET /calendar/events` (`timeMin`, `pageToken`) | `calendar:read` | primary calendar |
+  | `createEvent` | `POST /calendar/events` `{summary?, description?, location?, start, end, attendees?}` | `calendar:write` | `events.insert` |
+  | `updateEvent` | `PATCH /calendar/events` `{id, …}` | `calendar:write` | `events.patch` |
+  | `deleteEvent` | `DELETE /calendar/events` `{id}`, **confirm** | `calendar:delete` | `events.delete` |
+  | `listFiles` | `GET /drive/files` (`q`, `pageToken`) | `drive:read` | `files.list` |
+  | `createFile` | `POST /drive/files` `{name, mimeType?, parents?, content?}` | `drive:write` | `files.create`; with `content`, a multipart upload to `/upload/drive/v3/files` |
+  | `updateFile` | `PATCH /drive/files` `{id, name?, mimeType?, content?}` | `drive:write` | `files.update` (PATCH), multipart with `content` |
+- **Todoist** (API v1, `https://api.todoist.com/api/v1`; doc links in `packages/connectors/src/todoist/index.ts`):
+
+  | Action | Route | Scope | Upstream |
+  | --- | --- | --- | --- |
+  | `listTasks` | `GET /tasks` (`project_id`, `cursor`) | `todoist:read` | `GET /tasks` (`results`, `next_cursor`) |
+  | `createTask` | `POST /tasks` `{content, project_id?, description?, labels?, priority?, due_string?, due_date?}` | `todoist:write` | `POST /tasks` |
+  | `updateTask` | `PATCH /tasks` `{id, …}` | `todoist:write` | `POST /tasks/{id}` |
+  | `completeTask` | `POST /tasks/complete` `{id}` | `todoist:write` | `POST /tasks/{id}/close` (204) |
+  | `deleteTask` | `DELETE /tasks` `{id}`, **confirm** | `todoist:delete` | `DELETE /tasks/{id}` (204) |
+  | `createProject` | `POST /projects` `{name, parent_id?, color?, is_favorite?}` | `todoist:write` | `POST /projects` |
+  | `updateProject` | `PATCH /projects` `{id, …}` | `todoist:write` | `POST /projects/{id}` |
+  | `deleteProject` | `DELETE /projects` `{id}`, **confirm** | `todoist:delete` | `DELETE /projects/{id}` (204) |
+- Every Google and Todoist action declares an `output` schema (loose: the upstream's other fields pass through), so the generated client types the responses. Write inputs take ids in the body; ids must be `[A-Za-z0-9_-]`, so one can't steer the call to another upstream endpoint. A delete answers `{id, deleted: true}` and `completeTask` `{id, completed: true}`. `validateConnector` requires a write or delete scope on every non-GET action, and a delete scope plus `confirm` on every DELETE.
 - Karakeep: `GET /bookmarks` (`cursor`), at the connection's own address (`connections.settings.baseUrl`, passed to `buildCtx`).
 - `connectionId` must be a UUID (400 otherwise). Validation errors use the envelope, `{error: 'invalid_request', message}`, and anything unexpected is **500** `internal` without its message. Unknown connectors and paths return 404, and so does `HEAD` (no HEAD routes: one would run the action).
 - **Bearer auth (#9)** runs first, before validation: no token, a malformed, unknown, revoked or expired one gets **401** `unauthenticated` with `WWW-Authenticate: Bearer`; a token without the action's scope gets **403** `insufficient_scope`. After validation, the connection must be in the token's allowlist, in its workspace (RLS) and of this connector, or the answer is **404** `not_found`. Failed lookups are limited to 10 a minute per IP (**429**). See [api-tokens.md](api-tokens.md).
@@ -38,7 +64,23 @@ The folder is self-contained. `01`–`03` sign up a fresh account and create a t
 - `needs-reconnect`: sets the Google connection to `needs_reconnect` with psql, expects **409** with the reason, then restores it
 - `audit-log`: one more call, then checks the side effect in `audit_log`: one row per call that reached a connection, in order, with one token id and no payload columns
 
-It should report 21 requests and 22 tests passing. Idempotency and confirmation need write actions, which arrive in #13; until then `gateway.test.ts` proves them against a test-only connector:
+It should report 21 requests and 22 tests passing.
+
+The write actions (#13) have their own folder:
+
+```sh
+$V bru gateway-writes
+```
+
+`01`–`03` sign up and create a token with every write and delete scope; `04`–`07` connect Google and Todoist through the OAuth round trip at the fake upstream. Then one request per write action (`08`–`23`), each with a fresh `Idempotency-Key`, expecting **200** with the fake's documented-shape answer. `10-gmail-draft` decodes the `message.raw` the fake received (`GET /last`) and checks the To, Subject and body; `15-drive-create` checks the multipart upload. `13-calendar-delete-unconfirmed` expects **400** `confirmation_required` and no upstream `DELETE` (`GET /calls`). `24` expects **400** `idempotency_key_required`, `25-replay` resends `17`'s key and body and expects the same task, `Idempotent-Replayed: true` and no new upstream `POST /tasks`, `26` reuses the key with another body for **422**, and `27-audit-log` checks every write's `audit_log` row in order (refusals and the replay included). It should report 27 requests and 30 tests passing.
+
+The connectors' contract tests (`packages/connectors/src/{google,todoist}/index.test.ts`) run each action against a recording `ctx` with responses shaped like the providers' reference examples, checking the exact request (method, URL, body; the RFC 2822 draft and the multipart upload byte for byte) and that the output schema accepts the response:
+
+```sh
+$V cli contracts pnpm exec vitest run --project unit packages/connectors --reporter=verbose
+```
+
+`gateway.test.ts` proves the gateway's side against a test-only connector:
 
 ```sh
 $V cli gateway pnpm exec vitest run --project unit apps/server/src/routes/gateway.test.ts --reporter=verbose
@@ -56,19 +98,26 @@ Expect 13 tests passed. The 7 in `buildCtx and refresh (database)` (one exchange
 
 Every OAuth and API-key `ctx.fetch` goes through the SSRF guard (`apps/server/src/services/ssrf.ts`; proof `ssrf.test.ts`, see [connect-api-key.md](connect-api-key.md)); the tests allowlist loopback for the fake upstream. A session connector's `ctx.fetch` (#16) does not: it reaches only the connector's own `domains`, and `ctx.browser` is fenced by the browser service's egress rules ([browser-sessions.md](browser-sessions.md)). The gateway passes `BROWSER_WS_URL` to `buildCtx` for `ctx.browser`.
 
-The fake upstream (`fake-upstream.ts`) serves the read actions with canned data, answers `?fail=<status>` (or `q=fail:<status>`) on any API call with that status, and counts Google and Todoist API calls at `GET /calls`.
+The fake upstream (`fake-upstream.ts`) serves the read actions with canned data, answers `?fail=<status>` (or `q=fail:<status>`) on any API call with that status, serves the write actions (see `gateway-writes` above), counts Google and Todoist API calls (identify included, failed calls included) at `GET /calls`, and returns the last request body for a call at `GET /last?call=METHOD /provider/path`.
 
 ## Owner-run live checklist (verified-unreachable here: needs real Google and Todoist accounts)
 
 On a dev stack with real OAuth clients (`MINDSPACE_GOOGLE_CLIENT_ID`/`_SECRET`, `MINDSPACE_TODOIST_CLIENT_ID`/`_SECRET`, and no `_BASE_URL` overrides):
-1. Connect a Google test account and a Todoist test account on Connections, and make a token with `gmail:read`, `calendar:read`, `drive:read` and `todoist:read` on API tokens.
+1. Connect a Google test account and a Todoist test account on Connections, and make a token with every Google and Todoist scope on API tokens.
 2. `GET /v1/google/<id>/gmail/messages`, `/calendar/events` and `/drive/files`, and `GET /v1/todoist/<id>/tasks` with `Authorization: Bearer <token>` → **200** each. This also proves `www.googleapis.com/gmail/v1` serves Gmail.
-3. Wait over an hour (or set `credentials.expires_at` in the past) and call Gmail again → **200**, and `credentials.expires_at` moved forward: the refresh worked against Google.
-4. `select action, status from audit_log order by created_at` shows one row per call.
+3. Writes, each with a fresh `Idempotency-Key`, checking the result in the provider's own UI:
+   - `POST /gmail/messages/labels` `{id: <a message id from step 2>, addLabelIds: ["STARRED"]}` → starred in Gmail; `POST /gmail/messages/archive` `{id}` → out of the inbox; `POST /gmail/drafts` `{to: ["<you>"], subject: "Café test", body: "Hello"}` → a draft with that subject (accent intact) and body.
+   - `POST /calendar/events` with a `start` and `end` an hour apart → on the calendar; `PATCH /calendar/events` `{id, summary: "Renamed"}` → renamed; `DELETE /calendar/events` `{id}` with `Confirm: true` → gone.
+   - `POST /drive/files` `{name: "mshub.txt", content: "hello"}` → a text file with that content; `PATCH /drive/files` `{id, content: "v2"}` → content replaced. Also: `PATCH` a `.md` file uploaded as `text/markdown` with `{id, content}` and check its type is still `text/markdown`, and `POST` `{name, mimeType: "application/vnd.google-apps.document", content: "hi"}` and check a Google Doc results. If either fails, the media part needs the file's own type or `text/plain`.
+   - Todoist: create, update, complete and delete a task, and create, update and delete a project (deletes with `Confirm: true`) → each visible in the Todoist app.
+4. Wait over an hour (or set `credentials.expires_at` in the past) and call Gmail again → **200**, and `credentials.expires_at` moved forward: the refresh worked against Google.
+5. `select action, status from audit_log order by created_at` shows one row per call.
 
 ## Gotchas
 
 - Path parameters inside action paths are not supported. IDs go in the query or the body.
 - `timeMin` must be UTC (`…Z`). An offset such as `+01:00` gets 400, because `z.iso.datetime()` defaults to UTC only. A repeated query key becomes an array and also gets 400.
 - A connection's granted upstream scopes aren't checked before a call: a Google account that granted only some scopes gets the upstream's 403 as **403** `upstream_error`.
+- `updateEvent` can't switch an event between all-day (`date`) and timed (`dateTime`): `events.patch` merges, so the old field stays and Google answers 400.
+- A Todoist connection authorised before #13 lacks `project:delete`, so `deleteProject` gets **403** `upstream_error` until it is reconnected.
 - Disconnecting a connection deletes its `audit_log` rows (the composite foreign key cascades, like every table that hangs off a connection).

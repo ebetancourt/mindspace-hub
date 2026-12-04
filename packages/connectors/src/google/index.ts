@@ -1,5 +1,75 @@
 import { action, defineConnector, oauth2, z } from '@mindspace-hub/sdk'
 
+// IDs go into upstream paths, so only URL-safe characters: an id like "../x" must not reach another endpoint.
+const Id = z.string().regex(/^[\w-]{1,256}$/, 'letters, digits, _ and - only')
+/** A header value: no line breaks, so it can't add headers. */
+const HeaderText = z.string().max(998).regex(/^[^\r\n]*$/, 'no line breaks')
+
+const MessageRef = () => z.looseObject({ id: z.string(), threadId: z.string().optional() })
+const Message = () => z.looseObject({ id: z.string(), threadId: z.string().optional(), labelIds: z.array(z.string()).optional() })
+/** Exactly one of dateTime (timed) or date (all-day). */
+const EventTime = z
+  .object({ dateTime: z.iso.datetime({ offset: true }).optional(), date: z.iso.date().optional(), timeZone: z.string().optional() })
+  .refine((t) => (t.dateTime === undefined) !== (t.date === undefined), 'set exactly one of dateTime or date')
+/** A media type such as text/markdown: it goes into a multipart part header. */
+const MimeType = z.string().max(255).regex(/^[\w.+-]+\/[\w.+-]+$/, 'a media type like text/plain')
+const eventFields = {
+  summary: z.string().max(1024).optional(),
+  description: z.string().max(8192).optional(),
+  location: z.string().max(1024).optional(),
+  attendees: z.array(z.object({ email: z.email() })).max(100).optional(),
+}
+const Event = () =>
+  z.looseObject({
+    id: z.string(),
+    status: z.string().optional(),
+    summary: z.string().optional(),
+    htmlLink: z.string().optional(),
+    start: z.looseObject({}).optional(),
+    end: z.looseObject({}).optional(),
+  })
+const File = () => z.looseObject({ id: z.string(), name: z.string().optional(), mimeType: z.string().optional() })
+const Deleted = z.object({ id: z.string(), deleted: z.literal(true) })
+
+const clean = (o: Record<string, string | undefined>) =>
+  Object.fromEntries(Object.entries(o).filter((e): e is [string, string] => e[1] !== undefined))
+
+const post = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+
+/** RFC 2822, plain text, UTF-8. Non-ASCII subjects use RFC 2047 encoded words. */
+export function rfc2822(m: { to: string[]; cc?: string[]; subject: string; body: string }): string {
+  const subject = /^[\x20-\x7e]*$/.test(m.subject) ? m.subject : `=?UTF-8?B?${Buffer.from(m.subject).toString('base64')}?=`
+  const lines = [
+    `To: ${m.to.join(', ')}`,
+    ...(m.cc?.length ? [`Cc: ${m.cc.join(', ')}`] : []),
+    `Subject: ${subject}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    ...(Buffer.from(m.body).toString('base64').match(/.{1,76}/g) ?? []),
+  ]
+  return Buffer.from(lines.join('\r\n')).toString('base64url')
+}
+
+/** Drive's multipart upload: a JSON metadata part, then the media part. */
+function multipart(meta: { mimeType?: string }, content: string): RequestInit {
+  const boundary = `mshub-${crypto.randomUUID()}`
+  const body = [
+    `--${boundary}`,
+    'Content-Type: application/json; charset=UTF-8',
+    '',
+    JSON.stringify(meta),
+    `--${boundary}`,
+    `Content-Type: ${meta.mimeType ?? 'text/plain'}; charset=UTF-8`,
+    '',
+    content,
+    `--${boundary}--`,
+    '',
+  ].join('\r\n')
+  return { method: 'POST', headers: { 'content-type': `multipart/related; boundary=${boundary}` }, body }
+}
+
 // One Google connection = one Google account, covering Gmail, Calendar and Drive.
 // gmail.modify and drive are restricted scopes: see docs/scope-v0.md (Provider constraints).
 export default defineConnector({
@@ -33,38 +103,148 @@ export default defineConnector({
     'gmail:write': 'Label, archive and draft Gmail messages',
     'calendar:read': 'Read Calendar events',
     'calendar:write': 'Create and change Calendar events',
+    'calendar:delete': 'Delete Calendar events',
     'drive:read': 'Read Drive files',
     'drive:write': 'Create and change Drive files',
   },
   actions: {
+    // ---- Gmail: https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list
     listMessages: action({
       method: 'GET',
       path: '/gmail/messages',
       scope: 'gmail:read',
       summary: 'Search Gmail messages',
       input: z.object({ q: z.string().optional(), pageToken: z.string().optional() }),
-      run: (ctx, input) =>
-        ctx.json(`/gmail/v1/users/me/messages?${new URLSearchParams(clean(input))}`),
+      output: z.looseObject({ messages: z.array(MessageRef()).optional(), nextPageToken: z.string().optional(), resultSizeEstimate: z.number().optional() }),
+      run: (ctx, input) => ctx.json(`/gmail/v1/users/me/messages?${new URLSearchParams(clean(input))}`),
     }),
+    // https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/modify
+    labelMessage: action({
+      method: 'POST',
+      path: '/gmail/messages/labels',
+      scope: 'gmail:write',
+      summary: 'Add or remove labels on a message',
+      input: z
+        .object({ id: Id, addLabelIds: z.array(z.string()).max(100).optional(), removeLabelIds: z.array(z.string()).max(100).optional() })
+        .refine((l) => l.addLabelIds?.length || l.removeLabelIds?.length, 'add or remove at least one label'),
+      output: Message(),
+      run: (ctx, { id, ...labels }) => ctx.json(`/gmail/v1/users/me/messages/${id}/modify`, post(labels)),
+    }),
+    // Archiving is removing the INBOX label (users.messages.modify).
+    archiveMessage: action({
+      method: 'POST',
+      path: '/gmail/messages/archive',
+      scope: 'gmail:write',
+      summary: 'Archive a message (remove it from the inbox)',
+      input: z.object({ id: Id }),
+      output: Message(),
+      run: (ctx, { id }) => ctx.json(`/gmail/v1/users/me/messages/${id}/modify`, post({ removeLabelIds: ['INBOX'] })),
+    }),
+    // https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.drafts/create
+    // message.raw is the whole RFC 2822 message, base64url-encoded.
+    createDraft: action({
+      method: 'POST',
+      path: '/gmail/drafts',
+      scope: 'gmail:write',
+      summary: 'Create a draft (plain text)',
+      input: z.object({
+        to: z.array(z.email()).min(1).max(100),
+        cc: z.array(z.email()).max(100).optional(),
+        subject: HeaderText,
+        body: z.string().max(1_000_000),
+        /** Reply in this thread. */
+        threadId: Id.optional(),
+      }),
+      output: z.looseObject({ id: z.string(), message: MessageRef() }),
+      run: (ctx, { threadId, ...m }) => ctx.json('/gmail/v1/users/me/drafts', post({ message: { raw: rfc2822(m), ...(threadId && { threadId }) } })),
+    }),
+
+    // ---- Calendar (primary calendar): https://developers.google.com/workspace/calendar/api/v3/reference/events/list
     listEvents: action({
       method: 'GET',
       path: '/calendar/events',
       scope: 'calendar:read',
       summary: 'List events on the primary calendar',
       input: z.object({ timeMin: z.iso.datetime().optional(), pageToken: z.string().optional() }),
-      run: (ctx, input) =>
-        ctx.json(`/calendar/v3/calendars/primary/events?${new URLSearchParams(clean(input))}`),
+      output: z.looseObject({ items: z.array(Event()), nextPageToken: z.string().optional(), nextSyncToken: z.string().optional() }),
+      run: (ctx, input) => ctx.json(`/calendar/v3/calendars/primary/events?${new URLSearchParams(clean(input))}`),
     }),
+    // https://developers.google.com/workspace/calendar/api/v3/reference/events/insert
+    createEvent: action({
+      method: 'POST',
+      path: '/calendar/events',
+      scope: 'calendar:write',
+      summary: 'Create an event on the primary calendar',
+      input: z.object({ ...eventFields, start: EventTime, end: EventTime }),
+      output: Event(),
+      run: (ctx, event) => ctx.json('/calendar/v3/calendars/primary/events', post(event)),
+    }),
+    // https://developers.google.com/workspace/calendar/api/v3/reference/events/patch
+    updateEvent: action({
+      method: 'PATCH',
+      path: '/calendar/events',
+      scope: 'calendar:write',
+      summary: 'Change an event on the primary calendar (only the fields sent)',
+      input: z.object({ id: Id, ...eventFields, start: EventTime.optional(), end: EventTime.optional() }),
+      output: Event(),
+      run: (ctx, { id, ...event }) => ctx.json(`/calendar/v3/calendars/primary/events/${id}`, { ...post(event), method: 'PATCH' }),
+    }),
+    // https://developers.google.com/workspace/calendar/api/v3/reference/events/delete (empty body on success)
+    deleteEvent: action({
+      method: 'DELETE',
+      path: '/calendar/events',
+      scope: 'calendar:delete',
+      confirm: true,
+      summary: 'Delete an event from the primary calendar',
+      input: z.object({ id: Id }),
+      output: Deleted,
+      run: async (ctx, { id }) => {
+        await ctx.json(`/calendar/v3/calendars/primary/events/${id}`, { method: 'DELETE' })
+        return { id, deleted: true as const }
+      },
+    }),
+
+    // ---- Drive: https://developers.google.com/workspace/drive/api/reference/rest/v3/files/list
     listFiles: action({
       method: 'GET',
       path: '/drive/files',
       scope: 'drive:read',
       summary: 'Search Drive files',
       input: z.object({ q: z.string().optional(), pageToken: z.string().optional() }),
+      output: z.looseObject({ files: z.array(File()), nextPageToken: z.string().optional(), incompleteSearch: z.boolean().optional() }),
       run: (ctx, input) => ctx.json(`/drive/v3/files?${new URLSearchParams(clean(input))}`),
+    }),
+    // https://developers.google.com/workspace/drive/api/reference/rest/v3/files/create
+    // With content: a multipart upload (/upload/drive/v3/files?uploadType=multipart), metadata then media.
+    createFile: action({
+      method: 'POST',
+      path: '/drive/files',
+      scope: 'drive:write',
+      summary: 'Create a file (a text file with `content`, or a folder or empty file without)',
+      input: z.object({
+        name: z.string().min(1).max(1000),
+        mimeType: MimeType.optional(),
+        parents: z.array(Id).max(1).optional(),
+        /** Text content; omit for a folder or an empty file. */
+        content: z.string().max(5_000_000).optional(),
+      }),
+      output: File(),
+      run: (ctx, { content, ...meta }) =>
+        content === undefined ? ctx.json('/drive/v3/files', post(meta)) : ctx.json('/upload/drive/v3/files?uploadType=multipart', multipart(meta, content)),
+    }),
+    // https://developers.google.com/workspace/drive/api/reference/rest/v3/files/update (PATCH)
+    updateFile: action({
+      method: 'PATCH',
+      path: '/drive/files',
+      scope: 'drive:write',
+      summary: 'Rename a file or replace its text content',
+      input: z.object({ id: Id, name: z.string().min(1).max(1000).optional(), mimeType: MimeType.optional(), content: z.string().max(5_000_000).optional() }),
+      output: File(),
+      run: (ctx, { id, content, ...meta }) =>
+        content === undefined
+          ? ctx.json(`/drive/v3/files/${id}`, { ...post(meta), method: 'PATCH' })
+          : ctx.json(`/upload/drive/v3/files/${id}?uploadType=multipart`, { ...multipart(meta, content), method: 'PATCH' }),
     }),
   },
 })
 
-const clean = (o: Record<string, string | undefined>) =>
-  Object.fromEntries(Object.entries(o).filter((e): e is [string, string] => e[1] !== undefined))

@@ -1,0 +1,41 @@
+meta {
+  name: Replay the task creation with the same key
+  type: http
+  seq: 25
+}
+
+post {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/tasks
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{taskKey}}
+}
+
+body:json {
+  { "content": "Buy milk", "due_string": "tomorrow" }
+}
+
+script:pre-request {
+  const r = await require('axios').get(`${bru.getEnvVar('upstream')}/calls`);
+  bru.setVar('createsBefore', r.data['POST /todoist/tasks']);
+}
+
+script:post-response {
+  const r = await require('axios').get(`${bru.getEnvVar('upstream')}/calls`);
+  bru.setVar('createsAfter', r.data['POST /todoist/tasks']);
+}
+
+tests {
+  test("the stored response, marked as a replay", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().id).to.equal(bru.getVar('taskId'));
+    expect(res.getHeader('idempotent-replayed')).to.equal('true');
+  });
+  test("without calling the upstream again", function () {
+    expect(bru.getVar('createsAfter')).to.equal(bru.getVar('createsBefore'));
+  });
+}
