@@ -43,9 +43,9 @@ To update: pull, then the same command. Back up the `pgdata` volume (the data), 
 
 | Where | Headers |
 | --- | --- |
-| Every response (Caddy) | `Strict-Transport-Security: max-age=31536000`; `Server` removed |
-| The web app (Caddy) | `Content-Security-Policy` allowing only this origin (no inline or eval'd script; inline styles, which the toasts and dialogs add), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` off for camera, microphone, geolocation, payment and USB, `Cross-Origin-Opener-Policy: same-origin` |
-| The API (Fastify, behind any proxy) | `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` unless the route sets its own (the raw proxy's `sandbox`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` |
+| Every response Caddy serves or proxies (not its own error pages: a 404 for a missing asset, a 413, a 502) | `Strict-Transport-Security: max-age=31536000`, `X-Content-Type-Options: nosniff`; `Server` and `Via` removed |
+| The web app (Caddy) | `Content-Security-Policy` allowing only this origin (no inline or eval'd script; inline styles, which the toasts and dialogs add), `Referrer-Policy: no-referrer`, `Permissions-Policy` off for camera, microphone, geolocation, payment and USB, `Cross-Origin-Opener-Policy: same-origin` |
+| The API (Fastify, behind any proxy; not Fastify's 400 for a malformed URL, which Caddy refuses first) | `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` unless the route sets its own (the raw proxy's `sandbox`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` |
 
 HSTS has no `includeSubDomains` or `preload`: the hub may sit on a subdomain of a domain with plain-http hosts. Add them if the whole domain is https.
 

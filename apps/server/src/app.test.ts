@@ -62,7 +62,7 @@ describe.skipIf(!redisUrl)('the listener', () => {
     redis.disconnect()
   })
 
-  it('sends the security headers on every API response, and keeps a route’s own CSP', async () => {
+  it('sends the security headers on API responses, including 404s and /health', async () => {
     for (const url of ['/v1/connectors', '/v1/nope', '/health']) {
       const res = await app.inject({ url, remoteAddress: fresh() })
       expect(res.headers).toMatchObject({ 'content-security-policy': "default-src 'none'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' })

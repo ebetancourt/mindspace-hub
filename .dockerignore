@@ -2,6 +2,7 @@
 **/dist
 **/storybook-static
 .git
-**/.env
+**/.env*
+!**/.env.example
 .verify
 .verify-evidence
