@@ -23,9 +23,11 @@ CI builds all three on every PR (`verify.sh prod-up`) and runs the Bruno collect
 
 ## Run it
 
-1. Point the domain's A/AAAA records at the host, and open ports 80 and 443. Caddy gets the certificate from Let's Encrypt (falling back to ZeroSSL) on first start and renews it; port 80 answers the HTTP challenge and redirects to https.
+1. Point the domain's A record at the host, and open ports 80 and 443. Add an AAAA record only if Docker's IPv6 is on for the `edge` network (`enable_ipv6`): otherwise IPv6 clients reach Caddy through Docker's proxy as one address, and share one rate-limit budget. Caddy gets the certificate from Let's Encrypt (falling back to ZeroSSL) on first start and renews it; port 80 answers the HTTP challenge and redirects to https.
 2. `cp deploy/.env.example deploy/.env` and fill it in: `SITE_ADDRESS`, `SECRETS_KEY`, `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` and the OAuth clients. Register `https://<SITE_ADDRESS>/v1/oauth/callback` (and `/v1/auth/google/callback` for Google sign-in) with each provider.
 3. `docker compose -f deploy/compose.yaml --env-file deploy/.env up -d --build --wait`. The `migrate` service applies migrations before the API and worker start.
+
+Check that the limits see real clients: `docker compose -f deploy/compose.yaml logs server | grep remoteAddress` should show your own address after you load the site, not a Docker gateway (`172.x.0.1`). Docker Desktop and rootless Docker don't preserve client addresses, so there every client shares one budget; use them for trials only.
 
 To update: pull, then the same command. Back up the `pgdata` volume (the data), `deploy/.env` (without `SECRETS_KEY` the credentials can't be decrypted) and `caddy_data` (the certificates and ACME account). `redisdata` holds queues, rate-limit counters and 24-hour idempotency records: losing it loses queued syncs, which the schedulers re-create on the next connect or Sync now.
 
@@ -66,7 +68,7 @@ A client is an IPv4 address or an IPv6 /64. Windows are fixed minutes, so a burs
 - **Networks.** `edge` holds Caddy and the API, and is the API's way out to upstream APIs. `internal` (no route out) holds Postgres, Redis, the API, the worker and `migrate`. `browser` holds the browser service, the API and the worker, and is the worker's way out. Nothing but Caddy publishes a port.
 - **Containers.** The API, worker and `migrate` run as `node` with a read-only root filesystem, no capabilities and `no-new-privileges`. The browser service keeps `NET_ADMIN` only long enough to install its egress rules.
 - **Database roles.** The API and worker connect as `mindspace_app` (RLS applies, password `APP_DB_PASSWORD`, set by `docker/postgres/app-password.sh` on first start); only `migrate` uses the owner role.
-- **Development settings are refused.** With `NODE_ENV=production` (the image's default) the API and worker refuse to start if `MINDSPACE_SSRF_ALLOW`, `MINDSPACE_TEST_SITE` or a `MINDSPACE_<ID>_{AUTHORIZE,TOKEN,BASE}_URL` override is set, so a copied development `.env` can't point the hub at loopback.
+- **Development settings are refused.** With `NODE_ENV=production` (the image's default, and pinned in `deploy/compose.yaml`; any value but `development` or `test` counts) the API and worker refuse to start if `MINDSPACE_SSRF_ALLOW`, `MINDSPACE_TEST_SITE` or a `MINDSPACE_<ID>_{AUTHORIZE,TOKEN,BASE}_URL` override is set, so a copied development `.env` can't point the hub at loopback.
 
 ## Checking a deployment
 

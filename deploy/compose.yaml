@@ -12,6 +12,7 @@ x-app: &app
   cap_drop: [ALL]
   tmpfs: [/tmp]
   environment: &app-env
+    NODE_ENV: production   # the image's default too: refuses the development-only settings
     DATABASE_URL: postgres://mindspace_app:${APP_DB_PASSWORD:?}@postgres:5432/mindspace
     REDIS_URL: redis://redis:6379
     PUBLIC_URL: https://${SITE_ADDRESS:?the hub's domain}

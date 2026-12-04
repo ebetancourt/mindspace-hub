@@ -58,9 +58,9 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env) =>
       message: 'must not repeat SECRETS_KEY_VERSION',
     })
     .superRefine((e, ctx) => {
-      if (e.NODE_ENV !== 'production') return
+      if (!e.NODE_ENV || e.NODE_ENV === 'development' || e.NODE_ENV === 'test') return // anything else counts as production
       for (const [k, v] of Object.entries(source)) {
-        if (v && DEV_ONLY.test(k)) ctx.addIssue({ code: 'custom', path: [k], message: 'is for development only: unset it when NODE_ENV=production' })
+        if (v && DEV_ONLY.test(k)) ctx.addIssue({ code: 'custom', path: [k], message: `is for development only: unset it (NODE_ENV=${e.NODE_ENV})` })
       }
     })
     .parse(source)

@@ -168,7 +168,7 @@ EOF
   prod_compose up -d --build --wait >"$run/prod-up.log" 2>&1 || { tail -20 "$run/prod-up.log"; echo "prod-up failed: $run/prod-up.log" >&2; return 1; }
   window prod-logs "HTTPS_PORT=$HTTPS_PORT PROD_UPSTREAM_PORT=$PROD_UPSTREAM_PORT SKILL='$SKILL' docker compose -p '$PROJECT-prod' -f '$ROOT/deploy/compose.yaml' -f '$SKILL/compose.prod.yaml' --env-file '$STATE/prod.env' logs -f --no-color >'$run/prod.log' 2>&1"
   local _; for _ in $(seq 1 30); do prod_compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt >"$STATE/prod-ca.crt" 2>/dev/null && break; sleep 1; done
-  curl -fsS --cacert "$STATE/prod-ca.crt" "https://localhost:$HTTPS_PORT/health" >/dev/null || { echo "https://localhost:$HTTPS_PORT/health does not answer with Caddy's CA" >&2; return 1; }
+  curl -fsS --retry 10 --retry-all-errors --retry-delay 1 --cacert "$STATE/prod-ca.crt" "https://localhost:$HTTPS_PORT/health" >/dev/null || { echo "https://localhost:$HTTPS_PORT/health does not answer with Caddy's CA" >&2; return 1; }
   echo "prod-up: $PROJECT-prod. https://localhost:$HTTPS_PORT (CA $STATE/prod-ca.crt), fake upstream :$PROD_UPSTREAM_PORT"
 }
 

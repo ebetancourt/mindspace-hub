@@ -23,6 +23,7 @@
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		-Server
+		-Via
 	}
 
 	# The API sets its own CSP, nosniff and Referrer-Policy (apps/server/src/app.ts).
@@ -30,6 +31,12 @@
 	handle @api {
 		# Caddy replaces the client's X-Forwarded-For with the address it sees; the API trusts it (TRUST_PROXY).
 		reverse_proxy server:3060
+	}
+
+	# Built assets are content-hashed: a missing one is a 404, not the app's HTML.
+	handle /assets/* {
+		root * /srv
+		file_server
 	}
 
 	handle {

@@ -17,7 +17,7 @@ STRIDE over the parts of Mindspace Hub that face the internet or hold someone's 
 | | Threat | Mitigation | Left |
 | --- | --- | --- | --- |
 | S | Sign in as someone else by guessing passwords | scrypt (N=2¹⁷), a dummy hash for unknown emails so timing doesn't reveal accounts, 10 attempts a minute per client and per email | No account lockout or MFA (v0 scope). Distributed guessing from many addresses is slowed only by the per-email limit. |
-| S | Spoof the client address to dodge rate limits (`X-Forwarded-For`) | Caddy replaces the header; the API trusts it only from private addresses (`TRUST_PROXY`); IPv6 clients are counted per /64 | A deployment that publishes the API's port, or sets `TRUST_PROXY` too wide, lets clients claim any address. [deploy.md](deploy.md) says not to. |
+| S | Spoof the client address to dodge rate limits (`X-Forwarded-For`) | Caddy replaces the header; the API trusts it only from private addresses (`TRUST_PROXY`); IPv6 clients are counted per /64 | A deployment that publishes the API's port, or sets `TRUST_PROXY` too wide, lets clients claim any address. A Docker that doesn't preserve source addresses (Docker Desktop, rootless, IPv6 without `enable_ipv6`) makes every client one, so one abuser can lock everyone out of sign-in for a minute. [deploy.md](deploy.md) covers both. |
 | T | Cross-site request forgery with the session cookie | `SameSite=Lax`, a double-submit CSRF token on every state-changing cookie request, the live sign-in WebSocket checks `Origin` | — |
 | T | Downgrade or interception on the wire | TLS at Caddy, HSTS (one year), `Secure` and `__Host-` cookies over https | First visit before HSTS is cached (no preload, see deploy.md). |
 | R | A user denies an action | Gateway calls are audited (below). Sign-in, connect, disconnect and token changes are not. | [#54](https://github.com/ebetancourt/mindspace-hub/issues/54) |
@@ -74,7 +74,7 @@ STRIDE over the parts of Mindspace Hub that face the internet or hold someone's 
 | R | — | Connection rows record when a session was saved | — |
 | I | Cookies or typed passwords leak to connector code or logs | Connector code gets a narrow page API with no cookie, storage, `evaluate` or CDP access; `Set-Cookie` stripped from `ctx.fetch`; typed input goes straight to the page and is never logged; sessions and saved fields encrypted at rest | — |
 | I | One tenant's session in another's context | A fresh context per connection per use, no profile directory | — |
-| D | Many sign-ins at once exhaust the browser | 20 connect starts a minute per user; each sign-in has a 10-minute state | No global cap on concurrent contexts. |
+| D | Many sign-ins at once exhaust the browser | 20 connect starts a minute per user; live sign-ins capped at 2 per user and 20 per API process; each sign-in state lives 10 minutes | `ctx.browser` uses from sync jobs have no cap beyond the worker's concurrency. |
 | E | A page exploits Chromium and reaches inside | Its own network with egress rules refusing private, loopback, link-local and CGNAT addresses (so not Postgres, Redis, the API or cloud metadata); runs as an unprivileged user with no capabilities | Chromium's own sandbox is off inside the container (Playwright's default), so the container is the only wall: [#56](https://github.com/ebetancourt/mindspace-hub/issues/56). |
 
 ## Worker

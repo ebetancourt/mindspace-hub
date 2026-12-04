@@ -11,11 +11,14 @@ get {
 }
 
 docs {
-  Spends this client's 600 requests a minute (apps/server/src/app.ts), so this one is the 601st or later; then
-  resets the budget in the instance's Redis, so the rest of the collection runs. /health is never counted.
+  Resets this client's budget, spends its 600 requests a minute (apps/server/src/app.ts), so this one is the
+  601st or later; then resets the budget in the instance's Redis, so the rest of the collection runs. /health is never counted.
 }
 
 script:pre-request {
+  // A fresh window first, so the burst can't straddle two fixed minutes.
+  const reset = () => require('child_process').execFileSync('docker', ['exec', bru.getEnvVar('redisContainer'), 'sh', '-c', "redis-cli --scan --pattern 'ratelimit:req:*' | xargs -r redis-cli del"]);
+  reset();
   const axios = require('axios');
   const url = `${bru.getEnvVar('baseUrl')}/v1/connectors`;
   for (let i = 0; i < 6; i++) await Promise.all(Array.from({ length: 100 }, () => axios.get(url, { validateStatus: () => true })));

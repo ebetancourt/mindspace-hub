@@ -120,7 +120,7 @@ Provider credentials are encrypted with AES-256-GCM under `SECRETS_KEY`. Each ro
 
 ## Production
 
-`deploy/compose.yaml` runs the images behind Caddy, the only public listener: it terminates TLS, serves the built web app and proxies `/v1` and `/health` to the API. The API sets its own security headers and limits a client (an IPv4 address or an IPv6 /64) to 600 requests a minute and 1 MiB bodies, taking the client's address from `X-Forwarded-For` only from proxies listed in `TRUST_PROXY`. With `NODE_ENV=production` it refuses the development-only settings (the SSRF allowlist, the test-site connector, provider URL overrides). See [deploy.md](deploy.md) and [threat-model.md](threat-model.md).
+`deploy/compose.yaml` runs the images behind Caddy, the only public listener: it terminates TLS, serves the built web app and proxies `/v1` and `/health` to the API. The API sets its own security headers and limits a client (an IPv4 address or an IPv6 /64) to 600 requests a minute and 1 MiB bodies, taking the client's address from `X-Forwarded-For` only from proxies listed in `TRUST_PROXY`. Outside development and test it refuses the development-only settings (the SSRF allowlist, the test-site connector, provider URL overrides). See [deploy.md](deploy.md) and [threat-model.md](threat-model.md).
 
 ## Local development
 

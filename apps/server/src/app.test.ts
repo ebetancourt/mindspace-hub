@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
+import { connect } from 'node:net'
 import { Redis } from 'ioredis'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest'
 import { buildApp, REQUESTS_PER_MINUTE, type App } from './app.ts'
 import { loadEnv } from './env.ts'
 import { ipKey } from './routes/auth.ts'
@@ -30,6 +31,8 @@ describe('loadEnv', () => {
       expect(() => loadEnv({ ...base, [k]: v })).not.toThrow() // development
     }
     expect(() => loadEnv({ ...base, NODE_ENV: 'production', MINDSPACE_SSRF_ALLOW: '', MINDSPACE_GOOGLE_CLIENT_ID: 'id' })).not.toThrow() // empty is unset
+    // Anything but development or test counts as production.
+    for (const NODE_ENV of ['Production', 'staging']) expect(() => loadEnv({ ...base, NODE_ENV, MINDSPACE_SSRF_ALLOW: '127.0.0.0/8' })).toThrow('MINDSPACE_SSRF_ALLOW')
   })
   it('reads TRUST_PROXY as off or a list of proxies', () => {
     expect(loadEnv(base).TRUST_PROXY).toBe(false)
@@ -89,6 +92,23 @@ describe.skipIf(!redisUrl)('the listener', () => {
     expect(res.json()).toEqual({ error: 'rate_limited' })
     expect((await app.inject({ url: '/health', remoteAddress: ip })).statusCode).toBe(200)
     expect((await app.inject({ url: '/v1/connectors', remoteAddress: fresh() })).statusCode).toBe(200)
+  })
+
+  it('closes a refused WebSocket upgrade instead of leaving it half-open', async () => {
+    const client = fresh()
+    await exhaust(client)
+    // A real socket on loopback, trusted as a proxy so the client address comes from X-Forwarded-For
+    // (spending 127.0.0.1's own budget would starve the other suites).
+    const server = await buildApp({ trustProxy: 'loopback' }, { db: undefined as never, redis, secrets: undefined as never, env })
+    onTestFinished(() => server.close())
+    await server.listen({ port: 0, host: '127.0.0.1' })
+    const { port } = server.server.address() as { port: number }
+    const socket = connect(port, '127.0.0.1')
+    let got = ''
+    socket.on('data', (d) => (got += d))
+    socket.write(`GET /v1/connections/sign-in/x HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ${randomBytes(16).toString('base64')}\r\nX-Forwarded-For: ${client}\r\n\r\n`)
+    await new Promise((closed, fail) => (socket.on('close', closed), setTimeout(() => fail(new Error(`still open; got ${JSON.stringify(got)}`)), 3000)))
+    expect(got).toMatch(/^HTTP\/1\.1 429 /)
   })
 
   it('counts a whole IPv6 /64 as one client', async () => {
