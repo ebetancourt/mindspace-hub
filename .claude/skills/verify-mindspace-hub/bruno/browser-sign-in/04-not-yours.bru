@@ -23,8 +23,8 @@ script:pre-request {
     insert into sessions (id_hash, user_id, active_workspace_id, expires_at)
     select rtrim(translate(encode(sha256(convert_to('${token}', 'UTF8')), 'base64'), '+/', '-_'), '='), u.id, w.id, now() + interval '1 hour' from u, w`);
   const get = (state, cookie) => axios.get(`${base}/v1/connections/sign-in/${state}`, { headers: cookie ? { Cookie: cookie } : {}, validateStatus: () => true });
-  bru.setVar('otherStatus', (await get(bru.getVar('signInState'), `msh_session=${token}`)).status);
-  bru.setVar('unknownStatus', (await get('not-a-state', `msh_session=${bru.getVar('session')}`)).status);
+  bru.setVar('otherStatus', (await get(bru.getVar('signInState'), `${bru.getEnvVar('sessionCookie')}=${token}`)).status);
+  bru.setVar('unknownStatus', (await get('not-a-state', `${bru.getEnvVar('sessionCookie')}=${bru.getVar('session')}`)).status);
 }
 
 tests {

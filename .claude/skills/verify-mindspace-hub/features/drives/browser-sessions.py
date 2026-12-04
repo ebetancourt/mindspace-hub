@@ -71,7 +71,7 @@ shot("sign-in-connected")
 # It persisted: reload, and check the row and its encrypted session.
 open_app("/")
 until(CARDS, ["Test site alice@example.com Healthy"], 15)
-assert psql(f"""select c.status, c.settings->>'baseUrl', c.external_account_id, position('sid-alice' in cr.ciphertext) = 0
+assert psql(f"""select c.status, c.settings->>'baseUrl', c.external_account_id, position(convert_to('sid-alice', 'UTF8') in decode(cr.ciphertext, 'base64')) = 0
   from connections c join credentials cr on cr.connection_id = c.id where c.workspace_id = '{ws}'""") == f"active|{SITE}|{SITE} alice|t"
 
 # "Sign in for me" with an account that asks for a code: the view takes over, the person types the code there.

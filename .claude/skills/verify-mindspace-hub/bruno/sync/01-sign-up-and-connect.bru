@@ -11,7 +11,7 @@ post {
 }
 
 headers {
-  Cookie: msh_csrf={{csrf}}
+  Cookie: {{csrfCookie}}={{csrf}}
   X-CSRF-Token: {{csrf}}
 }
 
@@ -22,8 +22,8 @@ body:json {
 script:pre-request {
   const axios = require('axios');
   const r = await axios.get(`${bru.getEnvVar('baseUrl')}/v1/me`, { validateStatus: () => true });
-  const c = [].concat(r.headers['set-cookie'] || []).find((c) => c.startsWith('msh_csrf='));
-  bru.setVar('csrf', c.split(';')[0].slice('msh_csrf='.length));
+  const c = [].concat(r.headers['set-cookie'] || []).find((c) => c.startsWith(bru.getEnvVar('csrfCookie') + '='));
+  bru.setVar('csrf', c.split(';')[0].slice((bru.getEnvVar('csrfCookie') + '=').length));
   bru.setVar('syncEmail', `bruno-sync-${Date.now()}@example.com`);
 }
 
@@ -32,17 +32,17 @@ script:post-response {
   const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
   const base = bru.getEnvVar('baseUrl');
   const csrf = bru.getVar('csrf');
-  const session = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith('msh_session=')).split(';')[0].slice('msh_session='.length);
+  const session = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith(bru.getEnvVar('sessionCookie') + '=')).split(';')[0].slice((bru.getEnvVar('sessionCookie') + '=').length);
   bru.setVar('session', session);
   const ws = res.getBody().workspace.id;
   bru.setVar('workspaceId', ws);
   // The person connects Todoist: start, Allow on the fake consent page, then the callback in their session.
-  const start = await axios.post(`${base}/v1/connections`, { connectorId: 'todoist' }, { headers: { cookie: `msh_csrf=${csrf}; msh_session=${session}`, 'x-csrf-token': csrf } });
+  const start = await axios.post(`${base}/v1/connections`, { connectorId: 'todoist' }, { headers: { cookie: `${bru.getEnvVar('csrfCookie')}=${csrf}; ${bru.getEnvVar('sessionCookie')}=${session}`, 'x-csrf-token': csrf } });
   const authorize = new URL(start.data.authorizeUrl);
   const form = new URLSearchParams([...authorize.searchParams, ['account', 'bruno-sync@todoist.example'], ['decision', 'allow']]);
   const consent = await axios.post(`${authorize.origin}/todoist/consent`, form.toString(), { maxRedirects: 0, validateStatus: () => true, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
   const back = new URL(consent.headers.location);
-  const cb = await axios.get(`${base}${back.pathname}${back.search}`, { maxRedirects: 0, validateStatus: () => true, headers: { cookie: `msh_session=${session}` } });
+  const cb = await axios.get(`${base}${back.pathname}${back.search}`, { maxRedirects: 0, validateStatus: () => true, headers: { cookie: `${bru.getEnvVar('sessionCookie')}=${session}` } });
   bru.setVar('callbackLocation', cb.headers.location);
   bru.setVar('todoistConn', sql(`select id from connections where workspace_id = '${ws}' and connector_id = 'todoist'`));
   const [paused, karakeep] = sql(`insert into connections (workspace_id, connector_id, external_account_id, display_name, status)

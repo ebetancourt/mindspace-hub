@@ -11,7 +11,7 @@ post {
 }
 
 headers {
-  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{session}}
   X-CSRF-Token: {{csrf}}
 }
 
@@ -23,7 +23,7 @@ script:post-response {
   const axios = require('axios');
   bru.setVar('readToken', res.getBody().secret);
   const other = await axios.post(`${bru.getEnvVar('baseUrl')}/v1/tokens`, { name: 'Bruno gmail only', scopes: ['gmail:read'] },
-    { headers: { cookie: `msh_csrf=${bru.getVar('csrf')}; msh_session=${bru.getVar('session')}`, 'x-csrf-token': bru.getVar('csrf') } });
+    { headers: { cookie: `${bru.getEnvVar('csrfCookie')}=${bru.getVar('csrf')}; ${bru.getEnvVar('sessionCookie')}=${bru.getVar('session')}`, 'x-csrf-token': bru.getVar('csrf') } });
   bru.setVar('gmailToken', other.data.secret);
 }
 

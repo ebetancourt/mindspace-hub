@@ -13,7 +13,7 @@
 
 ## How to get to it (user POV)
 
-`curl http://localhost:3060/v1/connectors` on the dev stack (`:3160` on the verify instance), or `/v1/connectors` on the web origin. No auth is required, even after sign-in shipped (#4): a session changes nothing here. Like every response to a request with no cookie and no `Authorization` header, it sets the `msh_csrf` cookie. The typed client calls it as `api.query.useQuery('get', '/v1/connectors')`.
+`curl http://localhost:3060/v1/connectors` on the dev stack (`:3160` on the verify instance), or `/v1/connectors` on the web origin. No auth is required, even after sign-in shipped (#4): a session changes nothing here. Like every response to a request with no CSRF cookie and no `Authorization` header, it sets the `msh_csrf` cookie (`__Host-msh_csrf` over https). The typed client calls it as `api.query.useQuery('get', '/v1/connectors')`.
 
 ## Driving it with verify.sh
 

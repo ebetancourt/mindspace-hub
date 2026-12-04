@@ -1,0 +1,32 @@
+meta {
+  name: Body over 1 MiB
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/sign-in
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Cookie: {{csrfCookie}}=listener-check
+  X-CSRF-Token: listener-check
+}
+
+body:json {
+  { "email": "big@example.com", "password": "{{bigPassword}}" }
+}
+
+script:pre-request {
+  bru.setVar('bigPassword', 'x'.repeat(1024 * 1024));
+}
+
+tests {
+  // With a matching CSRF pair, so only the size can refuse it: Caddy's request_body over https, Fastify's bodyLimit otherwise.
+  test("413 before anything reads it", function () {
+    expect(res.getStatus()).to.equal(413);
+  });
+}

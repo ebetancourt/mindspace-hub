@@ -54,7 +54,7 @@ until("document.querySelectorAll('[role=dialog]').length", 0, 10)
 click_button("Connect Karakeep"); until("!!document.querySelector('#connect-apiKey')", True, 5)
 fill_input("#connect-instance", os.environ["MSV_UPSTREAM"] + "/karakeep"); fill_input("#connect-apiKey", "kk-bob"); click_button("Connect")
 until(CARDS, ["Karakeep ada@karakeep.example Healthy", "Karakeep bob@karakeep.example Healthy"], 10)
-assert psql(f"""select count(*), bool_and(position('kk-' in cr.ciphertext) = 0), bool_and(cr.expires_at is null)
+assert psql(f"""select count(*), bool_and(position(convert_to('kk-', 'UTF8') in decode(cr.ciphertext, 'base64')) = 0), bool_and(cr.expires_at is null)
   from connections c join credentials cr on cr.connection_id = c.id where c.workspace_id = '{ws}'""") == "2|t|t"
 
 # Reconnect on an API-key card opens the same form; the same account's key fixes that row.

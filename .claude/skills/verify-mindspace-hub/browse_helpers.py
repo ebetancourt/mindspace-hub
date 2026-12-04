@@ -5,6 +5,9 @@ import json, os, time
 WEB = os.environ["MSV_WEB"]            # this instance's web app, e.g. http://127.0.0.1:5273
 API = os.environ["MSV_API"]            # this instance's API
 EVIDENCE = os.environ["MSV_EVIDENCE"]  # this run's evidence directory
+if WEB.startswith("https:"):
+    # --prod: Caddy's own CA, which this private Chromium doesn't know. Its pages are this instance's only.
+    cdp("Security.setIgnoreCertificateErrors", ignore=True)
 
 
 def open_app(path="/"):
@@ -131,7 +134,7 @@ def sign_in(email=None, password=PASSWORD):
 def psql(sql):
     """Run SQL in this instance's Postgres as the owner role (bypasses RLS: seed and
     check side effects only, never as a stand-in for a user action). Returns the
-    rows as tab-separated lines."""
+    rows as lines, columns separated by |."""
     import subprocess
     out = subprocess.run(["docker", "exec", "-i", f"{os.environ['MSV_PROJECT']}-postgres-1", "psql", "-qU", "mindspace",
                           "-d", "mindspace", "-v", "ON_ERROR_STOP=1", "-tAc", sql], check=True, capture_output=True, text=True)

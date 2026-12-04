@@ -11,7 +11,7 @@ import type { Redis } from 'ioredis'
 import type { Env } from './env.ts'
 import type { SyncJob } from './jobs/sync.ts'
 import type { Secrets } from './services/secrets.ts'
-import { authRoutes, csrfProtection } from './routes/auth.ts'
+import { authRoutes, csrfProtection, ipKey, limiter } from './routes/auth.ts'
 import { connectionRoutes } from './routes/connections.ts'
 import { connectorRoutes } from './routes/connectors.ts'
 import { gatewayRoutes } from './routes/gateway.ts'
@@ -31,6 +31,9 @@ export type Deps = {
   env: Pick<Env, 'PUBLIC_URL' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID' | 'MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET' | 'BROWSER_WS_URL'>
 }
 
+/** Per client address (an IPv6 /64), a minute. ponytail: one budget for people and agents alike; per-token budgets when an agent needs more. */
+export const REQUESTS_PER_MINUTE = 600
+
 /** The whole HTTP surface. Used by server.ts and by openapi.ts (spec generation). */
 export async function buildApp(opts: FastifyServerOptions, deps: Deps) {
   const problems = connectors.flatMap(validateConnector)
@@ -48,8 +51,23 @@ export async function buildApp(opts: FastifyServerOptions, deps: Deps) {
     transform: jsonSchemaTransform,
   })
 
+  // The API serves JSON and redirects, never a page: nothing it returns may run, embed or be sniffed as one.
+  // A route that sets its own CSP keeps it (the raw proxy's `sandbox`). The web app's headers come from the TLS proxy.
+  app.addHook('onSend', async (_req, reply) => {
+    if (!reply.hasHeader('content-security-policy')) reply.header('content-security-policy', "default-src 'none'; frame-ancestors 'none'")
+    reply.header('x-content-type-options', 'nosniff').header('referrer-policy', 'no-referrer')
+  })
+
   await app.register(cookie)
   await app.register(websocket, { options: { maxPayload: 64 * 1024 } }) // the live sign-in view (routes/connections.ts)
+  // Every request but /health (container healthchecks) counts against its client's budget, in Redis so API
+  // instances share it. Tighter limits sit on sign-in, sign-up and failed bearer lookups. After the websocket
+  // plugin's own onRequest, so a refused upgrade's socket is closed (its onResponse), not left half-open.
+  const allow = limiter(deps.redis)
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.routeOptions.url === '/health') return
+    if (!(await allow(`req:ip:${ipKey(req.ip)}`, REQUESTS_PER_MINUTE))) return reply.code(429).header('retry-after', 60).send({ error: 'rate_limited' })
+  })
   csrfProtection(app, deps.env)
 
   await app.register(healthRoutes)

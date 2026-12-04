@@ -1,0 +1,38 @@
+# `verify.sh prod-up`: deploy/compose.yaml, the production images, on loopback, layered with this file.
+# - Caddy uses its own CA (CADDY_TLS="tls internal") at https://localhost:<HTTPS_PORT>; prod-up copies the root to
+#   .verify/<instance>/prod-ca.crt for Bruno's --cacert.
+# - The fake upstream runs inside the API's network namespace, which the worker shares, so
+#   http://127.0.0.1:<PROD_UPSTREAM_PORT> is the same fake for the API, the worker, Bruno and the drive's Chromium.
+# - NODE_ENV=development, because reaching that fake on loopback takes the dev-only SSRF allowlist, which
+#   production refuses (apps/server/src/env.ts). Everything else runs as deployed.
+x-verify-env: &verify-env
+  PUBLIC_URL: https://localhost:${HTTPS_PORT:?}
+  NODE_ENV: development
+  MINDSPACE_SSRF_ALLOW: 127.0.0.0/8,::1/128
+  MINDSPACE_TEST_SITE: "1"
+  MINDSPACE_GOOGLE_CLIENT_ID: fake-google-client
+  MINDSPACE_GOOGLE_CLIENT_SECRET: fake-google-secret
+  MINDSPACE_GOOGLE_AUTHORIZE_URL: http://127.0.0.1:${PROD_UPSTREAM_PORT:?}/google/authorize
+  MINDSPACE_GOOGLE_TOKEN_URL: http://127.0.0.1:${PROD_UPSTREAM_PORT}/google/token
+  MINDSPACE_GOOGLE_BASE_URL: http://127.0.0.1:${PROD_UPSTREAM_PORT}/google
+  MINDSPACE_TODOIST_CLIENT_ID: fake-todoist-client
+  MINDSPACE_TODOIST_CLIENT_SECRET: fake-todoist-secret
+  MINDSPACE_TODOIST_AUTHORIZE_URL: http://127.0.0.1:${PROD_UPSTREAM_PORT}/todoist/authorize
+  MINDSPACE_TODOIST_TOKEN_URL: http://127.0.0.1:${PROD_UPSTREAM_PORT}/todoist/token
+  MINDSPACE_TODOIST_BASE_URL: http://127.0.0.1:${PROD_UPSTREAM_PORT}/todoist
+
+services:
+  caddy:
+    ports: !override ["127.0.0.1:${HTTPS_PORT}:443"]
+  server:
+    ports: ["127.0.0.1:${PROD_UPSTREAM_PORT}:${PROD_UPSTREAM_PORT}"]   # the fake upstream's, in this namespace
+    environment: *verify-env
+  worker:
+    network_mode: service:server
+    networks: !reset null
+    environment: *verify-env
+  fake-upstream:
+    image: node:24-slim
+    network_mode: service:server
+    volumes: ["${SKILL:?}/fake-upstream.ts:/fake-upstream.ts:ro"]
+    command: ["node", "/fake-upstream.ts", "${PROD_UPSTREAM_PORT}", "0.0.0.0"]

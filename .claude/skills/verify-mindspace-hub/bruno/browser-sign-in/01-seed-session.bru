@@ -11,7 +11,7 @@ get {
 }
 
 headers {
-  Cookie: msh_session={{session}}
+  Cookie: {{sessionCookie}}={{session}}
 }
 
 script:pre-request {
@@ -19,8 +19,8 @@ script:pre-request {
   // (10 a minute per IP). The csrf cookie comes from any request.
   const axios = require('axios');
   const r = await axios.get(`${bru.getEnvVar('baseUrl')}/v1/me`, { validateStatus: () => true });
-  const c = [].concat(r.headers['set-cookie'] || []).find((c) => c.startsWith('msh_csrf='));
-  bru.setVar('csrf', c.split(';')[0].slice('msh_csrf='.length));
+  const c = [].concat(r.headers['set-cookie'] || []).find((c) => c.startsWith(bru.getEnvVar('csrfCookie') + '='));
+  bru.setVar('csrf', c.split(';')[0].slice((bru.getEnvVar('csrfCookie') + '=').length));
   const token = `bruno-signin-${Date.now()}`;
   const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
   const ws = sql(`with u as (insert into users (email) values ('${token}@example.com') returning id),

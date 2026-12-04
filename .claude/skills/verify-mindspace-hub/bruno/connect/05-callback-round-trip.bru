@@ -11,7 +11,7 @@ get {
 }
 
 headers {
-  Cookie: msh_session={{session}}
+  Cookie: {{sessionCookie}}={{session}}
 }
 
 settings {
@@ -36,7 +36,7 @@ tests {
   test("one active connection for the account, with an encrypted credential", function () {
     const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
     const ws = bru.getVar('workspaceId');
-    const row = sql(`select c.connector_id, c.display_name, c.status, cr.expires_at > now() + interval '50 minutes', position('rt-bruno' in cr.ciphertext)
+    const row = sql(`select c.connector_id, c.display_name, c.status, cr.expires_at > now() + interval '50 minutes', position(convert_to('rt-bruno', 'UTF8') in decode(cr.ciphertext, 'base64'))
       from connections c join credentials cr on cr.connection_id = c.id where c.workspace_id = '${ws}'`);
     expect(row).to.equal('google|bruno@example.com|active|t|0');
   });

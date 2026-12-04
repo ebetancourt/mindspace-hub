@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/storybook-static
+.git
+**/.env*
+!**/.env.example
+.verify
+.verify-evidence

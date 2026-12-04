@@ -11,7 +11,7 @@ post {
 }
 
 headers {
-  Cookie: msh_csrf={{csrf}}
+  Cookie: {{csrfCookie}}={{csrf}}
   X-CSRF-Token: {{csrf}}
 }
 
@@ -35,7 +35,7 @@ script:pre-request {
   for (let i = 0; i < 10; i++) {
     try {
       await axios.post(`${bru.getEnvVar('baseUrl')}/v1/auth/sign-in`, { email, password: 'not the password' }, {
-        headers: { Cookie: `msh_csrf=${csrf}`, 'X-CSRF-Token': csrf },
+        headers: { Cookie: `${bru.getEnvVar('csrfCookie')}=${csrf}`, 'X-CSRF-Token': csrf },
       });
     } catch (e) {} // 401, or 429 once 127.0.0.1's budget runs out
   }
