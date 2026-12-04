@@ -1,0 +1,22 @@
+meta {
+  name: Records - another workspace's connection is not found
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/v1/connections/{{otherConn}}/records/tasks
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{readToken}}
+}
+
+tests {
+  test("404 { error: 'not_found' }", function () {
+    expect(res.getStatus()).to.equal(404);
+    expect(res.getBody()).to.eql({ error: 'not_found' });
+  });
+}

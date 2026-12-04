@@ -3,7 +3,7 @@
 // reads and writes Postgres under RLS. They never call each other.
 import { connectorById } from '@mindspace-hub/connectors'
 import { type Db, schema, type Tx, withTenant } from '@mindspace-hub/db'
-import { type Connector, everyMs } from '@mindspace-hub/sdk'
+import { type Connector, everyMs, type SyncRecord } from '@mindspace-hub/sdk'
 import { type Job, Queue } from 'bullmq'
 import { and, eq, gt, lt, sql } from 'drizzle-orm'
 import type { Redis } from 'ioredis'
@@ -85,21 +85,7 @@ export async function runSync(deps: SyncDeps, job: Pick<Job<SyncJob>, 'data'>): 
       const result = await stream.run(ctx, cursor)
       cursor = result.cursor ?? null
       await tenant(async (tx) => {
-        for (const r of result.records) {
-          const deletedAt = r.deleted ? new Date() : null
-          await tx
-            .insert(schema.records)
-            .values({ connectionId, workspaceId, stream: streamName, externalId: r.externalId, data: r.data ?? {}, deletedAt })
-            // A tombstone keeps the record's last data.
-            .onConflictDoUpdate({
-              target: [schema.records.connectionId, schema.records.stream, schema.records.externalId],
-              set: r.deleted ? { deletedAt } : { data: r.data ?? {}, deletedAt: null, updatedAt: new Date() },
-            })
-        }
-        await tx
-          .insert(schema.syncState)
-          .values({ connectionId, workspaceId, stream: streamName, cursor })
-          .onConflictDoUpdate({ target: [schema.syncState.connectionId, schema.syncState.stream], set: { cursor, updatedAt: new Date() } })
+        await savePage(tx, { connectionId, workspaceId, stream: streamName }, result.records, cursor)
         await tx.update(schema.syncRuns).set({ recordCount: sql`${schema.syncRuns.recordCount} + ${result.records.length}` }).where(eq(schema.syncRuns.id, run.id))
       })
       records += result.records.length
@@ -146,7 +132,40 @@ export async function runSync(deps: SyncDeps, job: Pick<Job<SyncJob>, 'data'>): 
   return { status: 'ok', records }
 }
 
-/** A job the worker will never run: its workspace doesn't own the connection, or the stream is gone. */
+/** One page in one transaction: its records (deletes as tombstones) and the cursor that follows them. */
+export async function savePage(tx: Tx, { connectionId, workspaceId, stream }: { connectionId: string; workspaceId: string; stream: string }, records: SyncRecord[], cursor: unknown) {
+  // The cursor first: its row lock serialises the pages that write one stream (a stale run still going
+  // while the next starts), and every updated_at below is stamped while holding it, with clock_timestamp()
+  // rather than the transaction's start. So stamps follow commit order (a commit is visible before its
+  // locks go), and a reader of the records API resuming from the last (updated_at, external_id) it saw
+  // never misses a page that committed late.
+  await tx
+    .insert(schema.syncState)
+    .values({ connectionId, workspaceId, stream, cursor })
+    .onConflictDoUpdate({ target: [schema.syncState.connectionId, schema.syncState.stream], set: { cursor, updatedAt: new Date() } })
+  // ponytail: wall-clock stamps; a backwards NTP step between two pages could sort a page behind a
+  // cursor already returned. A per-stream sequence if that ever matters.
+  const updatedAt = sql`clock_timestamp()`
+  for (const r of records) {
+    const deletedAt = r.deleted ? updatedAt : null
+    await tx
+      .insert(schema.records)
+      .values({ connectionId, workspaceId, stream, externalId: r.externalId, data: r.data ?? {}, deletedAt, updatedAt })
+      // A tombstone keeps the record's last data, and moves it up the read API's order like any change;
+      // a delete the provider sends again changes nothing.
+      .onConflictDoUpdate({
+        target: [schema.records.connectionId, schema.records.stream, schema.records.externalId],
+        set: r.deleted
+          ? {
+              deletedAt: sql`coalesce(${schema.records.deletedAt}, clock_timestamp())`,
+              updatedAt: sql`case when ${schema.records.deletedAt} is null then clock_timestamp() else ${schema.records.updatedAt} end`,
+            }
+          : { data: r.data ?? {}, deletedAt: null, updatedAt },
+      })
+  }
+}
+
+/** A job the worker will never run: its workspace doesn't own the connection. The worker drops its scheduler. */
 export class RefusedJob extends Error {}
 
 /** Writes a `running` row unless one for this stream started within STALE_MS; an older

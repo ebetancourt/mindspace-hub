@@ -1,0 +1,31 @@
+meta {
+  name: Records - first page, in the order they changed
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/v1/connections/{{todoistConn}}/records/tasks?limit=2
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{readToken}}
+}
+
+script:post-response {
+  bru.setVar('recordsCursor', res.getBody().cursor);
+}
+
+tests {
+  test("200, t2 and t3 (t1 changed later), more to come", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b.records.map((r) => r.externalId)).to.eql(['t2', 't3']);
+    expect(b.records[0]).to.include({ deletedAt: null });
+    expect(b.records[0].data).to.include({ id: 't2' });
+    expect(b.hasMore).to.equal(true);
+    expect(b.cursor).to.be.a('string');
+  });
+}

@@ -1,0 +1,22 @@
+meta {
+  name: Records - a token without the stream's scope gets 403
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/v1/connections/{{todoistConn}}/records/tasks
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{gmailToken}}
+}
+
+tests {
+  test("403 { error: 'insufficient_scope' }", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody()).to.eql({ error: 'insufficient_scope' });
+  });
+}

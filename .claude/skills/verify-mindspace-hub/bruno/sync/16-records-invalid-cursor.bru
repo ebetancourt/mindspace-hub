@@ -1,0 +1,27 @@
+meta {
+  name: Records - a crafted cursor gets 400, not a database error
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/v1/connections/{{todoistConn}}/records/tasks?cursor={{badCursor}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{readToken}}
+}
+
+script:pre-request {
+  // 20 digits overflows bigint: the route must refuse it before it reaches Postgres.
+  bru.setVar('badCursor', Buffer.from(JSON.stringify(['99999999999999999999', 't1'])).toString('base64url'));
+}
+
+tests {
+  test("400 { error: 'invalid_cursor' }", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody()).to.eql({ error: 'invalid_cursor' });
+  });
+}

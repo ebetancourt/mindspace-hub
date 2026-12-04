@@ -41,7 +41,7 @@ export default defineConnector({
       run: (ctx, input) => ctx.json(`/things${input.cursor ? `?cursor=${encodeURIComponent(input.cursor)}` : ''}`),
     }),
   },
-  // streams: { things: stream({ every: '15m', run: async (ctx, cursor) => ({ records: [], cursor, done: true }) }) },
+  // streams: { things: stream({ scope: 'example:read', every: '15m', run: async (ctx, cursor) => ({ records: [], cursor, done: true }) }) },
   // proxy: { allow: ['GET /things*'] },     // needs 'example:proxy'
   // mcp: { url: 'https://mcp.example.com/mcp' }, // needs 'example:mcp'
 })

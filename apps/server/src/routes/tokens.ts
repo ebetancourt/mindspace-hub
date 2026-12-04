@@ -37,8 +37,9 @@ const unauthenticated = (reply: FastifyReply) => reply.code(401).header('www-aut
 export function bearer({ db, redis }: Pick<Deps, 'db' | 'redis'>) {
   const allow = limiter(redis)
   return {
-    /** A live token holding `scope`: 401 if missing, unknown, revoked or expired; 403 without the scope. */
-    authenticate: (scope: string) => async (req: FastifyRequest, reply: FastifyReply) => {
+    /** A live token holding `scope`: 401 if missing, unknown, revoked or expired; 403 without the scope.
+     * Without `scope`, the route checks one itself (the records API: it depends on the stream). */
+    authenticate: (scope?: string) => async (req: FastifyRequest, reply: FastifyReply) => {
       const token = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')?.[1] ?? ''
       const workspace = TOKEN.exec(token)?.[1]
       if (!workspace) return unauthenticated(reply) // malformed: never reaches the database
@@ -59,7 +60,7 @@ export function bearer({ db, redis }: Pick<Deps, 'db' | 'redis'>) {
         await allow(failKey, FAILED_LOOKUPS)
         return unauthenticated(reply)
       }
-      if (!t.scopes.includes(scope)) return reply.code(403).send({ error: 'insufficient_scope' })
+      if (scope && !t.scopes.includes(scope)) return reply.code(403).send({ error: 'insufficient_scope' })
       req.bearer = { ...t, workspaceId }
     },
     /** The route's connection: in the token's allowlist, in its workspace (RLS), of this connector. Else 404. */

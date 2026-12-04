@@ -141,6 +141,8 @@ export const action = <I extends z.ZodType, O extends z.ZodType>(a: Action<I, O>
 export type SyncRecord = { externalId: string; data: unknown; deleted?: boolean }
 
 export interface Stream {
+  /** The Mindspace token scope that reads its records (GET /v1/connections/{id}/records/{stream}), e.g. 'gmail:read'. */
+  scope: string
   /** How often the worker runs it: a number and s, m, h or d, e.g. '15m'. At least a minute. */
   every: string
   /** One page. Return done: false to be called again straight away with the new cursor.
@@ -223,6 +225,7 @@ export function validateConnector(c: Connector): string[] {
   }
   for (const [name, s] of Object.entries(c.streams ?? {})) {
     if (!ID.test(name)) at(`stream ${name}: name must match ${ID}`)
+    if (!Object.hasOwn(c.scopes, s.scope)) at(`stream ${name} uses undeclared scope "${s.scope}"`)
     if (!(everyMs(s.every) >= 60_000)) at(`stream ${name}: every must be like '15m' and at least a minute`)
   }
   if (c.instance) errors.push(...validateInstance(c).map((e) => `${c.id}: ${e}`))

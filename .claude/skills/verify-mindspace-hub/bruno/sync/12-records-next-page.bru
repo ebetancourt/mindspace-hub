@@ -1,0 +1,25 @@
+meta {
+  name: Records - next page from the cursor, the tombstone included
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/v1/connections/{{todoistConn}}/records/tasks?limit=2&cursor={{recordsCursor}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{readToken}}
+}
+
+tests {
+  test("200, t4 added and t1 deleted by Sync now, nothing more", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b.records.map((r) => (r.deletedAt ? '-' : '') + r.externalId)).to.eql(['t4', '-t1']);
+    expect(b.records[1].data).to.include({ id: 't1' }); // the tombstone keeps the last data
+    expect(b.hasMore).to.equal(false);
+  });
+}

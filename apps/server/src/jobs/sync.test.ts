@@ -36,13 +36,14 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('sync', () => {
     scopes: { 'synctest:read': 'Read' },
     streams: {
       items: stream({
+        scope: 'synctest:read',
         every: '15m',
         run: (ctx, cursor) => {
           calls.push(cursor)
           return run(ctx, cursor)
         },
       }),
-      more: stream({ every: '15m', run: (ctx, cursor) => more(ctx, cursor) }),
+      more: stream({ scope: 'synctest:read', every: '15m', run: (ctx, cursor) => more(ctx, cursor) }),
     },
   })
   const deps = { db, secrets, find: (id: string): Connector | undefined => (id === 'synctest' ? testConnector : undefined) }

@@ -256,6 +256,7 @@ export default defineConnector({
   streams: {
     // Gmail: the last 30 days first, then the history feed from the history id taken before that.
     gmail: stream({
+      scope: 'gmail:read',
       every: '15m',
       run: async (ctx, cursor) => {
         const c = cursor as { historyId: string; pageToken?: string; backfill?: true } | null
@@ -292,6 +293,7 @@ export default defineConnector({
     // Calendar: events on the primary calendar, then its sync token. Cancelled events are tombstones.
     // ponytail: primary calendar only; list calendarList and sync each when someone needs the others.
     calendar: stream({
+      scope: 'calendar:read',
       every: '15m',
       run: async (ctx, cursor) => {
         const c = cursor as { syncToken?: string; pageToken?: string } | null
@@ -310,6 +312,7 @@ export default defineConnector({
     }),
     // Drive: every file first, then the changes feed from the token taken before that.
     drive: stream({
+      scope: 'drive:read',
       every: '15m',
       run: async (ctx, cursor) => {
         const c = cursor as { changes: string } | { start: string; list?: string } | null

@@ -162,6 +162,7 @@ export default defineConnector({
 /** One resource type from the sync endpoint: '*' gets everything, then each sync token gets what changed since. */
 function sync(resource: 'items' | 'projects') {
   return stream({
+    scope: 'todoist:read',
     every: '15m',
     run: async (ctx, cursor) => {
       const syncToken = (cursor as { syncToken: string } | null)?.syncToken ?? '*'

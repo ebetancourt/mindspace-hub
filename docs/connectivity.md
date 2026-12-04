@@ -34,7 +34,7 @@ Each connection is one upstream account, and every type supports multiple accoun
 | Surface | What callers get | Upstream access inside it |
 | --- | --- | --- |
 | `actions` | Typed REST routes with zod input and output | `ctx.fetch` / `ctx.json` (signed; any HTTP method upstream) and, for sessions, `ctx.browser` |
-| `streams` | Scheduled incremental sync into `records`, with a cursor in `sync_state` and history in `sync_runs`. Built (#14): Gmail, Calendar, Drive, Todoist tasks and projects | As above |
+| `streams` | Scheduled incremental sync into `records`, with a cursor in `sync_state` and history in `sync_runs`. Built (#14): Gmail, Calendar, Drive, Todoist tasks and projects. Apps read them with `GET /v1/connections/{id}/records/{stream}` and the stream's scope (#21) | As above |
 | `proxy` | Allowlisted raw passthrough | Signed by the server |
 | `mcp` | MCP upstream proxied byte for byte | Credential swapped in by the server |
 
@@ -60,7 +60,6 @@ Each gap is listed with what it would take. Most are one new strategy in `packag
 | Bring-your-own OAuth app per workspace | Teams with their own Google Cloud project | Listed under Later in the scope (#26) |
 | Inbound webhooks and push from providers | Gmail Pub/Sub, Calendar and Drive watch channels, Todoist webhooks | A `webhooks` surface: a public route with per-connector signature checks that enqueues a sync. Listed under Later. (#25) |
 | Outbound events to apps | "Tell my agent when a new email syncs" | Webhook subscriptions or SSE over changes to `records`. Not planned yet. (#27) |
-| A read API over synced `records` | Querying synced Gmail or Todoist data instead of calling the provider live | A `GET /v1/{connectionId}/records/{stream}` route. Streams are built (#14), but no route exposes what they store. (#21) |
 | Mindspace Hub as one MCP server | One MCP endpoint whose tools are every connection's typed actions | Generate MCP tools from the action zod schemas. The current plan only passes through to upstream MCP servers. (#23) |
 | Local (stdio) MCP servers | Desktop MCP servers started with `npx` | A sandboxed container per connection. Only remote streamable-HTTP MCP is supported. |
 | Protocols other than HTTP | IMAP and SMTP for generic email, SFTP, databases, gRPC, upstream WebSockets | `ctx` only offers `fetch`. Each protocol would be a new `ctx` capability. |
