@@ -18,7 +18,7 @@ script:pre-request {
 
 script:post-response {
   const cookie = (name) => [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith(name + '='))?.split(';')[0].slice(name.length + 1);
-  bru.setVar('csrf', cookie('msh_csrf'));
+  bru.setVar('csrf', cookie(bru.getEnvVar('csrfCookie')));
   bru.setVar('email', `bruno-${Date.now()}@example.com`);
   bru.setVar('password', 'correct horse battery');
 }
@@ -29,8 +29,8 @@ tests {
     expect(res.getBody()).to.eql({ error: "unauthenticated" });
   });
   test("sets a csrf cookie the page can read (not HttpOnly)", function () {
-    const c = [].concat(res.getHeader('set-cookie')).map(String).find((c) => c.startsWith('msh_csrf='));
-    expect(c).to.match(/^msh_csrf=[A-Za-z0-9_-]{43}; /);
+    const c = [].concat(res.getHeader('set-cookie')).map(String).find((c) => c.startsWith(bru.getEnvVar('csrfCookie') + '='));
+    expect(c).to.match(new RegExp(`^${bru.getEnvVar('csrfCookie')}=[A-Za-z0-9_-]{43}; `));
     expect(c).to.not.match(/HttpOnly/i);
   });
 }

@@ -8,7 +8,7 @@ import { and, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { App, Deps } from '../app.ts'
-import { Err, limiter, newToken, sessionOf, sha256 } from './auth.ts'
+import { Err, ipKey, limiter, newToken, sessionOf, sha256 } from './auth.ts'
 
 const { apiTokens, connections } = schema
 
@@ -43,7 +43,7 @@ export function bearer({ db, redis }: Pick<Deps, 'db' | 'redis'>) {
       const token = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')?.[1] ?? ''
       const workspace = TOKEN.exec(token)?.[1]
       if (!workspace) return unauthenticated(reply) // malformed: never reaches the database
-      const failKey = `bearer:ip:${req.ip}`
+      const failKey = `bearer:ip:${ipKey(req.ip)}`
       if (Number(await redis.get(`ratelimit:${failKey}`)) >= FAILED_LOOKUPS) {
         return reply.code(429).header('retry-after', 60).send({ error: 'rate_limited' })
       }

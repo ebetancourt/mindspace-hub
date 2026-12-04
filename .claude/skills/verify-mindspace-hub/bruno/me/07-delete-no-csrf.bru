@@ -11,7 +11,7 @@ delete {
 }
 
 headers {
-  Cookie: msh_csrf={{csrf}}; msh_session={{accountSession}}
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{accountSession}}
 }
 
 body:json {

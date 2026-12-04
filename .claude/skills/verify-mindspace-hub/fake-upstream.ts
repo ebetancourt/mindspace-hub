@@ -86,7 +86,7 @@ function write(provider: string, method: string, path: string, raw: string): obj
   return undefined
 }
 
-export function startFakeUpstream(port = 0) {
+export function startFakeUpstream(port = 0, host = '127.0.0.1') {
   const codes = new Map<string, { account: string; challenge: string | null; redirect: string; client: string }>()
   const tokens = new Map<string, string>() // access token -> account
   const calls = new Map<string, number>() // 'METHOD /provider/path' -> count, for GET /calls
@@ -195,7 +195,7 @@ export function startFakeUpstream(port = 0) {
   })
 
   return new Promise<{ url: string; close: () => Promise<void> }>((ok) =>
-    server.listen(port, '127.0.0.1', () =>
+    server.listen(port, host, () =>
       ok({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => new Promise((done) => server.close(() => done())) }),
     ),
   )
@@ -247,6 +247,6 @@ function syncFeed(provider: string, path: string, q: URLSearchParams, body: URLS
 }
 
 if (import.meta.main) {
-  const { url } = await startFakeUpstream(Number(process.argv[2]))
+  const { url } = await startFakeUpstream(Number(process.argv[2]), process.argv[3]) // host: 0.0.0.0 in prod-up's container
   console.log(`fake upstream listening on ${url}`)
 }

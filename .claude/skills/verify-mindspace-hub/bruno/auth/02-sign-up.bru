@@ -11,7 +11,7 @@ post {
 }
 
 headers {
-  Cookie: msh_csrf={{csrf}}
+  Cookie: {{csrfCookie}}={{csrf}}
   X-CSRF-Token: {{csrf}}
 }
 
@@ -20,8 +20,8 @@ body:json {
 }
 
 script:post-response {
-  const c = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith('msh_session='));
-  bru.setVar('session', c?.split(';')[0].slice('msh_session='.length));
+  const c = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith(bru.getEnvVar('sessionCookie') + '='));
+  bru.setVar('session', c?.split(';')[0].slice((bru.getEnvVar('sessionCookie') + '=').length));
 }
 
 tests {
@@ -34,10 +34,11 @@ tests {
     bru.setVar('workspaceId', b.workspace.id);
   });
   test("session cookie is HttpOnly, SameSite=Lax, 30 days", function () {
-    const c = [].concat(res.getHeader('set-cookie')).map(String).find((c) => c.startsWith('msh_session='));
+    const c = [].concat(res.getHeader('set-cookie')).map(String).find((c) => c.startsWith(bru.getEnvVar('sessionCookie') + '='));
     expect(c).to.match(/HttpOnly/);
     expect(c).to.match(/SameSite=Lax/);
-    expect(c).to.not.match(/Secure/); // http instance; Secure (and __Host-) when PUBLIC_URL is https
+    // Secure (and the __Host- prefix, in sessionCookie) exactly when the instance is https.
+    if (bru.getEnvVar('baseUrl').startsWith('https:')) expect(c).to.match(/; Secure/); else expect(c).to.not.match(/Secure/);
     const days = (new Date(c.match(/Expires=([^;]+)/)[1]) - Date.now()) / 864e5;
     expect(days).to.be.within(29.9, 30.1);
   });

@@ -11,7 +11,7 @@ delete {
 }
 
 headers {
-  Cookie: msh_csrf={{csrf}}; msh_session={{accountSession}}
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{accountSession}}
   X-CSRF-Token: {{csrf}}
 }
 
@@ -22,7 +22,7 @@ body:json {
 tests {
   test("204 and clears the session cookie", function () {
     expect(res.getStatus()).to.equal(204);
-    const c = [].concat(res.getHeader('set-cookie')).map(String).find((c) => c.startsWith('msh_session='));
-    expect(c).to.match(/^msh_session=;/);
+    const c = [].concat(res.getHeader('set-cookie')).map(String).find((c) => c.startsWith(bru.getEnvVar('sessionCookie') + '='));
+    expect(c).to.match(new RegExp(`^${bru.getEnvVar('sessionCookie')}=;`));
   });
 }

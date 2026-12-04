@@ -53,7 +53,7 @@ until(f"{CARDS}.length", 3, 15)
 shot("connected-three")
 
 # Side effects: one encrypted credential per connection; Google's expires and refreshes, Todoist's doesn't.
-assert psql(f"""select c.connector_id || ':' || c.display_name || ':' || (cr.expires_at is not null) || ':' || (position('at-' in cr.ciphertext) = 0)
+assert psql(f"""select c.connector_id || ':' || c.display_name || ':' || (cr.expires_at is not null) || ':' || (position(convert_to('at-', 'UTF8') in decode(cr.ciphertext, 'base64')) = 0)
   from connections c join credentials cr on cr.connection_id = c.id where c.workspace_id = '{ws}' order by c.created_at""").split("\n") == [
     "google:ada@example.com:true:true", "google:bob@example.com:true:true", "todoist:ada@todoist.example:false:true"]
 # The callback's other outcomes map to toasts too (the server side is in connect.test.ts).

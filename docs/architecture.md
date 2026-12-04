@@ -118,6 +118,10 @@ Only types are generated; the runtime is two small libraries. Because connector 
 
 Provider credentials are encrypted with AES-256-GCM under `SECRETS_KEY`. Each row stores `key_version`, so rotation is: make the new key current (`SECRETS_KEY`, `SECRETS_KEY_VERSION`) and move the old one to `SECRETS_KEYS_PREVIOUS` (`version:base64,…`), re-encrypt rows lazily or in a job, then retire the old key. The code is `apps/server/src/services/secrets.ts`. `buildCtx` (`services/ctx.ts`) decrypts a credential into the closure of a signed `ctx`, and refreshes an expired OAuth token under `SELECT … FOR UPDATE` so concurrent callers make one exchange; `invalid_grant` marks the connection `needs_reconnect`. OAuth clients come from `MINDSPACE_<CONNECTOR>_CLIENT_ID` and `_CLIENT_SECRET`. The key comes from the environment locally and from a KMS in production.
 
+## Production
+
+`deploy/compose.yaml` runs the images behind Caddy, the only public listener: it terminates TLS, serves the built web app and proxies `/v1` and `/health` to the API. The API sets its own security headers and limits a client (an IPv4 address or an IPv6 /64) to 600 requests a minute and 1 MiB bodies, taking the client's address from `X-Forwarded-For` only from proxies listed in `TRUST_PROXY`. With `NODE_ENV=production` it refuses the development-only settings (the SSRF allowlist, the test-site connector, provider URL overrides). See [deploy.md](deploy.md) and [threat-model.md](threat-model.md).
+
 ## Local development
 
 `docker-compose.yml` runs Postgres 18, Redis 8 and the `browser` service (Playwright `run-server`, built from `docker/browser/`); the apps run on the host. The browser has its own network and egress rules that refuse private and link-local addresses, and the host ports bind to loopback. Redis runs with `noeviction` because an evicted key is a lost job. Ports default to 5460 and 6390 to avoid clashing with other local stacks; override them with `POSTGRES_PORT` and `REDIS_PORT`.

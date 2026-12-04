@@ -1,0 +1,49 @@
+# The only public listener (docs/deploy.md). SITE_ADDRESS is the hub's domain: Caddy gets and renews its
+# certificate (ACME) and redirects http to https. CADDY_TLS="tls internal" uses Caddy's own CA instead
+# (a local stack; the verify skill's prod-up).
+{
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 30s
+			idle 2m
+		}
+	}
+}
+
+{$SITE_ADDRESS} {
+	{$CADDY_TLS}
+	encode zstd gzip
+
+	# Fastify refuses the same with 413 (its default bodyLimit), behind any proxy.
+	request_body {
+		max_size 1MiB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# The API sets its own CSP, nosniff and Referrer-Policy (apps/server/src/app.ts).
+	@api path /v1 /v1/* /health
+	handle @api {
+		# Caddy replaces the client's X-Forwarded-For with the address it sees; the API trusts it (TRUST_PROXY).
+		reverse_proxy server:3060
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+		header {
+			# Same origin only: scripts, styles, fonts and the API (fetch and the live sign-in's WebSocket). Inline
+			# styles because the toasts (sonner) and dialogs' scroll lock add <style> elements at run time; scripts stay strict.
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+			Cross-Origin-Opener-Policy same-origin
+		}
+	}
+}

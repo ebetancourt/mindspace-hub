@@ -21,8 +21,8 @@ A connector with `proxy` also gets `/v1/{connectorId}/{connectionId}/proxy/<upst
 - **Headers and body out.**
   - The body streams back byte for byte.
   - These headers pass: `content-type`, `content-length`, `content-disposition`, `content-language`, `content-range`, `accept-ranges`, `etag`, `last-modified` and `retry-after`. If the upstream compressed anyway, fetch decodes the body and `content-length` is dropped.
-  - Added: `x-content-type-options: nosniff`, `content-security-policy: sandbox` and `cache-control: no-store`, because the content is served from Mindspace's origin.
-  - Never passed: `Set-Cookie`, hop-by-hop headers, the upstream's caching headers, and anything else.
+  - Added: `x-content-type-options: nosniff`, `content-security-policy: sandbox` and `cache-control: no-store`, because the content is served from Mindspace's origin, plus the API-wide `referrer-policy: no-referrer`. The proxy's own error replies (403, 409, 502, 504) carry the API-wide `default-src 'none'; frame-ancestors 'none'` instead of `sandbox` ([public-listener.md](public-listener.md)).
+  - Never passed: `Set-Cookie`, hop-by-hop headers, the upstream's `cache-control` and `expires`, and anything else.
   - An upstream that dies mid-body cuts the response off (or, before the headers went out, gets **500** `internal`); the server logs it and stays up, and the call still has one audit row.
 - **Status.** The upstream's status and body pass through, except a **401, which becomes 403** so it can't be read as a bad Mindspace token.
   - Unreachable gives **502** `upstream_unreachable`; a timeout gives **504** `upstream_timeout`.

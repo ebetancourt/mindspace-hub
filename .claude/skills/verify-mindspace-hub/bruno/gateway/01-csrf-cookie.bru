@@ -18,7 +18,7 @@ script:pre-request {
 
 script:post-response {
   const cookie = (name) => [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith(name + '='))?.split(';')[0].slice(name.length + 1);
-  bru.setVar('csrf', cookie('msh_csrf'));
+  bru.setVar('csrf', cookie(bru.getEnvVar('csrfCookie')));
   bru.setVar('email', `bruno-gateway-${Date.now()}@example.com`);
   bru.setVar('password', 'correct horse battery');
 }

@@ -6,8 +6,8 @@ docs {
   Connections API (#7): list, rename, disconnect, all scoped to the session's
   workspace. Run the folder in order. 01 signs up a fresh account, then seeds
   rows straight into the verify Postgres as the owner role (docker exec psql
-  in the {{pgContainer}} container; verify.sh passes this instance's), because
-  no connect flow exists yet: two connections in this workspace, a credential
+  in the {{pgContainer}} container; verify.sh passes this instance's), so the
+  fixtures are exact and fast: two connections in this workspace, a credential
   and sync rows on the second, and a connection in another workspace.
   Needs the developer sandbox (verify.sh passes --sandbox developer) and
   child_process in bruno.json's moduleWhitelist.

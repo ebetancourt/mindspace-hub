@@ -17,9 +17,9 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 | Browser service (the product's, for browser sessions) | compose service `browser` on :3570 (`BROWSER_WS_URL` for `cli`), image `mindspace-hub-browser:1.65.0` | `browser` on :3470 |
 | Fake cookie site and sign-in browser | `fake-cookie-site.ts` on :7460 (the "Test site" connector's site, `MINDSPACE_TEST_SITE=1`), and a host Chromium on :7660 that the **API** signs in with, since the browser service refuses loopback ([browser-sessions.md](features/browser-sessions.md)) | none |
 
-**Parallel instances:** set `MSV_OFFSET=<n>` on *every* `verify.sh` call. It moves all ten ports (API, web, CDP, Postgres, Redis, Storybook, the browser service, the fake upstream, the fake cookie site and the sign-in browser) by `n` and names the instance `mshub-verify-<n>` (tmux session, compose project `mindspace-hub-verify-<n>`, browser-use daemon). Give each parallel lane its own offset (10, 20, …; see [docs/delivery.md](../../../docs/delivery.md)). Two instances with the same offset can't run at once: `up` refuses if that tmux session exists.
+**Parallel instances:** set `MSV_OFFSET=<n>` on *every* `verify.sh` call. It moves all twelve ports (API, web, CDP, Postgres, Redis, Storybook, the browser service, the fake upstream, the fake cookie site, the sign-in browser, and `prod-up`'s https and fake upstream) by `n` and names the instance `mshub-verify-<n>` (tmux session, compose project `mindspace-hub-verify-<n>`, browser-use daemon). Give each parallel lane its own offset (10, 20, …; see [docs/delivery.md](../../../docs/delivery.md)). Two instances with the same offset can't run at once: `up` refuses if that tmux session exists.
 
-**Prerequisites:** Docker running, `pnpm install` done, `tmux`, `uv` (for `uvx`), `git`, `curl`, `lsof`, `openssl` and `shasum`, and Playwright's Chromium (`pnpm --filter @mindspace-hub/ui exec playwright install chromium`). The Bruno CLI and browser-use are fetched on demand at pinned versions (`@usebruno/cli@4.4.0`, `browser-use==1.0.9`). Bump them in `verify.sh`. It runs on macOS and Linux; on Linux it starts Chromium with `--no-sandbox`, as Playwright does, because Ubuntu's AppArmor blocks Chromium's sandbox.
+**Prerequisites:** Docker running (Compose 2.24+ for `prod-up`'s `!override`), `pnpm install` done, `tmux`, `uv` (for `uvx`), `git`, `curl`, `lsof`, `openssl` and `shasum`, and Playwright's Chromium (`pnpm --filter @mindspace-hub/ui exec playwright install chromium`). The Bruno CLI and browser-use are fetched on demand at pinned versions (`@usebruno/cli@4.4.0`, `browser-use==1.0.9`). Bump them in `verify.sh`. It runs on macOS and Linux; on Linux it starts Chromium with `--no-sandbox`, as Playwright does, because Ubuntu's AppArmor blocks Chromium's sandbox.
 
 ## Launch
 
@@ -30,6 +30,17 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 This starts the compose project (Postgres, Redis and the browser service, whose image it builds on first use) and waits until it is healthy, runs `pnpm db:migrate` into the empty database, then opens tmux session `mshub-verify` with windows `api`, `fake-upstream`, `fake-cookie-site`, `signin-browser`, `worker`, `web` and `chrome`. It returns when `GET :3160/health`, `GET :5273/`, `GET :9333/json/version`, the fake upstream's `GET :7160/health` and the fake cookie site's `GET :7460/login` all answer and the sign-in browser holds :7660. It prints the evidence directory for this run.
 
 The API and worker run with plain `node` and do not reload. **After changing app code: `down`, then `up`.** Vite does hot-reload the web app.
+
+## The production images: `prod-up`, then `--prod`
+
+```sh
+.claude/skills/verify-mindspace-hub/verify.sh prod-up     # after up: builds and starts deploy/compose.yaml behind Caddy
+.claude/skills/verify-mindspace-hub/verify.sh bru --prod  # the collection over https://localhost:8443 (+ offset)
+.claude/skills/verify-mindspace-hub/verify.sh drive --prod e2e-journey
+.claude/skills/verify-mindspace-hub/verify.sh prod-down   # down does this too
+```
+
+`prod-up` runs the production images (`deploy/compose.yaml`, layered with `compose.prod.yaml` here) as compose project `mindspace-hub-verify[-<n>]-prod`, beside the running instance. Caddy serves https on 127.0.0.1:8443 (plus the offset) with its own CA, copied to `.verify/<instance>/prod-ca.crt`. The fake upstream runs in the API container's network namespace on :7860 (plus the offset), so the API, the worker, Bruno and Chromium share one URL for it. `bru`, `browse`, `drive` and `env` take `--prod` (right after the verb; other verbs refuse it) to target it: `MSV_API` and `MSV_WEB` become the https origin, `MSV_PROJECT` the `-prod` project, `MSV_UPSTREAM` its fake upstream, and `MSV_CACERT` the CA. Bruno uses the `production` environment (cookies `__Host-msh_*`) with `--cacert`. `prod-up` refuses to run twice (its database passwords are set once): `prod-down` first. Details and gotchas: [public-listener.md](features/public-listener.md).
 
 ## Doctor
 
@@ -77,9 +88,9 @@ $V bru connectors           # one folder
 $V bru gateway/unknown-route.bru
 ```
 
-The harness passes this instance's `baseUrl`, `pgContainer` and `upstream` (the fake upstream's URL) over the `verify` environment, runs Bruno's **developer sandbox** (so a script may `require('child_process')`, whitelisted in `bruno.json`, to seed rows with `docker exec … psql` as the owner role) and **disables Bruno's cookie jar**: every request sends its cookies in a `Cookie` header, as a browser would. Results go to `bruno-<path>.json`, `bruno-<path>.xml` (JUnit) and `bruno-<path>.log` (`bruno-all.*` for the whole collection), so separate runs don't overwrite each other. A failing `tests {}` block exits 1, and a mistyped path exits non-zero (5).
+The harness passes this instance's `baseUrl`, `pgContainer`, `redisContainer`, `upstream` (the fake upstream's URL) and `cookieSite` over the `verify` environment, runs Bruno's **developer sandbox** (so a script may `require('child_process')`, whitelisted in `bruno.json`, to seed rows with `docker exec … psql` as the owner role) and **disables Bruno's cookie jar**: every request sends its cookies in a `Cookie` header, as a browser would. Results go to `bruno-<path>.json`, `bruno-<path>.xml` (JUnit) and `bruno-<path>.log` (`bruno-all.*` for the whole collection), so separate runs don't overwrite each other. A failing `tests {}` block exits 1, and a mistyped path exits non-zero (5).
 
-To check a deployed HTTPS instance, add `bruno/environments/<name>.bru` with its `baseUrl`, plus a `token` var holding an API token from that instance (the `gateway` and `tokens` folders make their own on the verify instance). Then run `cd bruno && pnpm dlx @usebruno/cli@4.4.0 run -r --env <name>`. Use `--cacert` for a private CA. Skip `bruno/connections` there: it seeds rows through the verify instance's Postgres container, so it runs only against a verify instance.
+Cookie names come from the environment (`sessionCookie`, `csrfCookie`): `msh_*` on a verify instance, `__Host-msh_*` over https. To check a real deployment, copy `bruno/environments/production.bru` with its `baseUrl` and run `cd bruno && pnpm dlx @usebruno/cli@4.4.0 run listener -r --env <name>` (`--cacert` for a private CA). Most other folders seed rows with `docker exec` into `pgContainer` or use the fake upstream, so they run only against a verify instance or `prod-up`.
 
 Write a new request for every new route: `meta`, the request block, and a `tests {}` block that asserts status and body shape with `res.getStatus()` and `res.getBody()`.
 
@@ -106,7 +117,7 @@ browser-use runs the script against this instance's Chromium (`BU_CDP_URL`, daem
 - `shot(name)`: saves `<name>.png` to the evidence directory.
 - `open_storybook(story_id, theme)`: opens one story in this instance's Storybook (:6106 plus the offset), first starting it in a `storybook` tmux window (log `storybook.log`) if it isn't up. Its theme comes from the toolbar global, not `color_scheme()`.
 - `dismiss_dialog()`
-- `psql(sql)`: runs SQL in this instance's Postgres as the owner role (it bypasses RLS) and returns the rows as tab-separated lines. Use it to seed fixtures and check side effects, never in place of a user action.
+- `psql(sql)`: runs SQL in this instance's Postgres as the owner role (it bypasses RLS) and returns the rows as lines, columns separated by `|`. Use it to seed fixtures and check side effects, never in place of a user action.
 - `sign_in(email=None, password=PASSWORD)`: signs up a fresh account through the form and waits for Connections. If the first click sends nothing (rare: the form wasn't ready), it submits once more; a refused sign-up (an error banner) fails at once. Every route except `/sign-in` and `/sign-up` needs a session, so drives start with it. It returns the email.
 - the constants `WEB`, `API`, `EVIDENCE` and `PASSWORD` (what `sign_in()` signs up with).
 
@@ -124,7 +135,8 @@ Each `up` creates `.verify-evidence/<YYYYmmdd-HHMMSS>-<instance>/`. It is gitign
 
 - `api.log`, `worker.log`, `web.log`, `chrome.log`, `fake-upstream.log`, `fake-cookie-site.log`, `signin-browser.log` and `migrate.log`
 - `cli-*.log` and `cli.tsv`
-- `bruno-<path>.json`, `.xml` (JUnit) and `.log`
+- `bruno-<path>.json`, `.xml` (JUnit) and `.log` (`bruno-prod-<path>.*` with `--prod`)
+- `prod-up.log` and `prod.log` (the containerised stack's build and container logs), `drive-prod-<feature>.log`
 - `drive-<feature>.log`, and `storybook.log` if a drive started Storybook
 - screenshots from `shot()`
 
@@ -145,7 +157,7 @@ This kills only this instance's tmux session (API, worker, Vite, Chromium, the f
 
 ## CI
 
-The `verify` job in `.github/workflows/ci.yml` runs this skill on every PR and every push to `main`: `up`, `doctor`, the browser service's egress test (`cli browser-service`, see [browser-sessions.md](features/browser-sessions.md)), `drive --all`, `bru` (the whole collection), then `down`. The drives go first because `bruno/auth` spends the sign-in rate limit for 60 seconds. The collection signs up 11 times, more than the per-IP limit of 10 a minute, so the last folder, `tokens/02`, gets a 429: it then waits out the window (`Retry-After`) and signs up again. It uploads `.verify-evidence/` as the artifact `verify-evidence` even when a step fails. Bruno and the drives still run after a failed `doctor`, so one run shows every failure. It installs tmux, lsof, uv and Playwright's Chromium itself. A new drive or Bruno request is in CI as soon as it is in this directory.
+The `verify` job in `.github/workflows/ci.yml` runs this skill on every PR and every push to `main`: `up`, `doctor`, the browser service's egress test (`cli browser-service`, see [browser-sessions.md](features/browser-sessions.md)), `drive --all`, `bru` (the whole collection), then `prod-up` (which builds the three production images), `drive --prod e2e-journey` and `bru --prod`, then `down`. The drives go first because `bruno/auth` spends the sign-in rate limit for 60 seconds. The collection signs up 11 times, more than the per-IP limit of 10 a minute, so the last folder, `tokens/02`, gets a 429: it then waits out the window (`Retry-After`) and signs up again. It uploads `.verify-evidence/` as the artifact `verify-evidence` even when a step fails. Bruno and the drives still run after a failed `doctor`, so one run shows every failure. It installs tmux, lsof, uv and Playwright's Chromium itself. A new drive or Bruno request is in CI as soon as it is in this directory.
 
 ## Feature map
 

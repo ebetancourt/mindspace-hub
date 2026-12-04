@@ -52,7 +52,7 @@ jobs:
   # The verification skill end to end: the same up/doctor/bru/drive a PR's author runs by hand.
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20   # a drive stuck on a native alert or a hung CDP call would otherwise hold the runner for 6 hours
+    timeout-minutes: 30   # a drive stuck on a native alert or a hung CDP call would otherwise hold the runner for 6 hours
     env:
       V: .claude/skills/verify-mindspace-hub/verify.sh
     steps:
@@ -77,6 +77,15 @@ jobs:
         run: $V drive --all
       - if: ${{ !cancelled() && steps.up.outcome == 'success' }}
         run: $V bru   # after the drives: bruno/auth spends the sign-in rate limit for 60s
+      # The production images (deploy/compose.yaml) behind Caddy over https: build them, then the whole collection and the journey.
+      - if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        id: prod
+        name: Build the images and start them (prod-up)
+        run: $V prod-up
+      - if: ${{ !cancelled() && steps.prod.outcome == 'success' }}
+        run: $V drive --prod e2e-journey
+      - if: ${{ !cancelled() && steps.prod.outcome == 'success' }}
+        run: $V bru --prod
       - if: always()
         run: $V down
       - if: always()

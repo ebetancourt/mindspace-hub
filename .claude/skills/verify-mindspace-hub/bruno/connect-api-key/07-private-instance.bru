@@ -11,7 +11,7 @@ post {
 }
 
 headers {
-  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{session}}
   X-CSRF-Token: {{csrf}}
 }
 
@@ -26,7 +26,7 @@ script:pre-request {
   const codes = [];
   for (const instance of ['https://10.0.0.1', 'https://[fd00:ec2::254]', 'https://192.168.1.1/karakeep']) {
     const r = await axios.post(`${bru.getEnvVar('baseUrl')}/v1/connections`, { connectorId: 'karakeep', instance, fields: { apiKey: 'kk-bruno' } }, {
-      headers: { Cookie: `msh_csrf=${csrf}; msh_session=${bru.getVar('session')}`, 'X-CSRF-Token': csrf }, validateStatus: () => true,
+      headers: { Cookie: `${bru.getEnvVar('csrfCookie')}=${csrf}; ${bru.getEnvVar('sessionCookie')}=${bru.getVar('session')}`, 'X-CSRF-Token': csrf }, validateStatus: () => true,
     });
     codes.push(r.status + ' ' + (r.data.fields && r.data.fields.instance));
   }

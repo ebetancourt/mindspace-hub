@@ -1,0 +1,24 @@
+meta {
+  name: API security headers
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/connectors
+  body: none
+  auth: none
+}
+
+tests {
+  test("JSON that may not run, be framed or be sniffed", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader('content-security-policy')).to.equal("default-src 'none'; frame-ancestors 'none'");
+    expect(res.getHeader('x-content-type-options')).to.equal('nosniff');
+    expect(res.getHeader('referrer-policy')).to.equal('no-referrer');
+  });
+  test("HSTS over https", function () {
+    if (!bru.getEnvVar('baseUrl').startsWith('https:')) return;
+    expect(res.getHeader('strict-transport-security')).to.equal('max-age=31536000');
+  });
+}

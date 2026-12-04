@@ -1,0 +1,31 @@
+meta {
+  name: Web app security headers (https only)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/connections
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  // The web app's headers come from Caddy, which a verify instance doesn't run.
+  if (!bru.getEnvVar('baseUrl').startsWith('https:')) bru.runner.skipRequest();
+}
+
+tests {
+  test("a deep link serves the app, with its CSP and HSTS", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader('content-type')).to.match(/^text\/html/);
+    expect(res.getBody()).to.contain('<title>Mindspace Hub</title>');
+    const csp = res.getHeader('content-security-policy');
+    for (const d of ["default-src 'self'", "script-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'"]) expect(csp).to.contain(d);
+    expect(csp).to.not.match(/script-src[^;]*unsafe/);
+    expect(res.getHeader('strict-transport-security')).to.equal('max-age=31536000');
+    expect(res.getHeader('x-content-type-options')).to.equal('nosniff');
+    expect(res.getHeader('referrer-policy')).to.equal('no-referrer');
+    expect(res.getHeader('server')).to.equal(undefined);
+  });
+}

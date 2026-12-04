@@ -1,0 +1,38 @@
+meta {
+  name: Per-client request budget
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/v1/connectors
+  body: none
+  auth: none
+}
+
+docs {
+  Spends this client's 600 requests a minute (apps/server/src/app.ts), so this one is the 601st or later; then
+  resets the budget in the instance's Redis, so the rest of the collection runs. /health is never counted.
+}
+
+script:pre-request {
+  const axios = require('axios');
+  const url = `${bru.getEnvVar('baseUrl')}/v1/connectors`;
+  for (let i = 0; i < 6; i++) await Promise.all(Array.from({ length: 100 }, () => axios.get(url, { validateStatus: () => true })));
+  bru.setVar('health', (await axios.get(`${bru.getEnvVar('baseUrl')}/health`, { validateStatus: () => true })).status);
+}
+
+script:post-response {
+  require('child_process').execFileSync('docker', ['exec', bru.getEnvVar('redisContainer'), 'sh', '-c', "redis-cli --scan --pattern 'ratelimit:req:*' | xargs -r redis-cli del"]);
+}
+
+tests {
+  test("429 rate_limited with Retry-After", function () {
+    expect(res.getStatus()).to.equal(429);
+    expect(res.getBody()).to.eql({ error: 'rate_limited' });
+    expect(String(res.getHeader('retry-after'))).to.equal('60');
+  });
+  test("/health still answers", function () {
+    expect(bru.getVar('health')).to.equal(200);
+  });
+}

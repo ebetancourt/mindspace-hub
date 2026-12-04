@@ -11,7 +11,7 @@ get {
 }
 
 headers {
-  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{session}}
 }
 
 script:pre-request {
@@ -21,7 +21,7 @@ script:pre-request {
   const signUp = () =>
     axios.post(`${bru.getEnvVar('baseUrl')}/v1/auth/sign-up`, { email: bru.getVar('email'), password: bru.getVar('password') }, {
       validateStatus: () => true,
-      headers: { cookie: `msh_csrf=${bru.getVar('csrf')}`, 'x-csrf-token': bru.getVar('csrf') },
+      headers: { cookie: `${bru.getEnvVar('csrfCookie')}=${bru.getVar('csrf')}`, 'x-csrf-token': bru.getVar('csrf') },
     });
   let r = await signUp();
   if (r.status === 429) {
@@ -29,8 +29,8 @@ script:pre-request {
     r = await signUp();
   }
   bru.setVar('signUpStatus', r.status);
-  const c = [].concat(r.headers['set-cookie'] || []).map(String).find((c) => c.startsWith('msh_session='));
-  bru.setVar('session', c?.split(';')[0].slice('msh_session='.length));
+  const c = [].concat(r.headers['set-cookie'] || []).map(String).find((c) => c.startsWith(bru.getEnvVar('sessionCookie') + '='));
+  bru.setVar('session', c?.split(';')[0].slice((bru.getEnvVar('sessionCookie') + '=').length));
   bru.setVar('workspaceId', r.data?.workspace?.id);
 }
 
