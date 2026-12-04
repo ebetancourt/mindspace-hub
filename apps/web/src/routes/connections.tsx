@@ -19,7 +19,6 @@ export function ConnectionsRoute() {
   const list = api.query.useQuery('get', '/v1/connections')
   const queryClient = useQueryClient()
   const [actionError, setActionError] = useState<string>()
-  const todo = (what: string) => () => alert(`${what}: not built yet (docs/build-plan.md)`)
 
   // Back from the provider: say how it went, once, and drop the query.
   const catalogueData = catalogue.data
@@ -64,6 +63,7 @@ export function ConnectionsRoute() {
     label: c.label ?? undefined,
     status: c.status,
     detail: c.lastError ?? (c.lastSyncAt ? `Last synced ${new Date(c.lastSyncAt).toLocaleString()}.` : 'Not synced yet.'),
+    syncable: catalogue.data?.connectors.find((k) => k.id === c.connectorId)?.surfaces.includes('streams'),
   }))
 
   /** Runs a write, then refetches the list; a failure shows a banner. */
@@ -104,7 +104,12 @@ export function ConnectionsRoute() {
           api.fetch.DELETE('/v1/connections/{id}', { params: { path: { id }, header: { confirm: 'true' } } }),
         )
       }
-      onSync={todo('Sync')}
+      onSync={async (id) => {
+        setActionError(undefined)
+        const res = await api.fetch.POST('/v1/connections/{id}/sync', { params: { path: { id } } }).catch(() => undefined)
+        if (res?.response.status === 202) toast.success('Sync started. Follow it on the Sync activity page.')
+        else setActionError('The sync did not start. Try again.')
+      }}
       user={useShellUser()}
     />
   )

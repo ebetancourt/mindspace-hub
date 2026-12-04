@@ -1,4 +1,4 @@
-import { action, defineConnector, oauth2, z } from '@mindspace-hub/sdk'
+import { action, type Ctx, defineConnector, oauth2, stream, type SyncRecord, z } from '@mindspace-hub/sdk'
 
 // IDs go into upstream paths, so only URL-safe characters: an id like "../x" must not reach another endpoint.
 const Id = z.string().regex(/^[\w-]{1,256}$/, 'letters, digits, _ and - only')
@@ -253,5 +253,106 @@ export default defineConnector({
           : ctx.json(`/upload/drive/v3/files/${id}?uploadType=multipart`, { ...multipart(meta, content), method: 'PATCH' }),
     }),
   },
+  streams: {
+    // Gmail: the last 30 days first, then the history feed from the history id taken before that.
+    gmail: stream({
+      every: '15m',
+      run: async (ctx, cursor) => {
+        const c = cursor as { historyId: string; pageToken?: string; backfill?: true } | null
+        if (!c || c.backfill) {
+          const historyId = c?.historyId ?? (await ctx.json<{ historyId: string }>(`${GMAIL}/profile`)).historyId
+          const q = new URLSearchParams({ q: 'newer_than:30d', maxResults: '100', ...(c?.pageToken && { pageToken: c.pageToken }) })
+          const page = await ctx.json<{ messages?: { id: string }[]; nextPageToken?: string }>(`${GMAIL}/messages?${q}`)
+          const records = await messages(ctx, (page.messages ?? []).map((m) => m.id))
+          if (page.nextPageToken) return { records, cursor: { historyId, pageToken: page.nextPageToken, backfill: true }, done: false }
+          return { records, cursor: { historyId }, done: true }
+        }
+        const q = new URLSearchParams({ startHistoryId: c.historyId, ...(c.pageToken && { pageToken: c.pageToken }) })
+        for (const t of ['messageAdded', 'messageDeleted', 'labelAdded', 'labelRemoved']) q.append('historyTypes', t)
+        type Change = { message: { id: string } }[] | undefined
+        const page = await json<{ history?: Record<'messagesAdded' | 'messagesDeleted' | 'labelsAdded' | 'labelsRemoved', Change>[]; nextPageToken?: string; historyId: string }>(
+          ctx,
+          `${GMAIL}/history?${q}`,
+          404, // the history id is too old
+        )
+        // ponytail: a restarted full sync can't see what was deleted during the gap, so those records stay live.
+        // Tombstone what the full sync didn't return, if stale records show up.
+        if (!page) return { records: [], cursor: null, done: false }
+        const deleted = new Set<string>()
+        const changed = new Set<string>()
+        for (const h of page.history ?? []) {
+          for (const m of h.messagesDeleted ?? []) deleted.add(m.message.id)
+          for (const m of [...(h.messagesAdded ?? []), ...(h.labelsAdded ?? []), ...(h.labelsRemoved ?? [])]) changed.add(m.message.id)
+        }
+        const records = [...(await messages(ctx, [...changed].filter((id) => !deleted.has(id)))), ...[...deleted].map(tombstone)]
+        if (page.nextPageToken) return { records, cursor: { historyId: c.historyId, pageToken: page.nextPageToken }, done: false }
+        return { records, cursor: { historyId: page.historyId }, done: true }
+      },
+    }),
+    // Calendar: events on the primary calendar, then its sync token. Cancelled events are tombstones.
+    // ponytail: primary calendar only; list calendarList and sync each when someone needs the others.
+    calendar: stream({
+      every: '15m',
+      run: async (ctx, cursor) => {
+        const c = cursor as { syncToken?: string; pageToken?: string } | null
+        // An incremental sync pages with its sync token and the page token together.
+        const q = new URLSearchParams({ maxResults: '250', showDeleted: 'true', ...(c?.syncToken && { syncToken: c.syncToken }), ...(c?.pageToken && { pageToken: c.pageToken }) })
+        const page = await json<{ items?: { id: string; status?: string }[]; nextPageToken?: string; nextSyncToken?: string }>(
+          ctx,
+          `/calendar/v3/calendars/primary/events?${q}`,
+          410, // the sync token expired
+        )
+        if (!page) return { records: [], cursor: null, done: false }
+        const records = (page.items ?? []).map((e) => ({ externalId: e.id, data: e, deleted: e.status === 'cancelled' }))
+        if (page.nextPageToken) return { records, cursor: { syncToken: c?.syncToken, pageToken: page.nextPageToken }, done: false }
+        return { records, cursor: { syncToken: page.nextSyncToken }, done: true }
+      },
+    }),
+    // Drive: every file first, then the changes feed from the token taken before that.
+    drive: stream({
+      every: '15m',
+      run: async (ctx, cursor) => {
+        const c = cursor as { changes: string } | { start: string; list?: string } | null
+        if (!c || 'start' in c) {
+          const start = c?.start ?? (await ctx.json<{ startPageToken: string }>('/drive/v3/changes/startPageToken')).startPageToken
+          const q = new URLSearchParams({ pageSize: '100', fields: `nextPageToken,files(${FILE})`, ...(c?.list && { pageToken: c.list }) })
+          const page = await ctx.json<{ files?: { id: string }[]; nextPageToken?: string }>(`/drive/v3/files?${q}`)
+          const records = (page.files ?? []).map((f) => ({ externalId: f.id, data: f }))
+          if (page.nextPageToken) return { records, cursor: { start, list: page.nextPageToken }, done: false }
+          return { records, cursor: { changes: start }, done: true }
+        }
+        const q = new URLSearchParams({ pageToken: c.changes, pageSize: '100', includeRemoved: 'true', fields: `nextPageToken,newStartPageToken,changes(fileId,removed,file(${FILE}))` })
+        const page = await ctx.json<{ changes?: { fileId?: string; removed?: boolean; file?: object }[]; nextPageToken?: string; newStartPageToken?: string }>(`/drive/v3/changes?${q}`)
+        const records = (page.changes ?? [])
+          .filter((ch) => ch.fileId) // shared-drive changes carry no file
+          .map((ch) => (ch.removed ? tombstone(ch.fileId!) : { externalId: ch.fileId!, data: ch.file ?? { id: ch.fileId } }))
+        return { records, cursor: { changes: page.nextPageToken ?? page.newStartPageToken }, done: !page.nextPageToken }
+      },
+    }),
+  },
 })
 
+const GMAIL = '/gmail/v1/users/me'
+const FILE = 'id,name,mimeType,modifiedTime,trashed,parents,webViewLink'
+const tombstone = (id: string): SyncRecord => ({ externalId: id, data: { id }, deleted: true })
+
+/** ctx.json, except that `gone` (an expired sync cursor) returns undefined. */
+async function json<T>(ctx: Ctx, url: string, gone: number): Promise<T | undefined> {
+  const res = await ctx.fetch(url)
+  if (res.status === gone) return undefined
+  if (!res.ok) throw new Error(`google: GET ${url.split('?')[0]} returned ${res.status}`)
+  return (await res.json()) as T
+}
+
+/** Each message's headers and labels, ten requests at a time. A message deleted since it was listed is a tombstone. */
+async function messages(ctx: Ctx, ids: string[]): Promise<SyncRecord[]> {
+  const out: SyncRecord[] = []
+  for (let i = 0; i < ids.length; i += 10) {
+    const batch = ids.slice(i, i + 10).map(async (id) => {
+      const msg = await json<object>(ctx, `${GMAIL}/messages/${id}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Date`, 404)
+      return msg ? { externalId: id, data: msg } : tombstone(id)
+    })
+    out.push(...(await Promise.all(batch)))
+  }
+  return out
+}

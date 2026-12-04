@@ -70,7 +70,7 @@ Each surface a connector declares becomes routes:
 | Surface | Route | Status |
 | --- | --- | --- |
 | Actions | `{METHOD} /v1/{connectorId}/{connectionId}{path}` | Built: every step below (`apps/server/src/routes/gateway.ts`) |
-| Streams | Worker jobs, one scheduler per connection and stream | Job shape defined; processor not built |
+| Streams | Worker jobs, one scheduler per connection and stream, into `records` | Built (#14); see Sync below |
 | Raw proxy | `/v1/{connectorId}/{connectionId}/proxy/*`, allowlisted, `<id>:proxy` scope | Built: GET only, `mountProxy` in `gateway.ts` |
 | MCP proxy | `/mcp/{connectionId}`, streamable HTTP passthrough, `<id>:mcp` scope | v0.1 |
 
@@ -92,6 +92,10 @@ In practice the checks run in this order: bearer token and scope, input validati
 The raw proxy reuses the bearer, connection, status and ctx steps, but has no input schema, idempotency or retry. It allows only `GET` to paths that match the connector's `proxy.allow` (`*` is one segment), and checks the path exactly as it will be sent: no `#`, dot segments, encoded dots or slashes, or backslashes. It forwards a short allowlist of request headers, so the client's `Authorization` and `Cookie` never go upstream, streams the body back with a short allowlist of response headers (never `Set-Cookie`) plus `nosniff`, a sandbox CSP and `no-store`, and passes the upstream's status through, except a 401, which becomes 403. Proxied writes wait for idempotency over a streamed response.
 
 The MCP proxy forwards bytes and the `Mcp-Session-Id` header without parsing MCP, swapping the client's Mindspace token for the upstream credential. Filtering which tools a client may use needs parsing and comes later. A connector whose MCP URL the user types in must go through the same SSRF guard as every `ctx.fetch` (`services/ssrf.ts`): resolve the host, refuse private and link-local addresses, and connect to the checked IP.
+
+## Sync
+
+Connecting an account upserts one BullMQ job scheduler per stream (`<connectionId>:<stream>`, every `stream.every`); disconnecting removes them, and "Sync now" (`POST /v1/connections/{id}/sync`) queues a one-off job per stream. Each job carries `workspaceId` and `connectionId`. The worker opens `withTenant(workspaceId)` and loads the connection first, so a job whose workspace doesn't own the connection finds nothing and is refused. It then writes a `sync_runs` row and calls `stream.run(ctx, cursor)` until `done`, with a fresh `buildCtx` per page so a refreshed token is used. Each page's records (deletes as tombstones in `deleted_at`) and its cursor in `sync_state` commit in one transaction, so a crash resumes from the last page. The run ends `ok` or `failed`. A failure sets the connection's `last_error` and status `error`; an ok run sets `last_sync_at` and clears them only when no stream's latest run failed, since health is per connection and runs are per stream. Concurrency is global (5 jobs per worker). The code is `apps/server/src/jobs/sync.ts`; the Sync activity page reads `GET /v1/connections/{id}/sync-runs`.
 
 ## Browser sessions
 

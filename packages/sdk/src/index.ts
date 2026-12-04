@@ -141,13 +141,20 @@ export const action = <I extends z.ZodType, O extends z.ZodType>(a: Action<I, O>
 export type SyncRecord = { externalId: string; data: unknown; deleted?: boolean }
 
 export interface Stream {
-  /** How often the worker runs it, e.g. '15m'. */
+  /** How often the worker runs it: a number and s, m, h or d, e.g. '15m'. At least a minute. */
   every: string
-  /** One page. Return done: false to be called again straight away with the new cursor. */
+  /** One page. Return done: false to be called again straight away with the new cursor.
+   * The cursor is saved with each page's records, and null starts a full sync again. */
   run(ctx: Ctx, cursor: unknown): Promise<{ records: SyncRecord[]; cursor: unknown; done: boolean }>
 }
 
 export const stream = (s: Stream) => s
+
+/** A stream's `every` in milliseconds, or NaN if it isn't one. */
+export function everyMs(every: string): number {
+  const [, n, unit] = /^(\d+)(s|m|h|d)$/.exec(every) ?? []
+  return n ? Number(n) * { s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 }[unit as 's'] : NaN
+}
 
 /** The person supplies the service's address: self-hosted apps, per-tenant sites.
  * The connect form asks for it, the server checks it (https, a public address)
@@ -213,6 +220,10 @@ export function validateConnector(c: Connector): string[] {
     if (a.method === 'DELETE' && !a.confirm) at(`action ${name} is a DELETE and must set confirm: true`)
     if (a.method === 'DELETE' && !a.scope.endsWith(':delete')) at(`action ${name} is a DELETE and must use a delete scope`)
     else if (a.method !== 'GET' && !/:(write|delete)$/.test(a.scope)) at(`action ${name} is a write and must use a write or delete scope`)
+  }
+  for (const [name, s] of Object.entries(c.streams ?? {})) {
+    if (!ID.test(name)) at(`stream ${name}: name must match ${ID}`)
+    if (!(everyMs(s.every) >= 60_000)) at(`stream ${name}: every must be like '15m' and at least a minute`)
   }
   if (c.instance) errors.push(...validateInstance(c).map((e) => `${c.id}: ${e}`))
   else if (c.auth.kind === 'session') errors.push(...validateSession(c.auth, c.baseUrl).map((e) => `${c.id}: ${e}`))

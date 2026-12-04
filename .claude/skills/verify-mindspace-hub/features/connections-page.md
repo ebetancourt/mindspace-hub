@@ -13,7 +13,7 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
   - the "Mindspace Hub" brand
   - links: Connections `/`, Sync activity `/activity`, API tokens `/tokens`, Account `/account`
   - the current page has `aria-current="page"`
-  - `/account` is the Account page ([account-page.md](account-page.md)) and `/tokens` is the API tokens page ([api-tokens.md](api-tokens.md)). The Sync activity page isn't built yet, so `/activity` and any unknown path still render this page, with Connections current
+  - `/account` is the Account page ([account-page.md](account-page.md)) and `/tokens` is the API tokens page ([api-tokens.md](api-tokens.md)). `/activity` is the Sync activity page ([sync.md](sync.md)); any unknown path renders this page, with Connections current
   - at the bottom: the workspace name, the signed-in email and a **Sign out** button
   - the sonner `Toaster` (bottom right, `section[aria-label^=Notifications]`) for connect results ([connect-oauth.md](connect-oauth.md), [connect-api-key.md](connect-api-key.md))
 - **Page header:**
@@ -25,14 +25,14 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
 - **Empty state:** "No connections yet" (`[data-slot=empty-title]`) and "Connect an account to start syncing it."
 - **With connections**, from `GET /v1/connections`:
   - one card per account: an `h2` title "Name · Label" (just "Name" with no label), the account (`displayName`), a status badge (`active` Healthy, `needs_reconnect` Reconnect needed, `disabled` Paused, `error` Sync failed), and a detail line: `lastError`, else "Last synced <local date and time>.", else "Not synced yet."
-  - **Sync now** (or **Reconnect {name}** when it needs reconnecting), **Rename** and **Disconnect** buttons. Rename and Disconnect have accessible names that say which card: "Rename Google · Personal (ada@example.com)", "Disconnect Todoist (bob@todoist.example)".
+  - **Sync now** (or **Reconnect {name}** when it needs reconnecting; none when it is paused or its connector has no streams, like Karakeep), **Rename** and **Disconnect** buttons. All three have accessible names that say which card: "Sync now Google · Personal (ada@example.com)", "Rename Google · Personal (ada@example.com)", "Disconnect Todoist (bob@todoist.example)".
   - a `role="status"` warning banner per connection that needs reconnecting: "… needs reconnecting" / "Sync is paused until you reconnect."
 - **Rename** opens a dialog "Rename connection" with a **Label** input (`#connection-label`) prefilled with the current label, **Cancel** and **Save**. Saving an empty label clears it.
 - **Disconnect** opens an alert dialog "Disconnect {title} ({account})?" with **Cancel** and **Disconnect**. Only the confirm sends the DELETE (with `Confirm: true`).
 - Connecting (`POST /v1/connections`, the OAuth callback and the API-key dialog) is in [connect-oauth.md](connect-oauth.md) and [connect-api-key.md](connect-api-key.md), each with its own Bruno folder and drive. An OAuth connect that fails to start shows a page banner; API-key errors stay in the dialog.
 - A rename or disconnect that fails shows a `role="alert"` banner ("The label was not saved. Try again." / "The account was not disconnected. Try again."). The list refetches either way.
 - **Theme** follows the OS: the `.dark` class on `<html>` tracks `prefers-color-scheme`, at load and on every change.
-- **Connect {name}** and **Reconnect {name}** start the OAuth flow for an OAuth connector ([connect-oauth.md](connect-oauth.md)), and open the "Connect {name}" dialog for an API-key connector, starting with the address field when the connector has an instance ([connect-api-key.md](connect-api-key.md)). **Sync now** still runs `alert("Sync: not built yet (docs/build-plan.md)")`.
+- **Connect {name}** and **Reconnect {name}** start the OAuth flow for an OAuth connector ([connect-oauth.md](connect-oauth.md)), and open the "Connect {name}" dialog for an API-key connector, starting with the address field when the connector has an instance ([connect-api-key.md](connect-api-key.md)). **Sync now** calls `POST /v1/connections/{id}/sync` and toasts "Sync started. Follow it on the Sync activity page.", or shows the banner "The sync did not start. Try again." ([sync.md](sync.md)).
 
 ## How to get to it (user POV)
 
@@ -48,7 +48,7 @@ Open the web app's root URL and sign in. Signed out, it redirects to `/sign-in`.
 .claude/skills/verify-mindspace-hub/verify.sh bru connections
 ```
 
-The drive is [drives/connections-page.py](drives/connections-page.py). It signs up a fresh account, then checks the signed-in email in the sidebar (`span.truncate:last-of-type`; the first is the workspace name), the heading, description, sidebar links and current page, the Connect buttons from the catalogue, the empty state and both themes. Then it **seeds one connection per status** into the workspace and reloads: the four cards, titles, badges, detail lines, the reconnect banner and the Sync now alert. It renames a card (and checks `connections.label`), clears the label, cancels a disconnect, confirms one (and checks the row is gone), blocks the item routes with CDP `Network.setBlockedURLs` to show a failed rename's banner, blocks `/v1/connections` to show the load error, and checks `/activity` still renders this page.
+The drive is [drives/connections-page.py](drives/connections-page.py). It signs up a fresh account, then checks the signed-in email in the sidebar (`span.truncate:last-of-type`; the first is the workspace name), the heading, description, sidebar links and current page, the Connect buttons from the catalogue, the empty state and both themes. Then it **seeds one connection per status** into the workspace and reloads: the four cards, titles, badges, detail lines, the reconnect banner, which cards have Sync now, and its toast. It renames a card (and checks `connections.label`), clears the label, cancels a disconnect, confirms one (and checks the row is gone), blocks the item routes with CDP `Network.setBlockedURLs` to show a failed rename's banner, blocks `/v1/connections` to show the load error, and checks an unknown path still renders this page. The block lives in the shared Chromium; `sign_in()` clears it at the start of every drive, so a run that dies mid-block doesn't fail the next drive's requests.
 
 **Seeding:** a connect flow can't make a row in every status, so the drive and `bruno/connections` insert them straight into the verify Postgres **as the owner role**, which bypasses RLS: `docker exec <project>-postgres-1 psql -U mindspace` (`psql()` in `browse_helpers.py`; in Bruno, a `child_process` call, which is why `verify.sh bru` runs the developer sandbox). Seeding is setup only. Every action under test goes through the real route as the signed-in user.
 
@@ -59,7 +59,7 @@ The proof is the PASS line, `connections-light.png`, `connections-dark.png`, `co
 ## Gotchas
 
 - Drive with `open_app()`, not `new_tab`/`goto_url` alone. A background tab never receives `matchMedia` change events, so the theme won't switch. browser-use's `fill_input` also sends the tab to the background (`document.visibilityState` becomes `hidden`). `click_button` brings it back before it measures and clicks. A hidden tab measures the wrong box, so the click lands on a `div` and the form never submits. If you click some other way after filling a form, call `activate_tab(current_tab())` first.
-- `click_button` on Sync now opens a native alert that freezes the page until `dismiss_dialog()` runs. If a drive dies mid-way, run `dismiss_dialog()` first.
+- The seeded connections have no credential, so the worker's run after Sync now fails (`no credential for connection …`); the drive clicks it on the card that is already failing.
 - The dialogs fade in. Wait a moment before a screenshot, or it catches them half-drawn.
 - `click_button` takes the first button with that exact name. Card buttons carry the card in their name, so use the full name ("Disconnect Todoist (bob@todoist.example)"); the dialog's own confirm is plain "Disconnect".
 - Headless Chromium starts with the host OS colour scheme. Set it explicitly with `color_scheme()` before taking screenshots.

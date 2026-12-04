@@ -18,6 +18,15 @@
 // Google tokens expire in an hour and come with a refresh token, except for an
 // account whose name starts with "norefresh". The fake's Todoist tokens never expire (real ones last an hour).
 // Client ids are fake-<provider>-client, secrets fake-<provider>-secret.
+//   Sync feeds (#14), stateless: each cursor encodes a counter n, and every incremental sync
+//   adds one item and deletes one (Gmail history ids from 100, Calendar cs-n, Drive dc-n, Todoist st-n).
+//   A stream's request is told apart from an action's on the same path by its query (q=newer_than:30d,
+//   format=metadata, showDeleted=true, fields=…); without it the action's canned data answers.
+//   GET  /google/gmail/v1/users/me/{profile,messages,messages/<id>,history}   (a history id below 100 is 404: expired)
+//   GET  /google/calendar/v3/calendars/primary/events   (syncToken cs-expired is 410; cs-paged pages, needing syncToken with pageToken)
+//   GET  /google/drive/v3/{changes/startPageToken,files,changes}
+//   POST /todoist/sync   (form: sync_token, resource_types ["items"] or ["projects"])
+//   An account whose name starts with "syncfail" gets a 500 from every sync feed.
 //   GET  /karakeep/api/v1/users/me   identify() for an API key: a key "kk-<account>" (anything
 //        after a dot is ignored, so kk-ada.2 is another key for ada) is valid (kk-noid answers 200 with no id); any other is 401.
 import { createHash, randomBytes } from 'node:crypto'
@@ -166,6 +175,9 @@ export function startFakeUpstream(port = 0) {
     if (written) return json(200, written)
     if (provider === 'google' && path === '/oauth2/v3/userinfo') return json(200, { sub: fakeAccountId(account), email: account })
     if (provider === 'todoist' && path === '/user') return json(200, { id: fakeAccountId(account), email: account })
+    const feed = syncFeed(provider, path, url.searchParams, body)
+    if (feed && account.startsWith('syncfail')) return json(500, { error: 'backend_error' })
+    if (feed) return json(...feed)
     if (req.method === 'GET' && provider === 'google' && path === '/gmail/v1/users/me/messages') return json(200, { messages: [{ id: 'm1', threadId: 't1' }], resultSizeEstimate: 1 })
     if (req.method === 'GET' && provider === 'google' && path === '/calendar/v3/calendars/primary/events') return json(200, { kind: 'calendar#events', items: [{ id: 'e1', summary: `${account}'s event` }] })
     if (req.method === 'GET' && provider === 'google' && path === '/drive/v3/files') return json(200, { kind: 'drive#fileList', files: [{ id: 'f1', name: 'Notes', mimeType: 'text/plain' }] })
@@ -187,6 +199,51 @@ export function startFakeUpstream(port = 0) {
       ok({ url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => new Promise((done) => server.close(() => done())) }),
     ),
   )
+}
+
+/** The sync feeds: a [status, body] for a request shaped like a stream's (its query), else undefined. The
+ *  gateway's actions hit some of the same paths without those parameters and fall through to their own handlers. */
+function syncFeed(provider: string, path: string, q: URLSearchParams, body: URLSearchParams): [number, object] | undefined {
+  const n = (token: string | null, prefix: string) => Number(token?.slice(prefix.length))
+  const gmail = '/gmail/v1/users/me'
+  const message = (id: string) => ({ id, threadId: id, labelIds: ['INBOX'], snippet: `Snippet of ${id}`, payload: { headers: [{ name: 'Subject', value: `Message ${id}` }] } })
+  const file = (id: string) => ({ id, name: `File ${id}`, mimeType: 'text/plain', modifiedTime: '2026-12-01T00:00:00.000Z', trashed: false })
+  if (provider === 'google') {
+    if (path === `${gmail}/profile`) return [200, { historyId: '100' }]
+    // Backfill: m1 and m2 on the first page, m3 on the second.
+    if (path === `${gmail}/messages` && q.get('q') === 'newer_than:30d') return [200, q.get('pageToken') === 'p2' ? { messages: [{ id: 'm3' }] } : { messages: [{ id: 'm1' }, { id: 'm2' }], nextPageToken: 'p2' }]
+    if (path.startsWith(`${gmail}/messages/`) && q.get('format') === 'metadata') return [200, message(path.slice(`${gmail}/messages/`.length))]
+    if (path === `${gmail}/history`) {
+      const h = Number(q.get('startHistoryId'))
+      if (!(h >= 100)) return [404, { error: { code: 404, message: 'Requested entity was not found.' } }]
+      return [200, { history: [{ messagesAdded: [{ message: { id: `m${h + 1}` } }] }, { messagesDeleted: [{ message: { id: `m${h - 99}` } }] }], historyId: String(h + 1) }]
+    }
+    if (path === '/calendar/v3/calendars/primary/events' && q.get('showDeleted') === 'true') {
+      const sync = q.get('syncToken')
+      if (sync === 'cs-expired') return [410, { error: { code: 410, message: 'Sync token is no longer valid, a full sync is required.' } }]
+      // An incremental sync over two pages: the page token travels with the sync token.
+      if (sync === 'cs-paged') return [200, q.get('pageToken') === 'p2' ? { items: [{ id: 'e9', status: 'cancelled' }], nextSyncToken: 'cs-9' } : { items: [{ id: 'e8', status: 'confirmed' }], nextPageToken: 'p2' }]
+      if (sync) return [200, { items: [{ id: `e${n(sync, 'cs-') + 2}`, status: 'confirmed', summary: 'Added' }, { id: `e${n(sync, 'cs-')}`, status: 'cancelled' }], nextSyncToken: `cs-${n(sync, 'cs-') + 1}` }]
+      if (q.get('pageToken') === 'p2') return [200, { items: [{ id: 'e2', status: 'confirmed', summary: 'Second' }], nextSyncToken: 'cs-1' }]
+      return [200, { items: [{ id: 'e1', status: 'confirmed', summary: 'First' }], nextPageToken: 'p2' }]
+    }
+    if (path === '/drive/v3/changes/startPageToken') return [200, { startPageToken: 'dc-1' }]
+    if (path === '/drive/v3/files' && q.has('fields')) return [200, { files: [file('f1'), file('f2')] }]
+    if (path === '/drive/v3/changes') {
+      const c = n(q.get('pageToken'), 'dc-')
+      return [200, { changes: [{ fileId: `f${c + 2}`, removed: false, file: file(`f${c + 2}`) }, { fileId: `f${c}`, removed: true }], newStartPageToken: `dc-${c + 1}` }]
+    }
+  }
+  if (provider === 'todoist' && path === '/sync') {
+    const kind = (JSON.parse(body.get('resource_types') ?? '[]') as string[])[0] === 'projects' ? 'projects' : 'items'
+    const p = kind === 'projects' ? 'p' : 't'
+    const token = body.get('sync_token')
+    const item = (i: number) => (kind === 'projects' ? { id: `${p}${i}`, name: `Project ${i}` } : { id: `${p}${i}`, content: `Task ${i}`, checked: false })
+    if (!token || token === '*') return [200, { sync_token: 'st-1', full_sync: true, [kind]: [item(1), item(2), item(3)] }]
+    const c = n(token, 'st-')
+    return [200, { sync_token: `st-${c + 1}`, full_sync: false, [kind]: [item(c + 3), { ...item(c), is_deleted: true }] }]
+  }
+  return undefined
 }
 
 if (import.meta.main) {

@@ -7,7 +7,7 @@ import { Redis } from 'ioredis'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { buildApp, type App } from '../app.ts'
 import { createSecrets } from '../services/secrets.ts'
-import { signedInAccount } from '../testing.ts'
+import { signedInAccount, testQueue } from '../testing.ts'
 
 const url = process.env.DATABASE_URL
 const ownerUrl = process.env.MIGRATION_DATABASE_URL
@@ -18,6 +18,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connections API', () => {
   const db = createDb(url!)
   const owner = createDb(ownerUrl!) // bypasses RLS: fixtures only
   const redis = new Redis(redisUrl!)
+  const syncQueue = testQueue(redis)
   let app: App
   const csrf = 'csrf-token'
   const ws: Record<'a' | 'b', { id: string; session: string; conn: string }> = {} as never
@@ -42,7 +43,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connections API', () => {
     })
 
   beforeAll(async () => {
-    app = await buildApp({}, { db, redis, secrets: createSecrets({ SECRETS_KEY: randomKey(), SECRETS_KEY_VERSION: 1, SECRETS_KEYS_PREVIOUS: new Map() }), env: { PUBLIC_URL: 'http://localhost:5173', MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } })
+    app = await buildApp({}, { db, redis, syncQueue, secrets: createSecrets({ SECRETS_KEY: randomKey(), SECRETS_KEY_VERSION: 1, SECRETS_KEYS_PREVIOUS: new Map() }), env: { PUBLIC_URL: 'http://localhost:5173', MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: undefined, MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: undefined } })
     ws.a = await account('a')
     ws.b = await account('b')
   })
@@ -50,6 +51,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('connections API', () => {
   afterAll(async () => {
     await owner.delete(schema.workspaces).where(inArray(schema.workspaces.id, [ws.a.id, ws.b.id]))
     await app.close()
+    await syncQueue.drop()
     await db.$client.end()
     await owner.$client.end()
     redis.disconnect()

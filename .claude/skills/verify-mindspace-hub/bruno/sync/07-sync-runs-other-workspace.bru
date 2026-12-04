@@ -1,0 +1,23 @@
+meta {
+  name: Another workspace's connection is a 404
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/v1/connections/{{otherConn}}/sync-runs
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: msh_session={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+tests {
+  test("404 { error: 'not_found' }", function () {
+    expect(res.getStatus()).to.equal(404);
+    expect(res.getBody()).to.eql({ error: 'not_found' });
+  });
+}

@@ -30,8 +30,11 @@ assert js("document.querySelector('[role=status]').textContent") == "Todoist (ad
 for scheme in ("light", "dark"):
     color_scheme(scheme); shot(f"connections-rows-{scheme}")
 color_scheme("light")
-click_button("Sync now")   # Connect and Reconnect are real (drives/connect-oauth.py); Sync waits for #14
-assert dismiss_dialog() == "Sync: not built yet (docs/build-plan.md)"
+# Sync now (features/sync.md) on the failing card queues its streams; a paused card has no Sync now.
+assert js("[...document.querySelectorAll('main button')].map(b => b.getAttribute('aria-label')).filter(l => l?.startsWith('Sync now'))") == \
+    ["Sync now Google · Personal (ada@example.com)", "Sync now Todoist (bob@todoist.example)"]
+click_button("Sync now Todoist (bob@todoist.example)")
+until("[...document.querySelectorAll('[data-sonner-toast]')].map(t => t.textContent).join('|').includes('Sync started. Follow it on the Sync activity page.')", True, 15)
 
 # Rename: the dialog prefills the label; saving updates the card and the row.
 click_button("Rename Google · Personal (ada@example.com)")
@@ -81,7 +84,7 @@ assert js("document.querySelectorAll('[data-slot=card], [data-slot=empty]').leng
 shot("connections-load-failed")
 cdp("Network.setBlockedURLs", urls=[])
 
-open_app("/activity")   # not built yet: still this page
+open_app("/no-such-page")   # an unknown path renders this page
 until("document.querySelectorAll('[data-slot=card]').length", 3, 15)
 assert js("document.querySelector('nav[aria-label=Main] a[aria-current=page]').textContent") == "Connections"
 print("connections page: PASS")

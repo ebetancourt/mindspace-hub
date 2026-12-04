@@ -26,14 +26,14 @@ tests {
     expect(list.map((c) => c.name)).to.eql(["Google", "Todoist", "Karakeep"]);
   });
 
-  test("Google and Todoist are OAuth; Karakeep is an API key with its form's JSON Schema; Google also exposes the raw proxy", function () {
+  test("Google and Todoist are OAuth with actions and streams; Karakeep is an API key with its form's JSON Schema and actions only; Google also exposes the raw proxy", function () {
     expect(byId.google.auth).to.eql({ kind: "oauth2" });
     expect(byId.todoist.auth).to.eql({ kind: "oauth2" });
     expect(byId.karakeep.auth.kind).to.equal("api_key");
     expect(byId.karakeep.auth.fields.properties.apiKey).to.include({ type: "string", title: "API key", description: "In Karakeep: Settings → API Keys" });
     expect(byId.karakeep.auth.fields.required).to.eql(["apiKey"]);
-    expect(byId.google.surfaces).to.eql(["actions", "proxy"]);
-    expect(byId.todoist.surfaces).to.eql(["actions"]);
+    expect(byId.google.surfaces).to.eql(["actions", "streams", "proxy"]);
+    expect(byId.todoist.surfaces).to.eql(["actions", "streams"]);
     expect(byId.karakeep.surfaces).to.eql(["actions"]);
     expect(byId.karakeep.instance).to.eql({ label: "Karakeep address", example: "https://karakeep.example.com", default: "https://cloud.karakeep.com" });
     expect(byId.google.instance).to.equal(undefined);
