@@ -147,7 +147,7 @@ export function ApiTokensPage(p: ApiTokensPageProps) {
       )}
 
       <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : close())}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
           {p.created ? <Secret {...p.created} /> : <CreateForm {...p} />}
         </DialogContent>
       </Dialog>

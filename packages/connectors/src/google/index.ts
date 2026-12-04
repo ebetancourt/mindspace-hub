@@ -106,7 +106,14 @@ export default defineConnector({
     'calendar:delete': 'Delete Calendar events',
     'drive:read': 'Read Drive files',
     'drive:write': 'Create and change Drive files',
+    'google:proxy': 'Raw read access: Gmail messages and attachments, Drive files and their content',
   },
+  // Endpoints with no typed action, read-only: users.messages.get (?format=raw too), users.messages.attachments.get,
+  // files.get (?alt=media downloads the content, binary included).
+  // https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/get
+  // https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages.attachments/get
+  // https://developers.google.com/workspace/drive/api/reference/rest/v3/files/get
+  proxy: { allow: ['GET /gmail/v1/users/me/messages/*', 'GET /gmail/v1/users/me/messages/*/attachments/*', 'GET /drive/v3/files/*'] },
   actions: {
     // ---- Gmail: https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list
     listMessages: action({

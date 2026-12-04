@@ -1,0 +1,22 @@
+meta {
+  name: A token without google:proxy
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/proxy/drive/v3/files/f1
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{readToken}}
+}
+
+tests {
+  test("403 insufficient_scope", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody().error).to.equal('insufficient_scope');
+  });
+}

@@ -1,0 +1,22 @@
+meta {
+  name: Gmail: an attachment
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/proxy/gmail/v1/users/me/messages/m1/attachments/a1
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200 with the attachment", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.include({ attachmentId: 'a1', data: 'aGVsbG8' });
+  });
+}

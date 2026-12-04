@@ -10,9 +10,11 @@
 //        /todoist/tasks, /karakeep/api/v1/bookmarks   the read actions, canned data
 //   the write actions (#13): Gmail modify and drafts, Calendar events POST/PATCH/DELETE, Drive files
 //        (metadata and multipart upload) POST/PATCH, Todoist tasks and projects; shaped like the docs
+//   the raw proxy's reads (#20): GET /google/gmail/v1/users/me/messages/<id>[/attachments/<id>], and
+//        GET /google/drive/v3/files/<id> (?alt=media: 256 bytes, every byte value, application/octet-stream)
 //   ?fail=<status> or q=fail:<status> on any API call answers that status; GET /calls counts
 //        Google and Todoist API calls per 'METHOD /provider/path', and GET /last?call=<that key>
-//        returns the last body sent there (contentType, body).
+//        returns the last request there (contentType, body, and the header names it carried).
 // Google tokens expire in an hour and come with a refresh token, except for an
 // account whose name starts with "norefresh". The fake's Todoist tokens never expire (real ones last an hour).
 // Client ids are fake-<provider>-client, secrets fake-<provider>-secret.
@@ -79,7 +81,7 @@ export function startFakeUpstream(port = 0) {
   const codes = new Map<string, { account: string; challenge: string | null; redirect: string; client: string }>()
   const tokens = new Map<string, string>() // access token -> account
   const calls = new Map<string, number>() // 'METHOD /provider/path' -> count, for GET /calls
-  const last = new Map<string, { contentType: string; body: string }>() // the last request body per call, for GET /last
+  const last = new Map<string, { contentType: string; body: string; headerNames: string[] }>() // the last request per call, for GET /last
 
   const server = createServer(async (req, res) => {
     const url = new URL(req.url!, 'http://fake')
@@ -157,7 +159,7 @@ export function startFakeUpstream(port = 0) {
     const account = tokens.get(req.headers.authorization?.replace(/^Bearer /, '') ?? '')
     if (!account) return json(401, { error: 'invalid_token' })
     calls.set(`${req.method} /${provider}${path}`, (calls.get(`${req.method} /${provider}${path}`) ?? 0) + 1)
-    last.set(`${req.method} /${provider}${path}`, { contentType: req.headers['content-type'] ?? '', body: raw })
+    last.set(`${req.method} /${provider}${path}`, { contentType: req.headers['content-type'] ?? '', body: raw, headerNames: Object.keys(req.headers).sort() })
     if (failWith) return json(failWith, { error: 'fake failure' })
     const written = write(provider, req.method!, path, raw)
     if (written === null) return res.writeHead(204).end()
@@ -167,6 +169,15 @@ export function startFakeUpstream(port = 0) {
     if (req.method === 'GET' && provider === 'google' && path === '/gmail/v1/users/me/messages') return json(200, { messages: [{ id: 'm1', threadId: 't1' }], resultSizeEstimate: 1 })
     if (req.method === 'GET' && provider === 'google' && path === '/calendar/v3/calendars/primary/events') return json(200, { kind: 'calendar#events', items: [{ id: 'e1', summary: `${account}'s event` }] })
     if (req.method === 'GET' && provider === 'google' && path === '/drive/v3/files') return json(200, { kind: 'drive#fileList', files: [{ id: 'f1', name: 'Notes', mimeType: 'text/plain' }] })
+    let rid: string | undefined
+    if (req.method === 'GET' && provider === 'google' && (rid = /^\/drive\/v3\/files\/([\w-]+)$/.exec(path)?.[1])) {
+      if (url.searchParams.get('alt') !== 'media') return json(200, { kind: 'drive#file', id: rid, name: 'photo.bin', mimeType: 'application/octet-stream' })
+      return res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': 256, 'set-cookie': 'fake=1' }).end(Buffer.from(Array.from({ length: 256 }, (_, i) => i)))
+    }
+    if (req.method === 'GET' && provider === 'google' && (rid = /^\/gmail\/v1\/users\/me\/messages\/[\w-]+\/attachments\/([\w-]+)$/.exec(path)?.[1])) return json(200, { attachmentId: rid, size: 5, data: 'aGVsbG8' })
+    if (req.method === 'GET' && provider === 'google' && (rid = /^\/gmail\/v1\/users\/me\/messages\/([\w-]+)$/.exec(path)?.[1])) {
+      return json(200, url.searchParams.get('format') === 'raw' ? { id: rid, raw: 'U3ViamVjdDogSGkNCg0KSGVsbG8' } : { id: rid, threadId: 't1', labelIds: ['INBOX'], snippet: 'Hello' })
+    }
     if (req.method === 'GET' && provider === 'todoist' && path === '/tasks') return json(200, { results: [{ id: 't1', content: 'Buy milk' }], next_cursor: null })
     json(404, { error: 'not_found' })
   })

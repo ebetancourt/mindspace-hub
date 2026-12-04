@@ -99,7 +99,7 @@ browser-use runs the script against this instance's Chromium (`BU_CDP_URL`, daem
 
 - `open_app(path)`: navigates to the route and brings the tab to the foreground. Background tabs get no rendering frames, so `matchMedia` change events never fire.
 - `until(js_expr, want, timeout)`
-- `click_button(accessible_name, role="button")`: brings the tab to the foreground and waits for two rendering frames (a click before the first is dropped), then clicks through the accessibility tree, skipping nodes a modal made inert. Pass `role="link"` for a link. It survives a native `alert()`.
+- `click_button(accessible_name, role="button")`: brings the tab to the foreground and waits for two rendering frames (a click before the first is dropped), then clicks through the accessibility tree, skipping nodes a modal made inert, and scrolls the element into view first (as a user would in a tall dialog). Pass `role="link"` or `role="checkbox"` for those. It survives a native `alert()`.
 - `color_scheme('light'|'dark')`
 - `shot(name)`: saves `<name>.png` to the evidence directory.
 - `open_storybook(story_id, theme)`: opens one story in this instance's Storybook (:6106 plus the offset), first starting it in a `storybook` tmux window (log `storybook.log`) if it isn't up. Its theme comes from the toolbar global, not `color_scheme()`.
@@ -143,7 +143,7 @@ This kills only this instance's tmux session (API, worker, Vite, Chromium and th
 
 ## CI
 
-The `verify` job in `.github/workflows/ci.yml` runs this skill on every PR and every push to `main`: `up`, `doctor`, the browser service's egress test (`cli browser-service`, see [browser-sessions.md](features/browser-sessions.md)), `drive --all`, `bru` (the whole collection), then `down`. The drives go first because `bruno/auth` spends the sign-in rate limit for 60 seconds. It uploads `.verify-evidence/` as the artifact `verify-evidence` even when a step fails. Bruno and the drives still run after a failed `doctor`, so one run shows every failure. It installs tmux, lsof, uv and Playwright's Chromium itself. A new drive or Bruno request is in CI as soon as it is in this directory.
+The `verify` job in `.github/workflows/ci.yml` runs this skill on every PR and every push to `main`: `up`, `doctor`, the browser service's egress test (`cli browser-service`, see [browser-sessions.md](features/browser-sessions.md)), `drive --all`, `bru` (the whole collection), then `down`. The drives go first because `bruno/auth` spends the sign-in rate limit for 60 seconds. The collection signs up 10 times, the per-IP limit for a minute, so with the drives' sign-ups just before it the last folder, `tokens/02`, can get a 429: it then waits out the window (`Retry-After`) and signs up again. It uploads `.verify-evidence/` as the artifact `verify-evidence` even when a step fails. Bruno and the drives still run after a failed `doctor`, so one run shows every failure. It installs tmux, lsof, uv and Playwright's Chromium itself. A new drive or Bruno request is in CI as soon as it is in this directory.
 
 ## Feature map
 

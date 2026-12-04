@@ -85,3 +85,14 @@ test('instance validation: https samples, a clean path, no static baseUrl, API k
   const clash = { ...ok, auth: apiKey({ fields: z.object({ instance: z.string() }), header: 'X', format: '{instance}' }) }
   expect(validateConnector(clash)).toEqual(['example: a field named "instance" would clash with the instance address'])
 })
+
+test('proxy.allow takes GET patterns of URL-safe segments only', () => {
+  const scopes = { ...template.scopes, 'example:proxy': 'p' }
+  const bad = { ...template, scopes, proxy: { allow: ['GET /ok/*/x', 'POST /a', 'GET /a/../b', 'GET /a/**', 'GET /a?x=1'] } }
+  expect(validateConnector(bad)).toEqual([
+    'example: proxy.allow "POST /a" must match /^GET (\\/([\\w~-][\\w.~-]*|\\*))+$/',
+    'example: proxy.allow "GET /a/../b" must match /^GET (\\/([\\w~-][\\w.~-]*|\\*))+$/',
+    'example: proxy.allow "GET /a/**" must match /^GET (\\/([\\w~-][\\w.~-]*|\\*))+$/',
+    'example: proxy.allow "GET /a?x=1" must match /^GET (\\/([\\w~-][\\w.~-]*|\\*))+$/',
+  ])
+})

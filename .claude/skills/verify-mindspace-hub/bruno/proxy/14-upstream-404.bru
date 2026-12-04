@@ -1,0 +1,22 @@
+meta {
+  name: An upstream error passes through
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/proxy/drive/v3/files/f1?fail=404
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("404, the upstream's own body", function () {
+    expect(res.getStatus()).to.equal(404);
+    expect(res.getBody()).to.eql({ error: 'fake failure' });
+  });
+}

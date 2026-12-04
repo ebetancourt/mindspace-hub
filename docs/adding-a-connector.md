@@ -23,7 +23,7 @@ defineConnector({
   scopes: { 'todoist:read': 'Read tasks', ... },    // every scope you use, declared
   actions: { ... },           // optional: typed routes
   streams: { ... },           // optional: background sync into `records`
-  proxy: { allow: [...] },    // optional: raw passthrough (needs '<id>:proxy')
+  proxy: { allow: ['GET /files/*'] },  // optional: raw GET passthrough, * = one segment (needs '<id>:proxy')
   mcp: { url },               // optional: MCP upstream (needs '<id>:mcp')
 })
 ```
@@ -32,7 +32,7 @@ defineConnector({
 
 **`ctx` is all you get.** `ctx.fetch` and `ctx.json` are already signed with the connection's credential and refreshed when needed. Relative URLs resolve against `baseUrl`. Connector code never reads a secret.
 
-**Scopes** are Mindspace token scopes, `area:read|write|delete|proxy|mcp`. One connector may declare several areas (Google declares `gmail:*`, `calendar:*` and `drive:*`). The token UI is built from these.
+**Scopes** are Mindspace token scopes, `area:read|write|delete|proxy|mcp`. One connector may declare several areas (Google declares `gmail:*`, `calendar:*`, `drive:*` and `google:proxy`). The token UI is built from these.
 
 ## Auth strategies
 

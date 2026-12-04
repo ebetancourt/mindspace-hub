@@ -14,7 +14,7 @@ This page lists every way Mindspace Hub connects: how people, apps and agents re
 | Apps and agents: typed actions | `{METHOD} /v1/{connectorId}/{connectionId}{path}`, one route per connector action, in OpenAPI | Bearer API token with `area:read\|write\|delete` scopes, optionally limited to some connections. Writes need `Idempotency-Key`; deletes need confirmation. | Built (#12) |
 | TypeScript apps | `packages/client`: typed fetch client and React Query hooks generated from OpenAPI | As above | Built |
 | Other languages | `packages/client/openapi.json` (OpenAPI 3) | As above | Built |
-| Apps that need an endpoint with no typed action | Raw proxy `/v1/{connectorId}/{connectionId}/proxy/*`, limited to the connector's `proxy.allow` | `<id>:proxy` scope | v0.1 (#20) |
+| Apps that need an endpoint with no typed action | Raw proxy `/v1/{connectorId}/{connectionId}/proxy/*`, limited to the connector's `proxy.allow` | `<id>:proxy` scope. GET only. | Built (#20) |
 | MCP clients such as Claude, Cursor and agents | `/mcp/{connectionId}`, a streamable HTTP passthrough to the connector's MCP upstream | `<id>:mcp` scope | v0.1 (#22) |
 | Catalogue | `GET /v1/connectors`: connector types, auth kind, connect-form JSON Schema, scopes and surfaces | None | Built |
 
