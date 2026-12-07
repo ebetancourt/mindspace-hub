@@ -40,7 +40,7 @@ Drizzle has no model classes. A model is a table in `schema.ts` plus the types D
 The workspace is the tenant. Tables in two groups:
 
 - **Not tenant-scoped:** `users`, `workspaces`, `memberships`, `sessions`. They are read before a workspace is chosen. Queries on them must filter by the signed-in user.
-- **Tenant-scoped:** `connections`, `credentials`, `api_tokens`, `sync_state`, `sync_runs`, `records`. Each has `workspace_id` and the policy `workspace_id = current_setting('app.workspace_id')`.
+- **Tenant-scoped:** `connections`, `credentials`, `api_tokens`, `sync_state`, `sync_runs`, `records`, `audit_log`, `oauth_clients`. Each has `workspace_id` and the policy `workspace_id = current_setting('app.workspace_id')`.
 
 The app connects as `mindspace_app` (`docker/postgres/init.sql`), which is not a superuser, does not own the tables and lacks `BYPASSRLS`. Migrations run as the owner. `withTenant(db, workspaceId, fn)` opens a transaction and sets `app.workspace_id` locally, so the setting cannot leak to the next request that reuses the connection. With no workspace set, tenant tables return no rows.
 
@@ -72,7 +72,7 @@ Each surface a connector declares becomes routes:
 | Actions | `{METHOD} /v1/{connectorId}/{connectionId}{path}` | Built: every step below (`apps/server/src/routes/gateway.ts`) |
 | Streams | Worker jobs, one scheduler per connection and stream, into `records` | Built (#14); see Sync below |
 | Raw proxy | `/v1/{connectorId}/{connectionId}/proxy/*`, allowlisted, `<id>:proxy` scope | Built: GET only, `mountProxy` in `gateway.ts` |
-| MCP proxy | `/mcp/{connectionId}`, streamable HTTP passthrough, `<id>:mcp` scope | v0.1 |
+| MCP proxy | `/mcp/{connectionId}`, streamable HTTP passthrough, `<id>:mcp` scope | Built: `mcpProxy` in `gateway.ts` |
 | Hub MCP server | `POST /mcp`: every action as a tool `<connectorId>.<action>` | Built (#23): `apps/server/src/routes/mcp.ts` |
 
 A request through the gateway goes through these steps:
@@ -92,7 +92,9 @@ In practice the checks run in this order: bearer token and scope, input validati
 
 The raw proxy reuses the bearer, connection, status and ctx steps, but has no input schema, idempotency or retry. It allows only `GET` to paths that match the connector's `proxy.allow` (`*` is one segment), and checks the path exactly as it will be sent: no `#`, dot segments, encoded dots or slashes, or backslashes. It forwards a short allowlist of request headers, so the client's `Authorization` and `Cookie` never go upstream, streams the body back with a short allowlist of response headers (never `Set-Cookie`) plus `nosniff`, a sandbox CSP and `no-store`, and passes the upstream's status through, except a 401, which becomes 403. Proxied writes wait for idempotency over a streamed response.
 
-The MCP proxy forwards bytes and the `Mcp-Session-Id` header without parsing MCP, swapping the client's Mindspace token for the upstream credential. Filtering which tools a client may use needs parsing and comes later. A connector whose MCP URL the user types in must go through the same SSRF guard as every `ctx.fetch` (`services/ssrf.ts`): resolve the host, refuse private and link-local addresses, and connect to the checked IP.
+The MCP proxy forwards bytes and the `Mcp-Session-Id` header without parsing MCP, swapping the client's Mindspace token for the upstream credential. It reuses the bearer, connection, status and ctx steps; the scope (`<connectorId>:mcp`) is checked after the connection lookup, since the URL doesn't name the connector. Responses stream back, server-sent events included, with an allowlist of headers (never `Set-Cookie` or `WWW-Authenticate`), `sandbox` and `no-store`, and an upstream 401 becomes 403. It has no idempotency or confirmation: MCP clients don't send them, and telling a destructive tool call apart needs parsing. Filtering which tools a client may use needs parsing too and comes later. A connector whose MCP URL the user types in (`instance`) goes through the same SSRF guard as every `ctx.fetch` (`services/ssrf.ts`): resolve the host, refuse private and link-local addresses, and connect to the checked IP.
+
+`oauth2({ discover: 'mcp' })` connects with MCP authorization (`services/mcp-auth.ts`): the protected resource metadata (RFC 9728) from the MCP server's 401 or well-known URI, the authorization server's metadata (RFC 8414, its issuer checked, PKCE S256 required), then a client from `oauth_clients` or dynamic registration (RFC 7591), and the usual authorization-code flow with PKCE and `resource` (RFC 8707). Every one of those URLs comes from the upstream, so each request goes through the SSRF guard (`guardedFetch`), and the authorize and token endpoints must be https. The credential keeps the discovered token endpoint and client, so refresh works the same way.
 
 The hub's own MCP server, `/mcp`, is one endpoint for all of a token's connections: stateless streamable HTTP with JSON responses (no SSE, no session id, no batches). `tools/list` holds an action when the token has its scope and may use at least one connection of its connector, and the tool's `connectionId` argument is an enum of exactly those connections. Its other arguments are `input` (the action's zod schema as JSON Schema), `idempotencyKey` for writes and `confirm` for confirm actions. A `tools/call` doesn't reimplement the gateway: it injects the action's own route (`app.inject`) with the caller's `Authorization`, the `connectionId` (a UUID, or it is refused) in the path, `idempotencyKey` as `Idempotency-Key` and `confirm: true` as `Confirm: true`. So scope, the allowlist, validation, confirmation, idempotency and the audit row are the REST action's, and a 4xx or 5xx comes back as an `isError` result holding the gateway's error envelope.
 

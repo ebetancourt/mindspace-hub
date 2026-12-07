@@ -8,7 +8,7 @@
 - `auth` is a discriminated union: `{kind:'oauth2'}`, `{kind:'api_key', fields: <JSON Schema>}`, and `{kind:'session', fields?: <JSON Schema>}` (browser sign-in, [ADR 0005](../../../../docs/adr/0005-browser-sessions.md)).
 - `scopes[]` holds `{id, description}`, such as `gmail:read`.
 - `surfaces[]` is a subset of `actions`, `streams`, `proxy` and `mcp`. The catalogue doesn't list streams or their scopes: each stream declares one of its connector's scopes (`validateConnector` refuses an undeclared one at boot), and the records API checks it ([sync.md](sync.md)).
-- `instance` (optional): `{label, example, default?}` when the connect form must ask for the service's address ([connect-api-key.md](connect-api-key.md)).
+- `instance` (optional): `{label, example, default?}` when the connect form must ask for the service's address ([connect-api-key.md](connect-api-key.md); for an MCP server, its MCP address, [mcp-proxy.md](mcp-proxy.md)).
 - `buildApp` runs `validateConnector` on every connector. One failure stops the server from starting, and also stops `pnpm gen` (`openapi.ts` builds the same app).
 
 ## How to get to it (user POV)
@@ -23,11 +23,12 @@
 
 `bruno/connectors/list-connectors.bru` pins today's catalogue exactly. It checks:
 - 200 JSON
-- the ids `google`, `todoist`, `karakeep`, `test-site` and `test-key`, in registry order (the last two only because the verify instance sets `MINDSPACE_TEST_SITE=1`; production lists the first three)
+- the ids `google`, `todoist`, `karakeep`, `remote-mcp`, `test-site` and `test-key`, in registry order (the last two only because the verify instance sets `MINDSPACE_TEST_SITE=1`; production lists the first four)
 - Google and Todoist are `oauth2`; Karakeep is `api_key` with `fields` JSON Schema (`apiKey`: string, title "API key", description "In Karakeep: Settings → API Keys", required; the source also sets `maxLength` 512, which Bruno doesn't check); Google has surfaces `["actions", "streams", "proxy"]`, Todoist `["actions", "streams"]` ([sync.md](sync.md)) and Karakeep `["actions"]`
+- MCP server (`remote-mcp`) is `oauth2` (MCP discovery, [mcp-proxy.md](mcp-proxy.md)) with `instance` `{label: 'MCP server address', example: 'https://mcp.example.com/mcp'}`, surfaces `["mcp"]` and the one scope `remote-mcp:mcp`
 - Test site is `session` with `fields` (`email`, `password`), `instance` `{label: 'Site address', example: 'https://site.example'}`, no scopes and no surfaces
 - Test API key (#24) is `api_key` with `fields` (`user`, `token`), `instance` `{label: 'Echo address', example: 'https://echo.example'}`, scopes `test-key:read` and `test-key:proxy`, and surfaces `actions` and `proxy` ([connect-api-key.md](connect-api-key.md))
-- Google's eight scopes (`google:proxy` among them), Todoist's three and Karakeep's one, each with a description
+- Google's eight scopes (`google:proxy` among them), Todoist's three, Karakeep's one and MCP server's one, each with a description
 - Karakeep's `instance`: `{label: 'Karakeep address', example: 'https://karakeep.example.com', default: 'https://cloud.karakeep.com'}`; Google has none (Bruno checks it; Todoist has none either)
 
 The pinning is deliberate. **Adding or changing a connector fails this request until you update it**, which keeps this file and the collection honest.

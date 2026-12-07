@@ -12,7 +12,7 @@ Everything goes through `verify.sh` in this directory (run it from anywhere). It
 | Postgres / Redis | compose project `mindspace-hub-verify` on :5560 / :6490, fresh and migrated each `up` | `mindspace-hub` on :5460 / :6390 |
 | API / worker | :3160, env in `.verify/mshub-verify/env` (random `SECRETS_KEY`; Google and Todoist pointed at the fake upstream with `MINDSPACE_<ID>_{CLIENT_ID,CLIENT_SECRET,AUTHORIZE_URL,TOKEN_URL,BASE_URL}`, and the dev-only SSRF allowlist `MINDSPACE_SSRF_ALLOW=127.0.0.0/8,::1/128` so ctx.fetch and Karakeep's instance address may reach the loopback fake) | :3060 from `.env` |
 | Web (Vite) | :5273, proxying `/v1` to :3160 | :5173 |
-| Fake upstream | `fake-upstream.ts` on :7160, standing in for Google and Todoist ([connect-oauth.md](features/connect-oauth.md)), their sync feeds ([sync.md](features/sync.md)) and Karakeep ([connect-api-key.md](features/connect-api-key.md)) | real providers, from `.env` |
+| Fake upstream | `fake-upstream.ts` on :7160, standing in for Google and Todoist ([connect-oauth.md](features/connect-oauth.md)), their sync feeds ([sync.md](features/sync.md)), Karakeep ([connect-api-key.md](features/connect-api-key.md)) and a remote MCP server with OAuth ([mcp-proxy.md](features/mcp-proxy.md)) | real providers, from `.env` |
 | Browser | headless Chromium (Playwright's build) on CDP :9333, at 1280×900, profile in `.verify/mshub-verify/chrome` | your Chrome is never attached |
 | Browser service (the product's, for browser sessions) | compose service `browser` on :3570 (`BROWSER_WS_URL` for `cli`), image `mindspace-hub-browser:1.65.0` | `browser` on :3470 |
 | Fake cookie site and sign-in browser | `fake-cookie-site.ts` on :7460 (the "Test site" connector's site, `MINDSPACE_TEST_SITE=1`), and a host Chromium on :7660 that the **API** signs in with, since the browser service refuses loopback ([browser-sessions.md](features/browser-sessions.md)) | none |
@@ -145,7 +145,7 @@ A proof must meet these standards:
 - **Exercise the real user path.** HTTP through the real routes, UI through clicks on accessible elements. Never use test-only endpoints or poke component state.
 - **Capture the action and the resulting state.** For example, a screenshot before and after, or the request plus the response body. A final screen alone is not proof.
 - **Check side effects alongside what is visible.** Rows in the verify database (`docker compose -p "${MSV_PROJECT:?}" exec -T postgres psql -U mindspace -d mindspace -c '…'`), jobs in Redis, files written.
-- **Use mocks only at a production boundary.** The upstream provider is that boundary: `fake-upstream.ts` stands in for Google, Todoist and Karakeep. Anything that needs a real provider account is `verified-unreachable` with that prerequisite, not faked further.
+- **Use mocks only at a production boundary.** The upstream provider is that boundary: `fake-upstream.ts` stands in for Google, Todoist, Karakeep and an MCP server. Anything that needs a real provider account is `verified-unreachable` with that prerequisite, not faked further.
 
 ## Cleanup
 

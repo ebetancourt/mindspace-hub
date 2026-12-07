@@ -13,13 +13,21 @@ import { scheduleSync, syncQueue, unscheduleSync } from '../jobs/sync.ts'
 import { type ApiKeySecret, buildCtxFromToken, credentialSafe, oauthClient, type OAuthSecret, sessionCtxFromState } from '../services/ctx.ts'
 import { type SessionSecret, sessionAuthFor } from '../services/session.ts'
 import { Input, type SignIn, startSignIn } from '../services/sign-in.ts'
-import { checkHost } from '../services/ssrf.ts'
+import { forgetMcpClient, type McpAuth, mcpClient, readJson, startMcpAuth } from '../services/mcp-auth.ts'
+import { checkHost, guardedFetch } from '../services/ssrf.ts'
 import { limiter, sessionOf } from './auth.ts'
 
 const { connections, credentials } = schema
 
-/** A started OAuth connect, in Redis under oauth:<state> for 10 minutes, used once. */
-type Pending = { workspaceId: string; userId: string; connectorId: string; verifier: string }
+/** A started OAuth connect, in Redis under oauth:<state> for 10 minutes, used once. `mcp`: what MCP discovery
+ * found (no secret: the client's lives in oauth_clients), and the MCP server's address for an instance connector. */
+type Pending = {
+  workspaceId: string
+  userId: string
+  connectorId: string
+  verifier: string
+  mcp?: Pick<McpAuth, 'issuer' | 'tokenEndpoint' | 'resource' | 'scope' | 'clientId'> & { baseUrl?: string }
+}
 /** A started browser sign-in, in Redis under signin:<state> for 10 minutes, used once by the WebSocket. */
 type PendingSignIn = { workspaceId: string; userId: string; connectorId: string; baseUrl?: string }
 const STATE_TTL_S = 600
@@ -175,6 +183,26 @@ export async function connectionRoutes(app: App, deps: Deps) {
         return reply.code(201).send({ connection: view(row) })
       }
 
+      if (auth.kind === 'oauth2' && 'discover' in auth) {
+        if (at && 'error' in at) return reply.code(400).send({ error: 'invalid_fields', fields: { instance: at.error } })
+        if ((await limited()) || !(await reachable(baseUrl))) return reply
+        let found: McpAuth
+        try {
+          found = await startMcpAuth(deps, me.workspace.id, baseUrl ?? connector.mcp!.url!, redirectUri)
+        } catch (e) {
+          // One answer for every failure: what an upstream said, or which hosts resolve where, stays in the log.
+          req.log.warn({ err: e, connector: connector.id }, 'MCP discovery failed')
+          return reply.code(400).send(connector.instance ? { error: 'invalid_fields', fields: { instance: NOT_MCP } } : { error: 'discovery_failed' })
+        }
+        const state = randomBytes(32).toString('base64url')
+        const verifier = randomBytes(32).toString('base64url')
+        const { authorizationEndpoint, ...mcp } = found
+        const pending: Pending = { workspaceId: me.workspace.id, userId: me.user.id, connectorId: connector.id, verifier, mcp: { ...mcp, ...(baseUrl && { baseUrl }) } }
+        await deps.redis.set(`oauth:${state}`, JSON.stringify(pending), 'EX', STATE_TTL_S)
+        const as = { authorizeUrl: authorizationEndpoint, scopes: found.scope ? [found.scope] : [], authorizeParams: { resource: found.resource } }
+        return { authorizeUrl: authorizeUrl(as, found.clientId, redirectUri, state, verifier) }
+      }
+
       if (auth.kind !== 'oauth2' || !('tokenUrl' in auth)) return reply.code(400).send({ error: 'unsupported_auth' })
       const client = oauthClient(connector)
       if (!client) return reply.code(404).send({ error: 'not_configured' })
@@ -212,35 +240,45 @@ export async function connectionRoutes(app: App, deps: Deps) {
         if (req.query.error || !req.query.code) return fail('denied')
         const connector = connectorById(pending.connectorId)!
         const auth = connector.auth as OAuth2Static
-        const client = oauthClient(connector)
-        if (!client) return fail('not_configured')
+        const { mcp } = pending
+        // MCP: the client registered at connect start (its secret, if any, from oauth_clients), PKCE always.
+        const client = mcp
+          ? await mcpClient(deps, pending.workspaceId, { issuer: mcp.issuer }, redirectUri).catch(() => undefined)
+          : oauthClient(connector)
+        if (!client || (mcp && client.id !== mcp.clientId)) return fail(mcp ? 'exchange' : 'not_configured')
 
         const body = new URLSearchParams({ grant_type: 'authorization_code', code: req.query.code, redirect_uri: redirectUri, client_id: client.id })
         if (client.secret) body.set('client_secret', client.secret)
-        if (auth.pkce !== false) body.set('code_verifier', pending.verifier)
-        const res = await fetch(credentialSafe(connector, new URL(auth.tokenUrl)), {
-          method: 'POST',
-          body,
-          headers: { accept: 'application/json' },
-          redirect: 'error',
-          signal: AbortSignal.timeout(10_000),
-        }).catch(() => undefined)
-        const token = (await res?.json().catch(() => null)) as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string } | null
+        if (mcp || auth.pkce !== false) body.set('code_verifier', pending.verifier)
+        if (mcp) body.set('resource', mcp.resource)
+        const init = { method: 'POST', body, headers: { accept: 'application/json' } }
+        // A token endpoint MCP discovery found goes through the SSRF guard; a connector's own is trusted.
+        const res = await (mcp
+          ? guardedFetch(new URL(mcp.tokenEndpoint), init)
+          : fetch(credentialSafe(connector, new URL(auth.tokenUrl)), { ...init, redirect: 'error', signal: AbortSignal.timeout(10_000) })
+        ).catch(() => undefined)
+        const token = (res ? await (mcp ? readJson(res) : res.json()).catch(() => null) : null) as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string; error?: string } | null
+        // The server forgot our client (expired, revoked, reset): register again on the next connect.
+        if (mcp && token?.error === 'invalid_client') await forgetMcpClient(db, pending.workspaceId, mcp.issuer, redirectUri, client.id)
         if (!res?.ok || typeof token?.access_token !== 'string') return fail('exchange')
         // An expiring token with no refresh token would die within the hour.
         if (token.expires_in && !token.refresh_token) return fail('no_refresh_token')
 
-        const secret: OAuthSecret = { accessToken: token.access_token, ...(token.refresh_token && { refreshToken: token.refresh_token }) }
+        const secret: OAuthSecret = {
+          accessToken: token.access_token,
+          ...(token.refresh_token && { refreshToken: token.refresh_token }),
+          ...(mcp && { mcp: { tokenUrl: mcp.tokenEndpoint, clientId: client.id, ...(client.secret && { clientSecret: client.secret }), resource: mcp.resource } }),
+        }
         let identity
         try {
-          identity = await identifyWith(connector, buildCtxFromToken(connector, secret))
+          identity = await identifyWith(connector, buildCtxFromToken(connector, secret, mcp?.baseUrl))
         } catch (e) {
           req.log.warn({ err: e, connector: connector.id }, 'identify failed')
           return fail('identify')
         }
-        const granted = token.scope ? token.scope.split(/[ ,]+/).filter(Boolean) : auth.scopes
+        const granted = token.scope ? token.scope.split(/[ ,]+/).filter(Boolean) : mcp ? (mcp.scope?.split(' ') ?? []) : auth.scopes
         const expiresAt = token.expires_in ? new Date(Date.now() + token.expires_in * 1000) : null
-        await saveConnection(pending.workspaceId, connector, identity, secret, expiresAt, granted)
+        await saveConnection(pending.workspaceId, connector, identity, secret, expiresAt, granted, mcp?.baseUrl)
         return reply.redirect(`/?connected=${connector.id}`)
       } catch (e) {
         req.log.error({ err: e }, 'oauth callback failed') // e.g. a deadlock with a concurrent refresh; a new connect retries
@@ -414,6 +452,7 @@ async function identifyWith(connector: Connector, ctx: Ctx): Promise<Identity> {
 }
 
 const UNREACHABLE = "Mindspace Hub can't reach that address. Use the service's public https address."
+const NOT_MCP = "Mindspace Hub couldn't sign in to an MCP server at that address. Check it's the server's MCP address, which supports sign-in."
 
 /** The connection's base URL from the address the person typed: https (or http to
  * loopback, which only a dev allowlist lets through), no credentials, plus `path`. */
@@ -431,13 +470,14 @@ function instanceBaseUrl(instance: Instance, raw = ''): { baseUrl: string } | { 
   return { baseUrl: `${u.origin}${u.pathname.replace(/\/+$/, '')}${instance.path ?? ''}` }
 }
 
-function authorizeUrl(auth: OAuth2Static, clientId: string, redirectUri: string, state: string, verifier: string) {
+/** PKCE unless `pkce: false`; no `scope` parameter when there are none to ask for. */
+function authorizeUrl(auth: Pick<OAuth2Static, 'authorizeUrl' | 'scopes' | 'scopeSeparator' | 'pkce' | 'authorizeParams'>, clientId: string, redirectUri: string, state: string, verifier: string) {
   const url = new URL(auth.authorizeUrl)
   const q = url.searchParams
   q.set('response_type', 'code')
   q.set('client_id', clientId)
   q.set('redirect_uri', redirectUri)
-  q.set('scope', auth.scopes.join(auth.scopeSeparator ?? ' '))
+  if (auth.scopes.length) q.set('scope', auth.scopes.join(auth.scopeSeparator ?? ' '))
   q.set('state', state)
   if (auth.pkce !== false) {
     q.set('code_challenge', createHash('sha256').update(verifier).digest('base64url'))

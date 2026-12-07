@@ -100,10 +100,10 @@ export function ConnectionsRoute() {
       connectors={(catalogue.data?.connectors ?? []).map((c) => ({
         id: c.id,
         name: c.name,
-        // The service's address comes first; connect() sends it as the body's `instance`. A browser session
-        // asks only for that here: the person signs in on the service's own page next.
+        // The service's address comes first; connect() sends it as the body's `instance`. A browser session or
+        // OAuth (an MCP server's) asks only for that here: the person signs in on the service's own page next.
         fields:
-          c.auth.kind === 'api_key' || (c.auth.kind === 'session' && c.instance)
+          c.auth.kind === 'api_key' || c.instance
             ? [
                 ...(c.instance ? [{ name: 'instance', label: c.instance.label, type: 'url' as const, defaultValue: c.instance.default, placeholder: c.instance.example, description: `For example ${c.instance.example}` }] : []),
                 ...(c.auth.kind === 'api_key' ? formFields(c.auth.fields) : []),

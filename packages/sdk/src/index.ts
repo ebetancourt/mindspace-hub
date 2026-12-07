@@ -21,7 +21,8 @@ export type OAuth2Static = {
 }
 
 /** MCP servers: discover the authorization server from the resource, register
- * a client dynamically, then run PKCE (MCP authorization spec). */
+ * a client dynamically, then run PKCE (MCP authorization spec). Needs `mcp`: discovery
+ * starts at its URL. */
 export type OAuth2Mcp = { kind: 'oauth2'; discover: 'mcp' }
 
 export type OAuth2Auth = OAuth2Static | OAuth2Mcp
@@ -205,8 +206,9 @@ export interface Connector {
    * a proxied write would need idempotency for a streamed response.
    */
   proxy?: { allow: string[] }
-  /** MCP upstream proxied at /mcp/{connectionId}. */
-  mcp?: { url: string }
+  /** MCP upstream (streamable HTTP) proxied at /mcp/{connectionId}. With an `instance`, omit `url`:
+   * the address the person enters is the MCP endpoint. */
+  mcp?: { url?: string }
 }
 
 export const defineConnector = <C extends Connector>(c: C) => c
@@ -247,6 +249,9 @@ export function validateConnector(c: Connector): string[] {
   if (c.proxy && !(`${c.id}:proxy` in c.scopes)) at(`proxy needs the "${c.id}:proxy" scope`)
   for (const p of c.proxy?.allow ?? []) if (!PROXY_ALLOW.test(p)) at(`proxy.allow "${p}" must match ${PROXY_ALLOW}`)
   if (c.mcp && !(`${c.id}:mcp` in c.scopes)) at(`mcp needs the "${c.id}:mcp" scope`)
+  if (c.mcp && !c.instance && !httpsUrl(c.mcp.url)) at('mcp.url must be an https URL')
+  if (c.mcp?.url !== undefined && c.instance) at('mcp.url comes from the instance address: drop it')
+  if (c.auth.kind === 'oauth2' && 'discover' in c.auth && !c.mcp) at("oauth2({ discover: 'mcp' }) needs mcp: discovery starts at its URL")
   return errors
 }
 
@@ -268,8 +273,9 @@ function validateInstance(c: Connector): string[] {
   if (i.path !== undefined && !/^\/[^?#]*[^/?#]$/.test(i.path)) errors.push('instance.path must start with / and not end with /')
   if (c.baseUrl) errors.push('a connector with an instance takes its base URL from it: drop baseUrl')
   if (c.auth.kind === 'api_key' && 'instance' in c.auth.fields.shape) errors.push('a field named "instance" would clash with the instance address')
-  // ponytail: instance + OAuth (per-instance app registration) waits for its first connector.
-  if (c.auth.kind === 'oauth2') errors.push('instance is supported for api_key and session auth only so far, not oauth2')
+  // MCP discovery registers a client per server, so it works with an instance. ponytail: instance + static
+  // OAuth (per-instance app registration) waits for its first connector.
+  if (c.auth.kind === 'oauth2' && !('discover' in c.auth)) errors.push("instance is supported for api_key, session and oauth2({ discover: 'mcp' }) auth only so far")
   return errors
 }
 

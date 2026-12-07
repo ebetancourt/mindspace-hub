@@ -149,6 +149,27 @@ export const credentials = pgTable(
   (t) => [connectionFk('credentials', t), tenantPolicy('credentials')],
 )
 
+/** OAuth clients the hub registered with an MCP server's authorization server (dynamic client
+ * registration), reused by later connects to the same server. One per workspace, issuer and redirect URI. */
+export const oauthClients = pgTable(
+  'oauth_clients',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    /** The authorization server's issuer, from its metadata. */
+    issuer: text().notNull(),
+    redirectUri: text('redirect_uri').notNull(),
+    clientId: text('client_id').notNull(),
+    /** AES-256-GCM of {clientSecret}, when the server issued one; null for a public client. */
+    ciphertext: text(),
+    keyVersion: integer('key_version'),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('oauth_clients_issuer').on(t.workspaceId, t.issuer, t.redirectUri), tenantPolicy('oauth_clients')],
+)
+
 // ---- API tokens ------------------------------------------------------------
 
 export const apiTokens = pgTable(

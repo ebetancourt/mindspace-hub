@@ -1,0 +1,42 @@
+meta {
+  name: "MCP initialize: the upstream's Mcp-Session-Id comes back"
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/mcp/{{mcpConn}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Accept: application/json, text/event-stream
+  MCP-Protocol-Version: 2025-06-18
+  Cookie: {{sessionCookie}}={{session}}
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "bruno", "version": "1" } } }
+}
+
+script:post-response {
+  bru.setVar('mcpSession', res.getHeader('mcp-session-id'));
+}
+
+tests {
+  test("200 with the server's info and a session id", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().result.serverInfo.name).to.equal('fake-mcp');
+    expect(res.getHeader('mcp-session-id')).to.match(/^[0-9a-f]{16}$/);
+  });
+
+  test("upstream content is never sniffed, run or cached", function () {
+    expect(res.getHeader('content-security-policy')).to.equal('sandbox');
+    expect(res.getHeader('x-content-type-options')).to.equal('nosniff');
+    expect(res.getHeader('cache-control')).to.equal('no-store');
+    expect(res.getHeader('www-authenticate')).to.equal(undefined);
+  });
+}

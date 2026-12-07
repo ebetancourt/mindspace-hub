@@ -1,12 +1,12 @@
 # Threat model
 
-STRIDE over the parts of Mindspace Hub that face the internet or hold someone's access: the public listener and web sessions, the gateway, the connect flows, the token store, browser sessions and the worker. It describes v0 as deployed by [deploy.md](deploy.md). Each row is a threat, what stops it, and what is left. Open items link to their issues.
+STRIDE over the parts of Mindspace Hub that face the internet or hold someone's access: the public listener and web sessions, the gateway (with the MCP proxy), the connect flows, the token store, browser sessions and the worker. It describes v0 as deployed by [deploy.md](deploy.md). Each row is a threat, what stops it, and what is left. Open items link to their issues.
 
 ## What we protect, and from whom
 
 **Assets:** upstream credentials (OAuth tokens, API keys, browser-session cookies and saved sign-in fields), the data synced into `records`, API tokens, account passwords and sessions, and `SECRETS_KEY`.
 
-**Adversaries:** anyone on the internet; a signed-in user of another workspace; an app or agent holding a token with fewer scopes or connections than it wants; a hostile upstream site (a cookie-site page, an instance URL someone types in, a provider's response); a stolen API token or session cookie.
+**Adversaries:** anyone on the internet; a signed-in user of another workspace; an app or agent holding a token with fewer scopes or connections than it wants; a hostile upstream site (a cookie-site page, an instance URL someone types in, a provider's response, an MCP server's discovery metadata); a stolen API token or session cookie.
 
 **Trusted:** the host and its operator, the Docker daemon, connector code (it is in this repo and reviewed; there are no third-party connectors at run time), and the upstream providers' TLS.
 
@@ -43,6 +43,17 @@ STRIDE over the parts of Mindspace Hub that face the internet or hold someone's 
 | D | One app exhausts an upstream quota or the hub | Per-client request budget; a read is retried once, a write never | No per-token budget yet (the `ponytail` note in `app.ts`). |
 | E | Turn the hub into an SSRF proxy | `ctx.fetch` and typed-in instance addresses resolve and check every address (private, loopback, link-local, CGNAT, NAT64, 6to4 refused) and connect to the checked IP; no redirects; dev-only allowlist refused in production | — |
 
+### MCP proxy (`/mcp/{connectionId}`)
+
+| | Threat | Mitigation | Left |
+| --- | --- | --- | --- |
+| S | Use an MCP server with someone else's token | The same bearer check, then `<connectorId>:mcp`, the token's connection allowlist and RLS; a non-MCP or unknown connection is 404 | — |
+| T | A confused agent runs a destructive tool | — | The proxy doesn't parse MCP, so it can't require `Idempotency-Key` or `Confirm` on tool calls or limit which tools a token may call: a token with `<id>:mcp` can call every tool the upstream account can. Tool filtering and approval gates: [#27](https://github.com/ebetancourt/mindspace-hub/issues/27). |
+| R | An agent denies a tool call | One `audit_log` row per call that reached its connection (`<id>.mcp`, status, latency) | No payloads, so the row shows a call happened, not which tool. |
+| I | The client's credentials reach the upstream, or the upstream's cookies or OAuth challenge reach the client | Request and response header allowlists: never `Authorization`, `Cookie`, `Set-Cookie` or `WWW-Authenticate`; `sandbox`, `nosniff`, `no-store` | — |
+| D | Long-lived streams hold sockets | The upstream call ends when the client leaves; 30 s for the upstream to answer; the per-client request budget | No cap on a stream's length (the `ponytail` note in `gateway.ts`). |
+| E | Reach inside through the MCP address | The connection's address (typed in) and every `ctx.fetch` go through the SSRF guard | — |
+
 ## Connect flows (OAuth and API key)
 
 | | Threat | Mitigation | Left |
@@ -54,6 +65,10 @@ STRIDE over the parts of Mindspace Hub that face the internet or hold someone's 
 | I | Credentials at rest | AES-256-GCM under `SECRETS_KEY` with a key version for rotation; connector code never sees them | `SECRETS_KEY` sits in `deploy/.env`: whoever controls the host can decrypt everything (KMS is the platform's job, deploy.md). |
 | D | Hold the token row lock with a hanging token endpoint | 10 s timeout on refresh, 15 s lock timeout | Circuit breaker: [#49](https://github.com/ebetancourt/mindspace-hub/issues/49) |
 | E | An instance URL pointing inside the network | The SSRF guard (above) | — |
+| E | A hostile MCP server's discovery points the hub inside the network, or the person's browser at a script | Every discovered URL (resource metadata, authorization server metadata, registration and token endpoints) is fetched through the SSRF guard, with no redirects, 10 s and 64 KiB bodies; the authorize and token endpoints must be https (no `javascript:` reaches `location.assign`); the metadata's `resource` must be the MCP server's, its `issuer` the one asked for, and it must offer PKCE S256 | — |
+| S | A hostile MCP server's tokens used for another server | Each workspace registers its own client per authorization server, PKCE and `resource` bind the code and token to that server; the credential keeps its own token endpoint and client | — |
+| I | A registered client's secret at rest | Encrypted like credentials, in `oauth_clients` (most MCP servers issue public clients with no secret) | — |
+| D | A server that forgets a registered client at its authorize page strands connects | `invalid_client` at the token endpoint drops the cached client | One refused at the authorize page isn't seen by the hub: its `oauth_clients` row must be deleted by hand. |
 
 ## Token store (API tokens)
 

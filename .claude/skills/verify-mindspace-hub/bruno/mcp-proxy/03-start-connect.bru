@@ -1,0 +1,36 @@
+meta {
+  name: Start connecting an MCP server at the fake's address
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/v1/connections
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "connectorId": "remote-mcp", "instance": "{{upstream}}/mcp" }
+}
+
+script:post-response {
+  bru.setVar('mcpAuthorize', res.getBody().authorizeUrl);
+}
+
+tests {
+  test("200: the authorize URL at the discovered server, with a registered client, PKCE S256 and the resource", function () {
+    expect(res.getStatus()).to.equal(200);
+    const u = new URL(res.getBody().authorizeUrl);
+    expect(u.origin + u.pathname).to.equal(`${bru.getEnvVar('upstream')}/mcp-as/authorize`);
+    expect(u.searchParams.get('client_id')).to.match(/^dcr-/);
+    expect(u.searchParams.get('resource')).to.equal(`${bru.getEnvVar('upstream')}/mcp`);
+    expect(u.searchParams.get('code_challenge_method')).to.equal('S256');
+    expect(u.searchParams.get('scope')).to.equal('tools');
+  });
+}

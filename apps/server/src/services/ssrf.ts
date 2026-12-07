@@ -104,3 +104,12 @@ export async function checkHost(hostname: string) {
   if (isIP(host)) return checkAddress(host)
   await new Promise<void>((ok, fail) => guardedLookup(host, { all: true }, (err) => (err ? fail(err) : ok())))
 }
+
+/** fetch for a URL an upstream handed us (MCP discovery, registration and token endpoints): https (or http to
+ * loopback, which only the dev allowlist lets through), the guard, no redirects, 10 seconds. */
+export async function guardedFetch(url: URL, init?: RequestInit) {
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) throw new BlockedAddress(`refusing ${url.protocol}//${url.host}`)
+  checkUrl(url)
+  return fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(10_000), dispatcher: guardedDispatcher } as RequestInit)
+}

@@ -61,7 +61,7 @@ auth: apiKey({
 // returns has a blank `url`, so the hub never hands the key to connector code, its errors or the logs
 // (an upstream that echoes its request URL in a body, e.g. a `next` link, still can).
 
-// MCP server with OAuth: discovery + dynamic client registration + PKCE
+// MCP server with OAuth: discovery + dynamic client registration + PKCE (needs `mcp`)
 auth: oauth2({ discover: 'mcp' })
 
 // No API at all: the user signs in to a browser on the server, which keeps the cookies
@@ -124,7 +124,9 @@ defineConnector({
 })
 ```
 
-Clients call `/mcp/{connectionId}` with a Mindspace token holding `acme-mcp:mcp`. The server swaps in the upstream credential. (The MCP proxy is planned for v0.1; see [build-plan.md](build-plan.md).)
+Clients call `/mcp/{connectionId}` with a Mindspace token holding `acme-mcp:mcp`. The server forwards each streamable-HTTP request as it is, with the session headers, and swaps in the upstream credential.
+
+For a server that signs in with OAuth, use `oauth2({ discover: 'mcp' })`: the server finds the authorization server from `mcp.url`, registers a client there per workspace and runs PKCE with the `resource` parameter, so there is no OAuth app to configure. `mcp.url` must be https. With an `instance` instead, drop `url`: the address the person enters is the MCP endpoint, as in `packages/connectors/src/remote-mcp`, which connects any such server. MCP has no "who am I", so `identify()` there keys the account on the server's `serverInfo.name`.
 
 ## Self-hosted and per-tenant services
 

@@ -1,0 +1,34 @@
+meta {
+  name: tools/call answered as server-sent events
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/mcp/{{mcpConn}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Accept: application/json, text/event-stream
+  MCP-Protocol-Version: 2025-06-18
+  Mcp-Session-Id: {{mcpSession}}
+  Cookie: {{sessionCookie}}={{session}}
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "whoami", "arguments": {} } }
+}
+
+tests {
+  test("200 text/event-stream: the connection's account, so the upstream got the connection's token, not ours", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getHeader('content-type')).to.equal('text/event-stream');
+    const body = typeof res.getBody() === 'string' ? res.getBody() : JSON.stringify(res.getBody());
+    expect(body).to.include('event: message');
+    expect(body).to.include('mcp@example.com');
+  });
+}

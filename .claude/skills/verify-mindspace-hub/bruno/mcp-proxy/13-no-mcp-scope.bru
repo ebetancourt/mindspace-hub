@@ -1,0 +1,30 @@
+meta {
+  name: A token without remote-mcp:mcp gets 403
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/mcp/{{mcpConn}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{readToken}}
+  Content-Type: application/json
+  Accept: application/json, text/event-stream
+  MCP-Protocol-Version: 2025-06-18
+  Cookie: {{sessionCookie}}={{session}}
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 6, "method": "tools/list" }
+}
+
+tests {
+  test("403 insufficient_scope", function () {
+    expect(res.getStatus()).to.equal(403);
+    expect(res.getBody()).to.eql({ error: 'insufficient_scope' });
+  });
+}

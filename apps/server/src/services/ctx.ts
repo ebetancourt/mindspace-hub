@@ -2,15 +2,17 @@
 // closure and exposes only a signed fetch, so connectors never see a secret.
 import type { Db } from '@mindspace-hub/db'
 import { schema, withTenant } from '@mindspace-hub/db'
-import { type Connector, type Ctx, UpstreamError } from '@mindspace-hub/sdk'
+import { type Connector, type Ctx, type OAuth2Static, UpstreamError } from '@mindspace-hub/sdk'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Secrets } from './secrets.ts'
 import { type SessionSecret, sessionAuthFor, sessionCtx, type StorageState, mergeState } from './session.ts'
 import { formSignIn } from './sign-in.ts'
-import { checkHost, checkUrl, guardedDispatcher } from './ssrf.ts'
+import type { McpTokenClient } from './mcp-auth.ts'
+import { checkHost, checkUrl, guardedDispatcher, guardedFetch } from './ssrf.ts'
 
-/** What `credentials.ciphertext` decrypts to. OAuth: tokens. API key: the connect form's fields. Session: see session.ts. */
-export type OAuthSecret = { accessToken: string; refreshToken?: string }
+/** What `credentials.ciphertext` decrypts to. OAuth: tokens (MCP discovery: and the client that refreshes them).
+ * API key: the connect form's fields. Session: see session.ts. */
+export type OAuthSecret = { accessToken: string; refreshToken?: string; mcp?: McpTokenClient }
 export type ApiKeySecret = Record<string, string>
 
 export type CtxDeps = { db: Db; secrets: Secrets; /** Playwright server for ctx.browser (BROWSER_WS_URL). */ browserWsUrl?: string }
@@ -148,28 +150,29 @@ type Refreshed = { secret: OAuthSecret; expiresAt: Date | null } | { error: stri
 
 async function refresh(connector: Connector, current: OAuthSecret): Promise<Refreshed> {
   const auth = connector.auth
-  if (auth.kind !== 'oauth2' || !('tokenUrl' in auth)) throw new Error(`${connector.id}: cannot refresh ${auth.kind} credentials`)
+  if (auth.kind !== 'oauth2') throw new Error(`${connector.id}: cannot refresh ${auth.kind} credentials`)
+  // MCP discovery: the token endpoint and client came from the server at connect time, so they go through the SSRF guard.
+  const mcp = 'discover' in auth ? current.mcp : undefined
+  if ('discover' in auth && !mcp) throw new Error(`${connector.id}: credential has no MCP client`)
   if (!current.refreshToken) return { error: 'access token expired and there is no refresh token' }
 
-  const client = oauthClient(connector)
+  const client = mcp ? { id: mcp.clientId, secret: mcp.clientSecret } : oauthClient(connector)
   if (!client) throw new Error(`${connector.id}: no OAuth client configured`)
   const body = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: current.refreshToken, client_id: client.id })
   if (client.secret) body.set('client_secret', client.secret)
+  if (mcp) body.set('resource', mcp.resource)
 
   // The row lock is held across this call, so it is bounded and never redirected.
-  const res = await fetch(credentialSafe(connector, new URL(auth.tokenUrl)), {
-    method: 'POST',
-    body,
-    headers: { accept: 'application/json' },
-    redirect: 'error',
-    signal: AbortSignal.timeout(10_000),
-  })
+  const init = { method: 'POST', body, headers: { accept: 'application/json' } }
+  const res = mcp
+    ? await guardedFetch(new URL(mcp.tokenUrl), init)
+    : await fetch(credentialSafe(connector, new URL((auth as OAuth2Static).tokenUrl)), { ...init, redirect: 'error', signal: AbortSignal.timeout(10_000) })
   const json = ((await res.json().catch(() => null)) ?? {}) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string }
   if (json.error === 'invalid_grant') return { error: 'refresh token rejected (invalid_grant): connect the account again' }
   if (!res.ok || !json.access_token) throw new Error(`${connector.id}: token refresh failed with ${res.status} ${json.error ?? ''}`.trim())
   return {
     // Providers that rotate refresh tokens send a new one; the rest keep the old.
-    secret: { accessToken: json.access_token, refreshToken: json.refresh_token ?? current.refreshToken },
+    secret: { ...current, accessToken: json.access_token, refreshToken: json.refresh_token ?? current.refreshToken },
     expiresAt: json.expires_in ? new Date(Date.now() + json.expires_in * 1000) : null,
   }
 }
@@ -254,12 +257,12 @@ function withQuery(target: URL, params: [string, string][]) {
   target.search = [...kept, ...params.map(([n, v]) => `${encodeURIComponent(n)}=${encodeURIComponent(v)}`)].join('&')
 }
 
-/** Relative URLs append to baseUrl (keeping its path). Credentials only travel over https, or plain http to loopback. */
+/** Relative URLs append to baseUrl (keeping its path); '' is baseUrl itself. Credentials only travel over https, or plain http to loopback. */
 function resolve(connector: Connector, url: string, connectionBaseUrl?: string): URL {
   const baseUrl = connectionBaseUrl ?? connector.baseUrl
   let target: URL
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) target = new URL(url)
-  else if (baseUrl) target = new URL(baseUrl.replace(/\/$/, '') + (url.startsWith('/') ? url : `/${url}`))
+  else if (baseUrl) target = new URL(url ? baseUrl.replace(/\/$/, '') + (url.startsWith('/') ? url : `/${url}`) : baseUrl) // '' is the base URL itself
   else throw new Error(`${connector.id}: relative URL ${url} but no baseUrl`)
   return credentialSafe(connector, target)
 }

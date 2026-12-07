@@ -1,0 +1,15 @@
+meta {
+  name: mcp-proxy
+}
+
+docs {
+  The MCP proxy (#22) against the fake upstream's MCP server with OAuth: /mcp/<connection>.
+  1-2 sign up; 3-4 connect "MCP server" at {{upstream}}/mcp through MCP authorization
+  (discovery, dynamic client registration, PKCE with the resource), consenting at the fake;
+  5 creates a token with remote-mcp:mcp (`token`) and one without it (`readToken`);
+  6-12 speak MCP JSON-RPC through the proxy: initialize (the Mcp-Session-Id comes back),
+  the initialized notification, tools/list, a tool call answered as server-sent events,
+  the upstream's own 400 without a session, then DELETE ends the session and the next call is 404;
+  13-14 refuse a token without the scope (403) and none (401); 15 refuses a private address;
+  16 checks the audit rows. The fake's GET /mcp-as/stats counts registrations and open sessions.
+}

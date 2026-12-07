@@ -1,0 +1,19 @@
+meta {
+  name: "Side effect: one audit row per MCP call that reached the connection"
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("remote-mcp.mcp rows: 200, 202, 200, 200, 400, 405, 200, 404 (the scope-less token and no token never reached it)", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    const rows = sql(`select action || ' ' || status from audit_log where connection_id = '${bru.getVar('mcpConn')}' order by created_at`).split('\n');
+    expect(rows).to.eql(['remote-mcp.mcp 200', 'remote-mcp.mcp 202', 'remote-mcp.mcp 200', 'remote-mcp.mcp 200', 'remote-mcp.mcp 400', 'remote-mcp.mcp 405', 'remote-mcp.mcp 200', 'remote-mcp.mcp 404']);
+  });
+}
