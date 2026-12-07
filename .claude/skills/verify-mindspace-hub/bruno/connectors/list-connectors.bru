@@ -21,10 +21,10 @@ tests {
   });
 
   // Pinned on purpose: adding or changing a connector must update this request and features/connector-catalogue.md.
-  // test-site is the verify instance's own (MINDSPACE_TEST_SITE=1); production lists the first three.
-  test("lists exactly google, todoist, karakeep then test-site", function () {
-    expect(list.map((c) => c.id)).to.eql(["google", "todoist", "karakeep", "test-site"]);
-    expect(list.map((c) => c.name)).to.eql(["Google", "Todoist", "Karakeep", "Test site"]);
+  // test-site and test-key are the verify instance's own (MINDSPACE_TEST_SITE=1); production lists the first three.
+  test("lists exactly google, todoist, karakeep, test-site then test-key", function () {
+    expect(list.map((c) => c.id)).to.eql(["google", "todoist", "karakeep", "test-site", "test-key"]);
+    expect(list.map((c) => c.name)).to.eql(["Google", "Todoist", "Karakeep", "Test site", "Test API key"]);
   });
 
   test("Google and Todoist are OAuth with actions and streams; Karakeep is an API key with its form's JSON Schema and actions only; Google also exposes the raw proxy", function () {
@@ -49,11 +49,20 @@ tests {
     expect(t.surfaces).to.eql([]);
   });
 
+  test("Test API key is an API key with an address, user and token fields, an action and the raw proxy", function () {
+    const t = byId["test-key"];
+    expect(t.auth.kind).to.equal("api_key");
+    expect(Object.keys(t.auth.fields.properties)).to.eql(["user", "token"]);
+    expect(t.instance).to.eql({ label: "Echo address", example: "https://echo.example" });
+    expect(t.surfaces).to.eql(["actions", "proxy"]);
+  });
+
   test("declares the expected scopes, each described", function () {
     expect(scopeIds(byId.google)).to.have.members(["gmail:read", "gmail:write", "calendar:read", "calendar:write", "calendar:delete", "drive:read", "drive:write", "google:proxy"]);
     expect(scopeIds(byId.todoist)).to.have.members(["todoist:read", "todoist:write", "todoist:delete"]);
     expect(scopeIds(byId.karakeep)).to.have.members(["karakeep:read"]);
     expect(scopeIds(byId["test-site"])).to.eql([]);
+    expect(scopeIds(byId["test-key"])).to.eql(["test-key:read", "test-key:proxy"]);
     list.flatMap((c) => c.scopes).forEach((s) => expect(s.description).to.be.a("string").and.not.empty);
   });
 }

@@ -29,6 +29,8 @@
 //   An account whose name starts with "syncfail" gets a 500 from every sync feed.
 //   GET  /karakeep/api/v1/users/me   identify() for an API key: a key "kk-<account>" (anything
 //        after a dot is ignored, so kk-ada.2 is another key for ada) is valid (kk-noid answers 200 with no id); any other is 401.
+//   GET  /echo/me, /echo/received   the "Test API key" connector (#24): a key sent as a query parameter, a header and
+//        HTTP Basic at once; /echo/received echoes the query pairs and auth headers it got. The log shows paths only.
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -112,6 +114,19 @@ export function startFakeUpstream(port = 0, host = '127.0.0.1') {
         return json(200, { id: fakeAccountId(account), name: account, email: `${account}@karakeep.example`, image: null, localUser: true })
       }
       if (req.method === 'GET' && path === '/api/v1/bookmarks') return json(200, { bookmarks: [{ id: 'bm-1', title: `${account}'s bookmark` }], nextCursor: null })
+      return json(404, { error: 'not_found' })
+    }
+    if (provider === 'echo') {
+      // The "Test API key" connector (#24) at the instance address <upstream>/echo: a token "tk-<anything>"
+      // sent all three ways (?key=<token>, X-Api-User: <user> and Basic <user>:<token>) is valid, anything else is 401.
+      const user = req.headers['x-api-user']
+      const key = url.searchParams.get('key') ?? ''
+      const basic = `Basic ${Buffer.from(`${user}:${key}`).toString('base64')}`
+      if (typeof user !== 'string' || !key.startsWith('tk-') || req.headers.authorization !== basic) return json(401, { error: 'unauthorized' })
+      if (failWith) return json(failWith, { error: 'fake failure' })
+      if (path === '/me') return json(200, { user })
+      // Echoes what arrived: every query pair in order, and the two auth headers.
+      if (req.method === 'GET' && path === '/received') return json(200, { query: [...url.searchParams], headers: { 'x-api-user': user, authorization: req.headers.authorization } })
       return json(404, { error: 'not_found' })
     }
     if (provider !== 'google' && provider !== 'todoist') return json(404, { error: 'not_found' })

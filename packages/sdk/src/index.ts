@@ -30,10 +30,19 @@ export type ApiKeyAuth = {
   kind: 'api_key'
   /** What the connect form asks for. Rendered by the web app from JSON Schema. */
   fields: z.ZodObject<Record<string, z.ZodString>>
-  /** Header to set on every upstream request. */
-  header: string
-  /** Header value template; {field} placeholders are filled from `fields`. */
-  format: string
+  // Where the key goes: any of these, at least one. Every value is a template whose {field}
+  // placeholders are filled from `fields`.
+  /** One header to set on every upstream request, e.g. 'Authorization'. Needs `format`. */
+  header?: string
+  /** The header's value, e.g. 'Bearer {key}'. */
+  format?: string
+  /** Several headers, name -> value, e.g. { 'X-Api-Key': '{key}', 'X-Api-User': '{user}' }. */
+  headers?: Record<string, string>
+  /** Query parameters added to every upstream URL, name -> value, e.g. Trello's { key: '{key}', token: '{token}' }.
+   * They replace a parameter of the same name in the URL, and a response's `url` is blank, so connector code never sees them. */
+  query?: Record<string, string>
+  /** HTTP Basic: `Authorization: Basic base64(user:pass)`, e.g. { user: '{email}/token', pass: '{token}' }. */
+  basic?: { user: string; pass: string }
 }
 
 /** Sites with no usable API: the person signs in inside a browser that runs on
@@ -232,6 +241,7 @@ export function validateConnector(c: Connector): string[] {
     if (!(everyMs(s.every) >= 60_000)) at(`stream ${name}: every must be like '15m' and at least a minute`)
   }
   if (c.instance) errors.push(...validateInstance(c).map((e) => `${c.id}: ${e}`))
+  if (c.auth.kind === 'api_key') errors.push(...validateApiKey(c.auth).map((e) => `${c.id}: ${e}`))
   if (c.auth.kind === 'session') errors.push(...validateSession(c.auth, c.baseUrl, !!c.instance).map((e) => `${c.id}: ${e}`))
   if (c.proxy && !(`${c.id}:proxy` in c.scopes)) at(`proxy needs the "${c.id}:proxy" scope`)
   for (const p of c.proxy?.allow ?? []) if (!PROXY_ALLOW.test(p)) at(`proxy.allow "${p}" must match ${PROXY_ALLOW}`)
@@ -259,6 +269,24 @@ function validateInstance(c: Connector): string[] {
   if (c.auth.kind === 'api_key' && 'instance' in c.auth.fields.shape) errors.push('a field named "instance" would clash with the instance address')
   // ponytail: instance + OAuth (per-instance app registration) waits for its first connector.
   if (c.auth.kind === 'oauth2') errors.push('instance is supported for api_key and session auth only so far, not oauth2')
+  return errors
+}
+
+const TOKEN = /^[!#$%&'*+.^_`|~\w-]+$/ // an HTTP header name
+
+function validateApiKey(a: ApiKeyAuth): string[] {
+  const errors: string[] = []
+  const headers: [string, string][] = [...(a.header !== undefined ? [[a.header, a.format ?? ''] as [string, string]] : []), ...Object.entries(a.headers ?? {})]
+  const templates = [...headers.map(([, v]) => v), ...Object.values(a.query ?? {}), ...(a.basic ? [a.basic.user, a.basic.pass] : [])]
+  if (!headers.length && !a.query && !a.basic) errors.push('api_key auth needs header, headers, query or basic')
+  if ((a.header === undefined) !== (a.format === undefined)) errors.push('api_key header and format go together')
+  const names = headers.map(([n]) => n.toLowerCase())
+  for (const n of names) if (!TOKEN.test(n)) errors.push(`api_key header "${n}" is not a valid header name`)
+  if (new Set(names).size < names.length) errors.push('api_key sets a header twice')
+  if (a.basic && names.includes('authorization')) errors.push('api_key basic sets Authorization: drop the Authorization header')
+  if (a.basic?.user.replace(/\{\w+\}/g, '').includes(':')) errors.push('api_key basic user may not contain ":"')
+  for (const n of Object.keys(a.query ?? {})) if (!n) errors.push('api_key query parameter names may not be empty')
+  for (const t of templates) for (const [, f] of t.matchAll(/\{(\w+)\}/g)) if (!Object.hasOwn(a.fields.shape, f!)) errors.push(`api_key template "${t}" uses undeclared field "${f}"`)
   return errors
 }
 

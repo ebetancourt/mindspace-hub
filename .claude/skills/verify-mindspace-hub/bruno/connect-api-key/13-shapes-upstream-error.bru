@@ -1,0 +1,22 @@
+meta {
+  name: Key shapes: an upstream failure names no key
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/v1/test-key/{{keyShapesConn}}/received?fail=500
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{keyShapesToken}}
+}
+
+tests {
+  test("502 upstream_error, retried once, with no URL or key in it", function () {
+    expect(res.getStatus()).to.equal(502);
+    expect(res.getBody()).to.eql({ error: 'upstream_error', message: 'The upstream answered 500.', upstreamStatus: 500, retried: true });
+  });
+}

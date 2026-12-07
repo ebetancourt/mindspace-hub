@@ -5,7 +5,7 @@ CARDS = "[...document.querySelectorAll('[data-slot=card]')].map(c => c.querySele
 email = sign_in()
 color_scheme("light")
 ws = psql(f"select m.workspace_id from memberships m join users u on u.id = m.user_id where u.email = '{email}'")
-until("[...document.querySelectorAll('main button')].map(b => b.textContent).join('|')", "Connect Google|Connect Todoist|Connect Karakeep|Connect Test site", 15)
+until("[...document.querySelectorAll('main button')].map(b => b.textContent).join('|')", "Connect Google|Connect Todoist|Connect Karakeep|Connect Test site|Connect Test API key", 15)
 
 # The dialog renders the catalogue's fields.
 click_button("Connect Karakeep")
@@ -66,4 +66,16 @@ until("document.querySelector('[role=dialog] h2')?.textContent", "Connect Karake
 fill_input("#connect-instance", os.environ["MSV_UPSTREAM"] + "/karakeep"); fill_input("#connect-apiKey", "kk-bob.2"); click_button("Connect")
 until(CARDS, ["Karakeep ada@karakeep.example Healthy", "Karakeep bob@karakeep.example Healthy"], 10)
 assert psql(f"select distinct settings->>'baseUrl' from connections where workspace_id = '{ws}'") == os.environ["MSV_UPSTREAM"] + "/karakeep/api/v1"
+
+# #24: one key sent as a query parameter, a header and HTTP Basic at once (Test API key, against the fake's /echo,
+# which accepts it only if all three arrive). The form is the same one, rendered from the connector's fields.
+click_button("Connect Test API key"); until("!!document.querySelector('#connect-token')", True, 5)
+assert js("[...document.querySelectorAll('[role=dialog] label')].map(l => l.textContent)") == ["Echo address", "User", "Token"]
+fill_input("#connect-instance", os.environ["MSV_UPSTREAM"] + "/echo"); fill_input("#connect-user", "ada"); fill_input("#connect-token", "tk-ada-secret"); click_button("Connect")
+until("document.querySelectorAll('[role=dialog]').length", 0, 10)
+until(f"{TOASTS}.includes('Test API key connected.')", True, 10)
+until(f"({CARDS}).at(-1)", "Test API key ada Healthy", 10)
+shot("key-shapes-connected")
+assert psql(f"""select count(*), bool_and(position(convert_to('tk-ada', 'UTF8') in decode(cr.ciphertext, 'base64')) = 0)
+  from connections c join credentials cr on cr.connection_id = c.id where c.workspace_id = '{ws}' and c.connector_id = 'test-key'""") == "1|t"
 print("connect-api-key: PASS")

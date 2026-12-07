@@ -15,7 +15,7 @@ def consent(button, account, decision="Allow"):
 email = sign_in()
 color_scheme("light")
 ws = psql(f"select m.workspace_id from memberships m join users u on u.id = m.user_id where u.email = '{email}'")
-until("document.querySelectorAll('main button').length", 4, 15)  # Connect Google, Todoist, Karakeep and Test site
+until("document.querySelectorAll('main button').length", 5, 15)  # Connect Google, Todoist, Karakeep, Test site and Test API key
 
 click_button("Connect Google")
 until("document.querySelector('h1')?.textContent", "Sign in to fake google", 15)
