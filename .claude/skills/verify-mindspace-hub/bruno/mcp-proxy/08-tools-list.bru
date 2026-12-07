@@ -26,6 +26,6 @@ body:json {
 tests {
   test("200: the upstream's tools", function () {
     expect(res.getStatus()).to.equal(200);
-    expect(res.getBody().result.tools.map((t) => t.name)).to.eql(['whoami', 'echo']);
+    expect(res.getBody().result.tools.map((t) => t.name)).to.eql(['whoami', 'echo', 'slow']);
   });
 }

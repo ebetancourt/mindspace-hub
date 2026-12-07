@@ -1,22 +1,46 @@
-# MCP proxy and MCP authorization (features/mcp-proxy.md), against fake-upstream.ts's MCP server. Run: verify.sh drive mcp-proxy
-import json, urllib.error, urllib.request
+# MCP proxy and MCP authorization (features/mcp-proxy.md), against fake-upstream.ts's MCP server.
+# Run: verify.sh drive mcp-proxy (or drive --prod mcp-proxy: through Caddy, over https)
+import json, ssl, urllib.error, urllib.request, zlib
+
+CA = os.environ.get("MSV_CACERT") or None
+TLS = ssl.create_default_context(cafile=CA) if CA else None
 
 TOASTS = "[...document.querySelectorAll('[data-sonner-toast]')].map(t => t.textContent).join('|')"
 CARDS = "[...document.querySelectorAll('[data-slot=card]')].map(c => c.querySelector('h2').textContent + ' ' + c.querySelector('[data-slot=card-description]').textContent + ' ' + c.querySelector('[data-slot=badge]').textContent)"
 MCP = os.environ["MSV_UPSTREAM"] + "/mcp"
 
 
-def mcp(conn, token, body, session=None):
-    """An MCP client's POST through the proxy: (status, headers, body text)."""
-    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-06-18"}
+def request(conn, token, body, session=None, **extra):
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json", "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-06-18", **extra}
     if session:
         headers["Mcp-Session-Id"] = session
-    req = urllib.request.Request(f"{API}/mcp/{conn}", data=json.dumps(body).encode(), headers=headers, method="POST")
+    return urllib.request.Request(f"{API}/mcp/{conn}", data=json.dumps(body).encode(), headers=headers, method="POST")
+
+
+def mcp(conn, token, body, session=None):
+    """An MCP client's POST through the proxy: (status, headers, body text)."""
     try:
-        with urllib.request.urlopen(req) as r:
+        with urllib.request.urlopen(request(conn, token, body, session), context=TLS) as r:
             return r.status, r.headers, r.read().decode()
     except urllib.error.HTTPError as e:
         return e.code, e.headers, e.read().decode()
+
+
+def stream(conn, token, body, session):
+    """A POST answered with server-sent events, read as they arrive, accepting gzip as an MCP client's fetch does
+    (Caddy compresses): (seconds until the first event, the first event, the rest)."""
+    started = time.time()
+    with urllib.request.urlopen(request(conn, token, body, session, **{"Accept-Encoding": "gzip"}), context=TLS) as r:
+        z = zlib.decompressobj(16 + zlib.MAX_WBITS) if r.headers.get("Content-Encoding") == "gzip" else None
+        first = ""
+        while "\n\n" not in first:
+            chunk = r.read1(65536)
+            if not chunk:
+                break
+            first += (z.decompress(chunk) if z else chunk).decode()
+        first_at = time.time() - started
+        rest = r.read()
+        return first_at, first, ((z.decompress(rest) + z.flush()) if z else rest).decode()
 
 
 email = sign_in()
@@ -76,9 +100,13 @@ assert status == 200 and json.loads(body)["result"]["serverInfo"]["name"] == "fa
 session = headers["Mcp-Session-Id"]
 assert session, headers
 status, _, body = mcp(conn, token, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, session)
-assert status == 200 and [t["name"] for t in json.loads(body)["result"]["tools"]] == ["whoami", "echo"], (status, body)
+assert status == 200 and [t["name"] for t in json.loads(body)["result"]["tools"]] == ["whoami", "echo", "slow"], (status, body)
 status, headers, body = mcp(conn, token, {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "whoami", "arguments": {}}}, session)
 assert status == 200 and headers["Content-Type"] == "text/event-stream" and '"text":"ada@example.com"' in body, (status, body)
 print("tools/call whoami:", body.strip())
-assert psql(f"select count(*) from audit_log where connection_id = '{conn}' and action = 'remote-mcp.mcp' and status = 200") == "3"
+# A long-running tool's progress event arrives as it is sent, a second before the result: nothing buffers the stream.
+first_at, first, rest = stream(conn, token, {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "slow", "arguments": {}}}, session)
+assert "notifications/progress" in first and first_at < 0.8 and '"id":4' in rest, (first_at, first, rest)
+print(f"tools/call slow: progress after {first_at:.2f}s, then the result")
+assert psql(f"select count(*) from audit_log where connection_id = '{conn}' and action = 'remote-mcp.mcp' and status = 200") == "4"
 print("mcp-proxy: PASS")

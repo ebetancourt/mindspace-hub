@@ -155,7 +155,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('MCP proxy', { timeout: 30_000 }
     expect((await mcp({ body: rpc('notifications/initialized', {}, null), session })).statusCode).toBe(202)
     const list = await mcp({ body: rpc('tools/list', {}, 2), session })
     expect(list.statusCode).toBe(200)
-    expect(list.json().result.tools.map((t: { name: string }) => t.name)).toEqual(['whoami', 'echo'])
+    expect(list.json().result.tools.map((t: { name: string }) => t.name)).toEqual(['whoami', 'echo', 'slow'])
 
     // A tool call answers as server-sent events, streamed through. The upstream saw the connection's account,
     // so it got the swapped credential, not the client's Mindspace token.
@@ -171,6 +171,25 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('MCP proxy', { timeout: 30_000 }
 
     const audit = await owner.select().from(schema.auditLog).where(eq(schema.auditLog.connectionId, connectionId))
     expect(audit.map((a) => a.action)).toContain('remote-mcp.mcp')
+  })
+
+  test('server-sent events stream through as they come, not when the upstream finishes', async () => {
+    const at = await app.listen({ port: 0, host: '127.0.0.1' })
+    const session = (await initialize()).headers['mcp-session-id'] as string
+    const started = Date.now()
+    const res = await fetch(`${at}/mcp/${connectionId}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${tokens.mcp}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-session-id': session },
+      body: JSON.stringify(rpc('tools/call', { name: 'slow', arguments: {} }, 9)),
+    })
+    const reader = res.body!.getReader()
+    const first = new TextDecoder().decode((await reader.read()).value)
+    expect(first).toContain('notifications/progress')
+    expect(Date.now() - started).toBeLessThan(800) // the result comes a second after the progress event
+    let rest = ''
+    for (let r = await reader.read(); !r.done; r = await reader.read()) rest += new TextDecoder().decode(r.value)
+    expect(rest).toContain('"id":9')
+    expect(Date.now() - started).toBeGreaterThanOrEqual(1000)
   })
 
   test('a token without the scope gets 403; no token 401; another connection or an unknown one 404; none is audited', async () => {

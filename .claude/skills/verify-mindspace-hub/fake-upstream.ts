@@ -35,7 +35,7 @@
 //   POST|GET|DELETE /mcp   streamable HTTP. No token: 401 with WWW-Authenticate pointing at its metadata.
 //        initialize starts a session (Mcp-Session-Id, bound to the account); later calls need it (400 without,
 //        404 for an unknown or another account's); tools/list answers JSON, tools/call (whoami, echo) one
-//        server-sent event; a notification gets 202; GET is 405; DELETE ends the session.
+//        server-sent event (slow: a progress event, then the result a second later); a notification gets 202; GET is 405; DELETE ends the session.
 //   GET  /.well-known/oauth-protected-resource/mcp, /.well-known/oauth-authorization-server/mcp-as   discovery
 //   POST /mcp-as/register   dynamic client registration (public clients); GET /mcp-as/authorize   consent page
 //        (needs a registered client and redirect URI, S256 and resource=<upstream>/mcp); POST /mcp-as/token
@@ -217,14 +217,19 @@ function fakeMcpServer() {
       const tools = [
         { name: 'whoami', description: 'The signed-in account', inputSchema: { type: 'object', properties: {} } },
         { name: 'echo', description: 'Says the text back', inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } },
+        { name: 'slow', description: 'Reports progress, then answers a second later', inputSchema: { type: 'object', properties: {} } },
       ]
       return json(200, { jsonrpc: '2.0', id: msg.id, result: { tools } })
     }
     if (msg.method === 'tools/call') {
       const text = msg.params?.name === 'whoami' ? account : (msg.params?.arguments?.text ?? '')
-      // One server-sent event: the response streams, as a long-running tool's would.
+      const event = (m: object) => `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', ...m })}\n\n`
+      const result = event({ id: msg.id, result: { content: [{ type: 'text', text }] } })
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
-      return res.end(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { content: [{ type: 'text', text }] } })}\n\n`)
+      if (msg.params?.name !== 'slow') return res.end(result)
+      // slow: a progress notification at once, the result a second later, as a long-running tool's.
+      res.write(event({ method: 'notifications/progress', params: { progress: 1, total: 2 } }))
+      return void setTimeout(() => res.end(result), 1000)
     }
     return json(200, { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'Method not found' } })
   }

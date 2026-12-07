@@ -1,32 +1,48 @@
 meta {
-  name: Sign up
+  name: Sign up (leaving room in the per-IP sign-up limit for the folders after this one)
   type: http
   seq: 2
 }
 
-post {
-  url: {{baseUrl}}/v1/auth/sign-up
-  body: json
+get {
+  url: {{baseUrl}}/v1/me
+  body: none
   auth: none
 }
 
 headers {
-  Cookie: {{csrfCookie}}={{csrf}}
-  X-CSRF-Token: {{csrf}}
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{session}}
 }
 
-body:json {
-  { "email": "{{email}}", "password": "{{password}}" }
-}
-
-script:post-response {
-  const c = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith(bru.getEnvVar('sessionCookie') + '='));
+script:pre-request {
+  // One IP may sign up 10 times a minute, in a fixed window. In a whole-collection run, me/, proxy/ and sync/
+  // sign up after this folder without waiting (tokens/ waits for itself): if the window can't fit them and
+  // this one, wait it out first. On a 429 anyway, wait and sign up again.
+  const { execFileSync } = require('child_process');
+  const redis = (...args) => execFileSync('docker', ['exec', bru.getEnvVar('redisContainer'), 'redis-cli', ...args]).toString().trim();
+  for (const key of redis('--scan', '--pattern', 'ratelimit:/v1/auth/sign-up:ip:*').split('\n').filter(Boolean)) {
+    if (Number(redis('get', key)) > 10 - 4) await new Promise((ok) => setTimeout(ok, Math.max(0, Number(redis('pttl', key))) + 1000));
+  }
+  const axios = require('axios');
+  const signUp = () =>
+    axios.post(`${bru.getEnvVar('baseUrl')}/v1/auth/sign-up`, { email: bru.getVar('email'), password: bru.getVar('password') }, {
+      validateStatus: () => true,
+      headers: { cookie: `${bru.getEnvVar('csrfCookie')}=${bru.getVar('csrf')}`, 'x-csrf-token': bru.getVar('csrf') },
+    });
+  let r = await signUp();
+  if (r.status === 429) {
+    await new Promise((ok) => setTimeout(ok, (Number(r.headers['retry-after'] ?? 60) + 1) * 1000));
+    r = await signUp();
+  }
+  bru.setVar('signUpStatus', r.status);
+  const c = [].concat(r.headers['set-cookie'] || []).map(String).find((c) => c.startsWith(bru.getEnvVar('sessionCookie') + '='));
   bru.setVar('session', c?.split(';')[0].slice((bru.getEnvVar('sessionCookie') + '=').length));
+  bru.setVar('workspaceId', r.data?.workspace?.id);
 }
 
 tests {
-  test("201", function () {
-    expect(res.getStatus()).to.equal(201);
-    bru.setVar('workspaceId', res.getBody().workspace.id);
+  test("signed up (201), and the session works", function () {
+    expect(bru.getVar('signUpStatus')).to.equal(201);
+    expect(res.getStatus()).to.equal(200);
   });
 }
