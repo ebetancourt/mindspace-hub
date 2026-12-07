@@ -169,6 +169,10 @@ EOF
   window prod-logs "HTTPS_PORT=$HTTPS_PORT PROD_UPSTREAM_PORT=$PROD_UPSTREAM_PORT SKILL='$SKILL' docker compose -p '$PROJECT-prod' -f '$ROOT/deploy/compose.yaml' -f '$SKILL/compose.prod.yaml' --env-file '$STATE/prod.env' logs -f --no-color >'$run/prod.log' 2>&1"
   local _; for _ in $(seq 1 30); do prod_compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt >"$STATE/prod-ca.crt" 2>/dev/null && break; sleep 1; done
   curl -fsS --retry 10 --retry-all-errors --retry-delay 1 --cacert "$STATE/prod-ca.crt" "https://localhost:$HTTPS_PORT/health" >/dev/null || { echo "https://localhost:$HTTPS_PORT/health does not answer with Caddy's CA" >&2; return 1; }
+  # On Linux the new containers' veths get their IPv6 link-local addresses about 1.5 s after they come up (DAD). Chromium
+  # takes each as a network change and fails whatever is in flight with ERR_NETWORK_CHANGED, so a drive started now could
+  # lose its sign-up (#61). Wait until no address is tentative. (Docker Desktop's interfaces are in its VM: nothing to wait for.)
+  if [[ $(uname) == Linux ]]; then for _ in $(seq 1 50); do ip -6 addr show tentative | grep -q . || break; sleep 0.2; done; fi
   echo "prod-up: $PROJECT-prod. https://localhost:$HTTPS_PORT (CA $STATE/prod-ca.crt), fake upstream :$PROD_UPSTREAM_PORT"
 }
 
