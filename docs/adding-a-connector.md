@@ -58,7 +58,8 @@ auth: apiKey({
 //   query: { key: '{key}', token: '{token}' }                   query parameters (Trello)
 //   basic: { user: '{email}/token', pass: '{token}' }            HTTP Basic (Jira Cloud, Twilio, Zendesk)
 // A query-string key replaces a same-named parameter in the URL, and the Response that ctx.fetch
-// returns has a blank `url`, so the key never reaches connector code, its errors or the logs.
+// returns has a blank `url`, so the hub never hands the key to connector code, its errors or the logs
+// (an upstream that echoes its request URL in a body, e.g. a `next` link, still can).
 
 // MCP server with OAuth: discovery + dynamic client registration + PKCE
 auth: oauth2({ discover: 'mcp' })

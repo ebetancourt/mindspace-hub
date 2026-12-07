@@ -96,7 +96,7 @@ V=.claude/skills/verify-mindspace-hub/verify.sh
 $V cli ctx pnpm exec vitest run --project unit apps/server/src/services/ctx.test.ts --reporter=verbose
 ```
 
-Expect 17 tests passed, including the 4 in `API key shapes (no database)` (#24: a header map, HTTP Basic, query parameters, and a query key in no Response `url` or error; the end-to-end proof is in [connect-api-key.md](connect-api-key.md), `bruno/connect-api-key/09-14`). The 7 in `buildCtx and refresh (database)` (one exchange for N concurrent refreshes, `invalid_grant` → `needs_reconnect`, no cross-workspace read) must show as passed, not skipped.
+Expect 18 tests passed, including the 5 in `API key shapes (no database)` (#24: a header map, HTTP Basic, query parameters, a query key in no Response `url` or error, and the blank-`url` copy keeping its body across a garbage collection; the end-to-end proof is in [connect-api-key.md](connect-api-key.md), `bruno/connect-api-key/09-14`). The 7 in `buildCtx and refresh (database)` (one exchange for N concurrent refreshes, `invalid_grant` → `needs_reconnect`, no cross-workspace read) must show as passed, not skipped.
 
 Every OAuth and API-key `ctx.fetch` goes through the SSRF guard (`apps/server/src/services/ssrf.ts`; proof `ssrf.test.ts`, see [connect-api-key.md](connect-api-key.md)); the tests allowlist loopback for the fake upstream. A session connector's `ctx.fetch` (#16) does not: it reaches only the connector's own `domains`, and `ctx.browser` is fenced by the browser service's egress rules ([browser-sessions.md](browser-sessions.md)). The gateway passes `BROWSER_WS_URL` to `buildCtx` for `ctx.browser`.
 

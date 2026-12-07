@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { inspect } from 'node:util'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { createDb, schema, withTenant } from '@mindspace-hub/db'
 import { apiKey, type Connector, type Ctx, defineConnector, oauth2, z } from '@mindspace-hub/sdk'
 import { eq } from 'drizzle-orm'
@@ -135,6 +137,18 @@ describe('API key shapes (no database)', () => {
     expect((await ctx.json<Echo>('/x')).url).toBe('/api/x?key=ada%40example.com&token=tok%2Ben%2Fsecret')
   })
 
+  test("a query key's Response copy keeps its body across a garbage collection", async () => {
+    setFlagsFromString('--expose-gc')
+    const gc = runInNewContext('gc') as () => void
+    const ctx = buildCtxFromToken(shaped({ query: { token: '{token}' } }), secret)
+    const res = await ctx.fetch('/x')
+    for (let i = 0; i < 3; i++) {
+      gc()
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    expect((await res.json()) as Echo).toHaveProperty('url')
+  })
+
   test('a query-string key never reaches connector code, errors or logs', async () => {
     const ctx = buildCtxFromToken(shaped({ query: { token: '{token}' } }), secret)
     const res = await ctx.fetch('/x?page=2')
@@ -145,7 +159,7 @@ describe('API key shapes (no database)', () => {
     await new Promise<void>((r) => closed.listen(0, '127.0.0.1', r))
     const port = (closed.address() as AddressInfo).port
     await new Promise((r) => closed.close(r))
-    for (const failure of [() => ctx.json('/fail'), () => ctx.fetch(`http://127.0.0.1:${port}/closed`), () => ctx.fetch('/redirect')]) {
+    for (const failure of [() => ctx.json('/fail'), () => ctx.fetch(`${base}/api/x`.replace('//', '//u:p@')), () => ctx.fetch(`http://127.0.0.1:${port}/closed`), () => ctx.fetch('/redirect')]) {
       const seen = inspect(await failure().then(() => 'resolved', (e: unknown) => e), { depth: 10 }) // what a logger would print, cause and all
       expect(seen).not.toBe('resolved')
       expect(seen).not.toMatch(/secret|tok%2Ben/)

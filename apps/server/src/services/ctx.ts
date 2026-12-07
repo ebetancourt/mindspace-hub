@@ -213,8 +213,12 @@ function signedCtx(connector: Connector, secret: unknown, conn: ConnectionRef): 
     // A slow upstream can't hold a request open for undici's 5-minute default.
     const signal = init?.signal ?? AbortSignal.timeout(30_000)
     const res = await fetch(target, { ...init, headers, signal, redirect: 'error', dispatcher: guardedDispatcher } as RequestInit)
-    // A query-string key would show in res.url: hand connector code a copy without one.
-    return auth.kind === 'api_key' && auth.query ? new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers }) : res
+    if (!(auth.kind === 'api_key' && auth.query)) return res
+    // A query-string key would show in res.url: hand connector code a copy without one. The pipe locks the original
+    // body, which undici would otherwise cancel when the original Response is garbage collected.
+    // new Response() takes only 200-599 (an upstream may send 999): such a status is an upstream failure.
+    if (res.status < 200 || res.status > 599) throw new UpstreamError(res.status, `${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`)
+    return new Response(res.body?.pipeThrough(new TransformStream()) ?? null, { status: res.status, statusText: res.statusText, headers: res.headers })
   }
 
   return {
@@ -260,6 +264,8 @@ function resolve(connector: Connector, url: string, connectionBaseUrl?: string):
 }
 
 export function credentialSafe(connector: Connector, target: URL): URL {
+  // fetch refuses a URL with user:pass@ and quotes it, signed query and all, in its error.
+  if (target.username || target.password) throw new Error(`${connector.id}: refusing a URL with a user name or password in it`)
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)
   if (target.protocol !== 'https:' && !(target.protocol === 'http:' && loopback)) {
     throw new Error(`${connector.id}: refusing to send credentials to ${target.protocol}//${target.host}`)

@@ -39,7 +39,8 @@ export type ApiKeyAuth = {
   /** Several headers, name -> value, e.g. { 'X-Api-Key': '{key}', 'X-Api-User': '{user}' }. */
   headers?: Record<string, string>
   /** Query parameters added to every upstream URL, name -> value, e.g. Trello's { key: '{key}', token: '{token}' }.
-   * They replace a parameter of the same name in the URL, and a response's `url` is blank, so connector code never sees them. */
+   * They replace a parameter of the same name in the URL, and a response's `url` is blank, so the hub never hands them to
+   * connector code (an upstream that echoes its request URL in a body still can). */
   query?: Record<string, string>
   /** HTTP Basic: `Authorization: Basic base64(user:pass)`, e.g. { user: '{email}/token', pass: '{token}' }. */
   basic?: { user: string; pass: string }
@@ -279,6 +280,7 @@ function validateApiKey(a: ApiKeyAuth): string[] {
   const headers: [string, string][] = [...(a.header !== undefined ? [[a.header, a.format ?? ''] as [string, string]] : []), ...Object.entries(a.headers ?? {})]
   const templates = [...headers.map(([, v]) => v), ...Object.values(a.query ?? {}), ...(a.basic ? [a.basic.user, a.basic.pass] : [])]
   if (!headers.length && !a.query && !a.basic) errors.push('api_key auth needs header, headers, query or basic')
+  else if (!templates.some((t) => /\{\w+\}/.test(t))) errors.push('api_key auth sends no {field}: no key would reach the upstream')
   if ((a.header === undefined) !== (a.format === undefined)) errors.push('api_key header and format go together')
   const names = headers.map(([n]) => n.toLowerCase())
   for (const n of names) if (!TOKEN.test(n)) errors.push(`api_key header "${n}" is not a valid header name`)
