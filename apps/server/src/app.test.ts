@@ -111,6 +111,26 @@ describe.skipIf(!redisUrl)('the listener', () => {
     expect(got).toMatch(/^HTTP\/1\.1 429 /)
   })
 
+  it('logs a request whose client left before the response, which otherwise looks hung', async () => {
+    const lines: string[] = []
+    const server = await buildApp(
+      { trustProxy: 'loopback', logger: { stream: { write: (l: string) => void lines.push(l) } } },
+      { db: undefined as never, redis, secrets: undefined as never, env },
+    )
+    onTestFinished(() => server.close())
+    let finish!: () => void
+    server.get('/v1/slow', () => new Promise((ok) => (finish = () => ok({ ok: true }))))
+    await server.listen({ port: 0, host: '127.0.0.1' })
+    const socket = connect((server.server.address() as { port: number }).port, '127.0.0.1')
+    socket.write(`GET /v1/slow HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: ${fresh()}\r\n\r\n`)
+    await expect.poll(() => finish).toBeTypeOf('function') // in the handler
+    socket.destroy() // as Caddy does when the browser drops the request
+    await expect.poll(() => lines.some((l) => l.includes('client closed the connection before the response'))).toBe(true)
+    finish()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(lines.filter((l) => l.includes('"msg":"request completed"'))).toEqual([]) // Fastify's own log says nothing
+  })
+
   it('counts a whole IPv6 /64 as one client', async () => {
     await exhaust('2001:db8:aa:1::1')
     expect((await app.inject({ url: '/v1/connectors', remoteAddress: '2001:db8:aa:1:ffff::9' })).statusCode).toBe(429)

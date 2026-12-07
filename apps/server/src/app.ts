@@ -69,6 +69,11 @@ export async function buildApp(opts: FastifyServerOptions, deps: Deps) {
     if (!(await allow(`req:ip:${ipKey(req.ip)}`, REQUESTS_PER_MINUTE))) return reply.code(429).header('retry-after', 60).send({ error: 'rate_limited' })
   })
   csrfProtection(app, deps.env)
+  // A client that leaves mid-request never gets its response written, and Fastify logs nothing then: say so,
+  // or the request looks hung forever (#61). Not a WebSocket: its session ends that way.
+  app.addHook('onRequest', async (req, reply) => {
+    if (!req.headers.upgrade) reply.raw.once('close', () => reply.raw.writableFinished || req.log.info('client closed the connection before the response'))
+  })
 
   await app.register(healthRoutes)
   await app.register(authRoutes, deps)
