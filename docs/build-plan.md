@@ -31,18 +31,15 @@ Every issue lists the issues it is blocked by, using GitHub's issue dependencies
   - #12 Gateway runs actions (#46) → #13 Write actions (#50) → #20 Raw proxy (#52)
   - #14 Sync and Sync activity (#47) → #21 Records API (#51)
   - #17 Live sign-in view (#48)
+- **Wave 4, v0 exit:** #18 Public listener (#57). **v0 shipped.**
 
 ## Waves and lanes
 
 A **lane** is a chain of issues delivered as one stack of PRs, where each layer is based on the previous layer's branch. Lanes run in parallel, in separate worktrees with separate verify instances. **Every lane has its own `MSV_OFFSET`**, unique across all waves, because a lane can still be open when the next wave starts. A wave starts when the issues it depends on have **merged**, not just when they are open.
 
-Done waves used offsets 10, 20 and 30 (Wave 1), 40, 50, 60 and 70 (Wave 2) and 80, 90 and 70 (Wave 3). L9 keeps 70 for #19, which waits on the owner's choice of site.
+Done waves used offsets 10, 20 and 30 (Wave 1), 40, 50, 60 and 70 (Wave 2), 80, 90 and 70 (Wave 3) and 130 (Wave 4). L9 keeps 70 for #19, which waits on the owner's choice of site.
 
-### Wave 4: v0 exit (start now: #12, #13 and #14 have merged)
-
-- L13 listener, offset 130: #18 Public listener: TLS, headers, limits, threat model, images. It needs #12, #13 and #14. **v0 ships when it merges.**
-
-### Wave 5: v0.1
+### Wave 5: v0.1 (start now: #10, #12 and #15 have merged)
 
 | Lane | Offset | Work |
 | --- | --- | --- |
