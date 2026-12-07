@@ -41,6 +41,19 @@ describe('loadEnv', () => {
   })
 })
 
+it('logs a request whose client left before the response, even one stuck in the rate limiter (#61)', async () => {
+  const lines: string[] = []
+  const silent = { multi: () => ({ incr: () => silent.multi(), pexpire: () => silent.multi(), exec: () => new Promise(() => {}) }) } // Redis that never answers
+  const server = await buildApp({ logger: { stream: { write: (l: string) => void lines.push(l) } } }, { db: undefined as never, redis: silent as never, secrets: undefined as never, env })
+  onTestFinished(() => server.close())
+  await server.listen({ port: 0, host: '127.0.0.1' })
+  const socket = connect((server.server.address() as { port: number }).port, '127.0.0.1')
+  socket.write('GET /v1/connectors HTTP/1.1\r\nHost: x\r\n\r\n')
+  await expect.poll(() => lines.some((l) => l.includes('incoming request'))).toBe(true)
+  socket.destroy() // as Caddy does when the browser drops the request
+  await expect.poll(() => lines.some((l) => l.includes('client closed the connection before the response'))).toBe(true)
+})
+
 describe.skipIf(!redisUrl)('the listener', () => {
   const redis = new Redis(redisUrl!)
   let app: App
@@ -109,26 +122,6 @@ describe.skipIf(!redisUrl)('the listener', () => {
     socket.write(`GET /v1/connections/sign-in/x HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ${randomBytes(16).toString('base64')}\r\nX-Forwarded-For: ${client}\r\n\r\n`)
     await new Promise((closed, fail) => (socket.on('close', closed), setTimeout(() => fail(new Error(`still open; got ${JSON.stringify(got)}`)), 3000)))
     expect(got).toMatch(/^HTTP\/1\.1 429 /)
-  })
-
-  it('logs a request whose client left before the response, which otherwise looks hung', async () => {
-    const lines: string[] = []
-    const server = await buildApp(
-      { trustProxy: 'loopback', logger: { stream: { write: (l: string) => void lines.push(l) } } },
-      { db: undefined as never, redis, secrets: undefined as never, env },
-    )
-    onTestFinished(() => server.close())
-    let finish!: () => void
-    server.get('/v1/slow', () => new Promise((ok) => (finish = () => ok({ ok: true }))))
-    await server.listen({ port: 0, host: '127.0.0.1' })
-    const socket = connect((server.server.address() as { port: number }).port, '127.0.0.1')
-    socket.write(`GET /v1/slow HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: ${fresh()}\r\n\r\n`)
-    await expect.poll(() => finish).toBeTypeOf('function') // in the handler
-    socket.destroy() // as Caddy does when the browser drops the request
-    await expect.poll(() => lines.some((l) => l.includes('client closed the connection before the response'))).toBe(true)
-    finish()
-    await new Promise((r) => setTimeout(r, 50))
-    expect(lines.filter((l) => l.includes('"msg":"request completed"'))).toEqual([]) // Fastify's own log says nothing
   })
 
   it('counts a whole IPv6 /64 as one client', async () => {

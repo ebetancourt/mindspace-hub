@@ -172,7 +172,7 @@ EOF
   # On Linux the new containers' veths get their IPv6 link-local addresses about 1.5 s after they come up (DAD). Chromium
   # takes each as a network change and fails whatever is in flight with ERR_NETWORK_CHANGED, so a drive started now could
   # lose its sign-up (#61). Wait until no address is tentative. (Docker Desktop's interfaces are in its VM: nothing to wait for.)
-  if [[ $(uname) == Linux ]]; then for _ in $(seq 1 50); do ip -6 addr show tentative | grep -q . || break; sleep 0.2; done; fi
+  if [[ $(uname) == Linux ]] && command -v ip >/dev/null; then for _ in $(seq 1 50); do ip -6 addr show tentative | grep -q . || break; sleep 0.2; done; fi
   echo "prod-up: $PROJECT-prod. https://localhost:$HTTPS_PORT (CA $STATE/prod-ca.crt), fake upstream :$PROD_UPSTREAM_PORT"
 }
 
