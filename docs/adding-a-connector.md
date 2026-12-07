@@ -126,7 +126,7 @@ defineConnector({
 
 Clients call `/mcp/{connectionId}` with a Mindspace token holding `acme-mcp:mcp`. The server forwards each streamable-HTTP request as it is, with the session headers, and swaps in the upstream credential.
 
-For a server that signs in with OAuth, use `oauth2({ discover: 'mcp' })`: the server finds the authorization server from `mcp.url`, registers a client there per workspace and runs PKCE with the `resource` parameter, so there is no OAuth app to configure. `mcp.url` must be https. With an `instance` instead, drop `url`: the address the person enters is the MCP endpoint, as in `packages/connectors/src/remote-mcp`, which connects any such server. MCP has no "who am I", so `identify()` there keys the account on the server's `serverInfo.name`.
+For a server that signs in with OAuth, use `oauth2({ discover: 'mcp' })`: the server finds the authorization server from `mcp.url`, registers a client there per workspace and runs PKCE with the `resource` parameter, so there is no OAuth app to configure. `mcp.url` must be https. With an `instance` instead, drop `url`: the address the person enters is the MCP endpoint, as in `packages/connectors/src/remote-mcp`, which connects any such server. MCP has no "who am I", so `identify()` there keys the account on the address alone (one per server) and names it after the server's `serverInfo`.
 
 ## Self-hosted and per-tenant services
 
