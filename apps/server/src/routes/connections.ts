@@ -184,6 +184,9 @@ export async function connectionRoutes(app: App, deps: Deps) {
       }
 
       if (auth.kind === 'oauth2' && 'discover' in auth) {
+        // A query can narrow what the server allows (a project, read-only); dropping it would quietly widen access.
+        // ponytail: refused, not carried; keep it in baseUrl and resolve() when a server people use needs it.
+        if (connector.instance && req.body.instance?.includes('?')) return reply.code(400).send({ error: 'invalid_fields', fields: { instance: NO_QUERY } })
         if (at && 'error' in at) return reply.code(400).send({ error: 'invalid_fields', fields: { instance: at.error } })
         if ((await limited()) || !(await reachable(baseUrl))) return reply
         let found: McpAuth
@@ -452,6 +455,7 @@ async function identifyWith(connector: Connector, ctx: Ctx): Promise<Identity> {
 }
 
 const UNREACHABLE = "Mindspace Hub can't reach that address. Use the service's public https address."
+const NO_QUERY = "Mindspace Hub doesn't support MCP addresses with a ?… part yet."
 const NOT_MCP = "Mindspace Hub couldn't sign in to an MCP server at that address. Check it's the server's MCP address, which supports sign-in."
 
 /** The connection's base URL from the address the person typed: https (or http to

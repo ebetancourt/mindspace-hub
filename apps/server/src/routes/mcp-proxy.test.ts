@@ -261,10 +261,14 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('MCP proxy', { timeout: 30_000 }
     }
   })
 
-  test('a private address, or a server that is not MCP with OAuth, is refused with one message', async () => {
+  test('a private address, an address with a query, or a server that is not MCP with OAuth, is refused', async () => {
     const refused = await start('https://10.0.0.1/mcp')
     expect(refused.statusCode).toBe(400)
     expect(refused.json().fields.instance).toMatch(/can't reach that address/)
+    // A query can narrow the server's access (a project, read-only): refused rather than silently dropped.
+    const query = await start(`${fake.url}/mcp?read_only=true`)
+    expect(query.statusCode).toBe(400)
+    expect(query.json().fields.instance).toMatch(/\?… part/)
     const notMcp = await start(`${fake.url}/karakeep`)
     expect(notMcp.statusCode).toBe(400)
     expect(notMcp.json().fields.instance).toMatch(/couldn't sign in to an MCP server/)
