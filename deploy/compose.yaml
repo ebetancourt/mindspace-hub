@@ -1,0 +1,126 @@
+# Production example: `docker compose -f deploy/compose.yaml --env-file deploy/.env up -d --build`.
+# Caddy (docker/web) is the only thing published. The API is reachable only through it; Postgres and Redis
+# sit on a network with no way out; the browser service has its own network and egress rules. See docs/deploy.md.
+name: mindspace-hub-prod
+
+x-app: &app
+  build: { context: .., dockerfile: docker/server/Dockerfile }
+  image: mindspace-hub-server:${TAG:-latest}
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  cap_drop: [ALL]
+  tmpfs: [/tmp]
+  environment: &app-env
+    NODE_ENV: production   # the image's default too: refuses the development-only settings
+    DATABASE_URL: postgres://mindspace_app:${APP_DB_PASSWORD:?}@postgres:5432/mindspace
+    REDIS_URL: redis://redis:6379
+    PUBLIC_URL: https://${SITE_ADDRESS:?the hub's domain}
+    SECRETS_KEY: ${SECRETS_KEY:?32 random bytes, base64}
+    SECRETS_KEY_VERSION: ${SECRETS_KEY_VERSION:-1}
+    SECRETS_KEYS_PREVIOUS: ${SECRETS_KEYS_PREVIOUS:-}
+    BROWSER_WS_URL: ws://browser:3000/
+    # Only Caddy talks to the API, over the private edge network: trust X-Forwarded-For from private addresses.
+    TRUST_PROXY: uniquelocal
+    MINDSPACE_GOOGLE_CLIENT_ID: ${MINDSPACE_GOOGLE_CLIENT_ID:-}
+    MINDSPACE_GOOGLE_CLIENT_SECRET: ${MINDSPACE_GOOGLE_CLIENT_SECRET:-}
+    MINDSPACE_TODOIST_CLIENT_ID: ${MINDSPACE_TODOIST_CLIENT_ID:-}
+    MINDSPACE_TODOIST_CLIENT_SECRET: ${MINDSPACE_TODOIST_CLIENT_SECRET:-}
+    MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID: ${MINDSPACE_GOOGLE_SIGNIN_CLIENT_ID:-}
+    MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET: ${MINDSPACE_GOOGLE_SIGNIN_CLIENT_SECRET:-}
+
+services:
+  caddy:
+    build: { context: .., dockerfile: docker/web/Dockerfile }
+    image: mindspace-hub-web:${TAG:-latest}
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?}
+      CADDY_TLS: ${CADDY_TLS:-}
+    volumes: [caddy_data:/data, caddy_config:/config]   # keep caddy_data: it holds the certificates and ACME account
+    networks: [edge]
+    depends_on: { server: { condition: service_healthy } }
+
+  server:
+    <<: *app
+    networks: [edge, internal, browser]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    command: ["node", "src/worker.ts"]
+    healthcheck: { disable: true }
+    networks: [internal, browser]   # browser: the service, and the way out to upstream APIs
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  migrate:
+    <<: *app
+    restart: "no"
+    working_dir: /app/packages/db
+    command: ["./node_modules/.bin/drizzle-kit", "migrate"]
+    healthcheck: { disable: true }
+    environment:
+      MIGRATION_DATABASE_URL: postgres://mindspace:${POSTGRES_PASSWORD:?}@postgres:5432/mindspace
+    networks: [internal]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mindspace   # owner role: migrations only (init.sql names it)
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: mindspace
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ../docker/postgres/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+      - ../docker/postgres/app-password.sh:/docker-entrypoint-initdb.d/20-app-password.sh:ro
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "mindspace", "-d", "mindspace"]
+      interval: 2s
+      retries: 30
+
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      retries: 30
+
+  # The same service as in docker-compose.yml (ADR 0005), never published: only the API and worker reach it.
+  browser:
+    build: ../docker/browser
+    image: mindspace-hub-browser:1.65.0
+    restart: unless-stopped
+    cap_add: [NET_ADMIN]   # for the egress rules only; dropped before Chromium starts
+    security_opt: ["no-new-privileges:true"]
+    sysctls: { net.ipv6.conf.all.disable_ipv6: 1 }
+    init: true
+    shm_size: 1gb
+    networks: [browser]
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(3000).on('connect', () => process.exit(0)).on('error', () => process.exit(1))"]
+      interval: 2s
+      retries: 30
+
+networks:
+  edge: {}                    # Caddy and the API; the API's way out to upstream APIs
+  internal: { internal: true } # Postgres and Redis: no route out, and nothing public reaches them
+  browser: {}
+
+volumes:
+  caddy_data:
+  caddy_config:
+  pgdata:
+  redisdata:

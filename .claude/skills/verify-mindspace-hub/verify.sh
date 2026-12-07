@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Mindspace Hub verification harness. Usage is in SKILL.md next to this file.
 #   verify.sh up | doctor | down | env | cli <name> <cmd...> | bru [path] | browse | drive <feature>|--all | run-dir
+#   verify.sh prod-up | prod-down; then bru, browse, drive and env take --prod to target that containerised stack
 set -euo pipefail
 
 SKILL=$(cd "$(dirname "$0")" && pwd)
@@ -14,6 +15,9 @@ STORYBOOK_PORT=$((6106 + OFF)) BROWSER_PORT=$((3570 + OFF)) UPSTREAM_PORT=$((716
 # COOKIE: fake-cookie-site.ts, the "Test site" connector's site. SIGNIN: a host Chromium (Playwright server) for the API's
 # live sign-in, because the browser service refuses loopback by design and so can't reach the fake site.
 COOKIE_PORT=$((7460 + OFF)) SIGNIN_PORT=$((7660 + OFF))
+# prod-up: deploy/compose.yaml (the production images) behind Caddy on https://localhost:HTTPS, with its own fake upstream.
+HTTPS_PORT=$((8443 + OFF)) PROD_UPSTREAM_PORT=$((7860 + OFF))
+PROD=   # set by --prod
 NAME=mshub-verify$([[ $OFF == 0 ]] || echo "-$OFF")   # tmux session and browser-use daemon
 PROJECT=mindspace-hub-verify$([[ $OFF == 0 ]] || echo "-$OFF")
 T="=$NAME"                          # exact tmux target: a bare name would prefix-match another lane's session
@@ -28,6 +32,7 @@ build_id() {
   h=$({ git -C "$ROOT" diff HEAD -- apps packages; git -C "$ROOT" ls-files -o --exclude-standard -- apps packages | (cd "$ROOT" && git hash-object --stdin-paths); } | shasum | cut -c1-8)
   echo "$(git -C "$ROOT" rev-parse --short HEAD)+$h"
 }
+prod_compose() { HTTPS_PORT=$HTTPS_PORT PROD_UPSTREAM_PORT=$PROD_UPSTREAM_PORT SKILL=$SKILL docker compose -p "$PROJECT-prod" -f "$ROOT/deploy/compose.yaml" -f "$SKILL/compose.prod.yaml" --env-file "$STATE/prod.env" "$@"; }
 compose() { POSTGRES_PORT=$PG_PORT REDIS_PORT=$REDIS_PORT BROWSER_PORT=$BROWSER_PORT docker compose -p "$PROJECT" -f "$ROOT/docker-compose.yml" "$@"; }
 run_dir() { cat "$STATE/run" 2>/dev/null || { echo "no instance $NAME: run '$0 up' first" >&2; exit 1; }; }
 chrome_bin() { (cd "$ROOT/packages/ui" && node -e "import('playwright').then(p => console.log(p.chromium.executablePath()))"); }
@@ -38,10 +43,11 @@ wait_port() { for _ in $(seq 1 90); do owned "$2" && return 0; sleep 1; done; ec
 # What drives and snippets need to address this instance. `eval "$(verify.sh env)"` in your shell; cli exports it too.
 env_vars() {
   local k v
-  for k in NAME PROJECT API WEB CDP PG_PORT REDIS_PORT UPSTREAM STORYBOOK_PORT BROWSER_WS COOKIE_SITE SIGNIN_BROWSER_WS RUN; do
+  for k in NAME PROJECT API WEB CDP PG_PORT REDIS_PORT UPSTREAM STORYBOOK_PORT BROWSER_WS COOKIE_SITE SIGNIN_BROWSER_WS RUN CACERT; do
     case $k in
-      NAME) v=$NAME ;; PROJECT) v=$PROJECT ;; API) v=http://127.0.0.1:$API_PORT ;; WEB) v=http://127.0.0.1:$WEB_PORT ;;
-      CDP) v=http://127.0.0.1:$CDP_PORT ;; UPSTREAM) v=http://127.0.0.1:$UPSTREAM_PORT ;; PG_PORT) v=$PG_PORT ;; REDIS_PORT) v=$REDIS_PORT ;;
+      NAME) v=$NAME ;; PROJECT) v=$PROJECT${PROD:+-prod} ;; CACERT) v=${PROD:+$STATE/prod-ca.crt} ;;
+      API | WEB) if [[ $PROD ]]; then v=https://localhost:$HTTPS_PORT; elif [[ $k == API ]]; then v=http://127.0.0.1:$API_PORT; else v=http://127.0.0.1:$WEB_PORT; fi ;;
+      CDP) v=http://127.0.0.1:$CDP_PORT ;; UPSTREAM) v=http://127.0.0.1:$([[ $PROD ]] && echo "$PROD_UPSTREAM_PORT" || echo "$UPSTREAM_PORT") ;; PG_PORT) v=$PG_PORT ;; REDIS_PORT) v=$REDIS_PORT ;;
       STORYBOOK_PORT) v=$STORYBOOK_PORT ;; BROWSER_WS) v=ws://127.0.0.1:$BROWSER_PORT/ ;; RUN) v=$(cat "$STATE/run") ;;
       COOKIE_SITE) v=http://127.0.0.1:$COOKIE_PORT ;; SIGNIN_BROWSER_WS) v=ws://127.0.0.1:$SIGNIN_PORT/ ;;
     esac
@@ -144,7 +150,38 @@ doctor() {
   return $bad
 }
 
+# prod-up: the production images (deploy/compose.yaml, layered with compose.prod.yaml) as compose project <instance>-prod,
+# beside a running instance, whose Chromium and evidence directory it shares. Caddy serves https://localhost:HTTPS_PORT with its
+# own CA; the root goes to $STATE/prod-ca.crt. Its logs go to prod.log. Builds the images (cached after the first time).
+prod_up() {
+  local run; run=$(run_dir)
+  # Its passwords are set once, when the Postgres volume is first made: a second prod-up would mismatch them.
+  [[ ! -f $STATE/prod.env ]] || { echo "$PROJECT-prod already running; prod-down first" >&2; exit 1; }
+  cat >"$STATE/prod.env" <<EOF
+SITE_ADDRESS=localhost
+CADDY_TLS=tls internal
+SECRETS_KEY=$(openssl rand -base64 32)
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+APP_DB_PASSWORD=$(openssl rand -hex 24)
+TAG=verify
+EOF
+  prod_compose up -d --build --wait >"$run/prod-up.log" 2>&1 || { tail -20 "$run/prod-up.log"; echo "prod-up failed: $run/prod-up.log" >&2; return 1; }
+  window prod-logs "HTTPS_PORT=$HTTPS_PORT PROD_UPSTREAM_PORT=$PROD_UPSTREAM_PORT SKILL='$SKILL' docker compose -p '$PROJECT-prod' -f '$ROOT/deploy/compose.yaml' -f '$SKILL/compose.prod.yaml' --env-file '$STATE/prod.env' logs -f --no-color >'$run/prod.log' 2>&1"
+  local _; for _ in $(seq 1 30); do prod_compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt >"$STATE/prod-ca.crt" 2>/dev/null && break; sleep 1; done
+  curl -fsS --retry 10 --retry-all-errors --retry-delay 1 --cacert "$STATE/prod-ca.crt" "https://localhost:$HTTPS_PORT/health" >/dev/null || { echo "https://localhost:$HTTPS_PORT/health does not answer with Caddy's CA" >&2; return 1; }
+  echo "prod-up: $PROJECT-prod. https://localhost:$HTTPS_PORT (CA $STATE/prod-ca.crt), fake upstream :$PROD_UPSTREAM_PORT"
+}
+
+prod_down() {
+  [[ -f $STATE/prod.env ]] || return 0
+  tmux kill-window -t "$T:prod-logs" 2>/dev/null || true
+  prod_compose down -v --remove-orphans 2>/dev/null || true
+  rm -f "$STATE/prod.env" "$STATE/prod-ca.crt"
+  echo "prod-down: $PROJECT-prod"
+}
+
 down() {
+  prod_down
   tmux kill-session -t "$T" 2>/dev/null || true
   BU_NAME=$NAME "${BROWSER_USE[@]}" --reload >/dev/null 2>&1 || true  # stops the named daemon only
   compose down -v --remove-orphans 2>/dev/null || true
@@ -175,10 +212,13 @@ bru() {
   cd "$SKILL/bruno"
   # The collection signs up 11 times, against a budget of 10 a minute per IP, so tokens/02 waits out the window; a
   # drive's sign-up in the same minute only adds to that. Start every run with fresh rate-limit counters (this instance's Redis only).
-  docker exec "$PROJECT-redis-1" sh -c "redis-cli --scan --pattern 'ratelimit:*' | xargs -r redis-cli del" >/dev/null
+  local project=$PROJECT${PROD:+-prod} target=(--env verify --env-var "baseUrl=http://127.0.0.1:$API_PORT" --env-var "upstream=http://127.0.0.1:$UPSTREAM_PORT")
+  # --prod: https through Caddy, trusting only its CA (--cacert for requests, NODE_EXTRA_CA_CERTS for scripts' axios).
+  [[ $PROD ]] && { tag=prod-${tag:-all}; target=(--env production --cacert "$STATE/prod-ca.crt" --env-var "baseUrl=https://localhost:$HTTPS_PORT" --env-var "upstream=http://127.0.0.1:$PROD_UPSTREAM_PORT"); }
+  docker exec "$project-redis-1" sh -c "redis-cli --scan --pattern 'ratelimit:*' | xargs -r redis-cli del" >/dev/null
   # developer sandbox: bruno/connections seeds rows as the owner role through docker exec (child_process).
   # --disable-cookies: requests send their cookies by hand, as a browser would; the jar would add stale ones.
-  "${BRU[@]}" run "${1:-.}" -r --sandbox developer --disable-cookies --env verify --env-var "baseUrl=http://127.0.0.1:$API_PORT" --env-var "pgContainer=$PROJECT-postgres-1" --env-var "upstream=http://127.0.0.1:$UPSTREAM_PORT" --env-var "cookieSite=http://127.0.0.1:$COOKIE_PORT" \
+  NODE_EXTRA_CA_CERTS=${PROD:+$STATE/prod-ca.crt} "${BRU[@]}" run "${1:-.}" -r --sandbox developer --disable-cookies "${target[@]}" --env-var "pgContainer=$project-postgres-1" --env-var "redisContainer=$project-redis-1" --env-var "cookieSite=http://127.0.0.1:$COOKIE_PORT" \
     --reporter-json "$run/bruno-${tag:-all}.json" --reporter-junit "$run/bruno-${tag:-all}.xml" 2>&1 | grep -v -e 'Progress: ' -e '^Packages: ' | tee "$run/bruno-${tag:-all}.log"
   return "${PIPESTATUS[0]}"
 }
@@ -201,13 +241,22 @@ drive() {
     [[ -f $f ]] || { echo "no drive $f" >&2; return 5; }
     name=$(basename "$f" .py)
     echo "== drive $name"
-    if ! browse <"$f" 2>&1 | tee "$run/drive-$name.log"; then echo "FAIL drive $name -> $run/drive-$name.log"; bad=1; fi
+    if ! browse <"$f" 2>&1 | tee "$run/drive-${PROD:+prod-}$name.log"; then echo "FAIL drive $name -> $run/drive-${PROD:+prod-}$name.log"; bad=1; fi
   done
   return $bad
 }
 
+cmd=${1:-}; shift || true
+if [[ ${1:-} == --prod ]]; then
+  [[ $cmd =~ ^(bru|browse|drive|env)$ ]] || { echo "--prod works with bru, browse, drive and env only" >&2; exit 2; }
+  shift; PROD=1
+  [[ -f $STATE/prod.env ]] || { echo "no containerised stack for $NAME: run '$0 prod-up' first" >&2; exit 1; }
+fi
+set -- "$cmd" "$@"
 case ${1:-} in
   up | doctor | down | bru | browse | drive) cmd=$1; shift; "$cmd" "$@" ;;
+  prod-up) run_dir >/dev/null; prod_up ;;
+  prod-down) prod_down ;;
   cli) shift; cli "$@" ;;
   env) run_dir >/dev/null; env_vars ;;
   run-dir) run_dir ;;

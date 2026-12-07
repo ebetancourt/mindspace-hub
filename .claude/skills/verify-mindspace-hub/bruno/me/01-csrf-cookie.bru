@@ -12,8 +12,8 @@ get {
 
 script:post-response {
   // This request sends no cookie, so the server always sets a fresh csrf.
-  const set = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith('msh_csrf='));
-  if (set) bru.setVar('csrf', set.split(';')[0].slice('msh_csrf='.length));
+  const set = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith(bru.getEnvVar('csrfCookie') + '='));
+  if (set) bru.setVar('csrf', set.split(';')[0].slice((bru.getEnvVar('csrfCookie') + '=').length));
 }
 
 tests {

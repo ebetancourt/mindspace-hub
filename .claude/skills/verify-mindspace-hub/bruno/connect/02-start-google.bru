@@ -11,7 +11,7 @@ post {
 }
 
 headers {
-  Cookie: msh_csrf={{csrf}}; msh_session={{session}}
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{session}}
   X-CSRF-Token: {{csrf}}
 }
 
@@ -36,7 +36,8 @@ tests {
     expect(q.get('code_challenge_method')).to.equal('S256');
     expect(q.get('response_type')).to.equal('code');
     expect(q.get('client_id')).to.equal('fake-google-client');
-    expect(q.get('redirect_uri')).to.match(/^http:\/\/127\.0\.0\.1:\d+\/v1\/oauth\/callback$/);
+    // PUBLIC_URL: the web app's origin (Vite's on a verify instance, Caddy's over https).
+    expect(q.get('redirect_uri')).to.match(bru.getEnvVar('baseUrl').startsWith('https:') ? new RegExp(`^${bru.getEnvVar('baseUrl')}/v1/oauth/callback$`) : /^http:\/\/127\.0\.0\.1:\d+\/v1\/oauth\/callback$/);
   });
   test("Google's scopes, offline access and the account chooser", function () {
     const q = new URL(res.getBody().authorizeUrl).searchParams;

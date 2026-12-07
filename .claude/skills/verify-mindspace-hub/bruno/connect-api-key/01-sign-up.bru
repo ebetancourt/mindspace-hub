@@ -11,7 +11,7 @@ post {
 }
 
 headers {
-  Cookie: msh_csrf={{csrf}}
+  Cookie: {{csrfCookie}}={{csrf}}
   X-CSRF-Token: {{csrf}}
 }
 
@@ -22,14 +22,14 @@ body:json {
 script:pre-request {
   const axios = require('axios');
   const r = await axios.get(`${bru.getEnvVar('baseUrl')}/v1/me`, { validateStatus: () => true });
-  const c = [].concat(r.headers['set-cookie'] || []).find((c) => c.startsWith('msh_csrf='));
-  bru.setVar('csrf', c.split(';')[0].slice('msh_csrf='.length));
+  const c = [].concat(r.headers['set-cookie'] || []).find((c) => c.startsWith(bru.getEnvVar('csrfCookie') + '='));
+  bru.setVar('csrf', c.split(';')[0].slice((bru.getEnvVar('csrfCookie') + '=').length));
   bru.setVar('apiKeyEmail', `bruno-apikey-${Date.now()}@example.com`);
 }
 
 script:post-response {
-  const c = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith('msh_session='));
-  bru.setVar('session', c?.split(';')[0].slice('msh_session='.length));
+  const c = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith(bru.getEnvVar('sessionCookie') + '='));
+  bru.setVar('session', c?.split(';')[0].slice((bru.getEnvVar('sessionCookie') + '=').length));
   bru.setVar('workspaceId', res.getBody().workspace?.id);
 }
 

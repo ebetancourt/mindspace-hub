@@ -1,0 +1,9 @@
+meta {
+  name: listener
+}
+
+docs {
+  The public listener (#18): security headers, the body limit and the per-client request budget. Over https
+  (`verify.sh bru --prod listener`, Caddy in front) it also checks HSTS and the web app's own headers; against a
+  verify instance's API (plain http, no TLS proxy) those two are skipped.
+}

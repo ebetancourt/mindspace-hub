@@ -1,6 +1,7 @@
 // Sign-up, sign-in and web sessions (ADR 0006). users, workspaces, memberships
 // and sessions are not RLS tables, so every query here filters by the user.
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { isIP } from 'node:net'
 import { schema, type Db } from '@mindspace-hub/db'
 import { and, asc, eq, gt, inArray, lt, ne, notInArray } from 'drizzle-orm'
 import type { FastifyReply, FastifyRequest } from 'fastify'
@@ -58,6 +59,18 @@ async function verifyPassword(password: string, stored: string | null | undefine
 }
 
 // ---- Rate limits: a fixed window per key, in Redis so API instances share it
+
+/** The rate-limit key for a client address: an IPv6 client gets a whole /64 (one subscriber's
+ * prefix, which it can rotate through freely), an IPv4 one (or IPv4-mapped IPv6) its address. */
+export function ipKey(ip: string) {
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1]
+  if (v4 || isIP(ip) !== 6) return v4 ?? ip
+  const [head = '', tail] = ip.split('%')[0]!.split('::')
+  const h = head ? head.split(':') : []
+  const t = tail ? tail.split(':') : []
+  const groups = tail === undefined ? h : [...h, ...Array(8 - h.length - t.length).fill('0'), ...t]
+  return `${groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(':')}::/64`
+}
 
 /** ponytail: fixed window; switch to a sliding window if bursts at the boundary matter. */
 export const limiter = (redis: Deps['redis']) => async (key: string, max = 10, windowMs = 60_000) => {
@@ -162,7 +175,7 @@ export async function authRoutes(app: App, deps: Deps) {
 
   /** Per IP on every auth POST (and per email on sign-in, against spraying from many IPs). */
   const limit = (...keys: string[]) => async (req: FastifyRequest, reply: FastifyReply) => {
-    for (const k of [`${req.routeOptions.url}:ip:${req.ip}`, ...keys]) {
+    for (const k of [`${req.routeOptions.url}:ip:${ipKey(req.ip)}`, ...keys]) {
       if (!(await allow(k))) return reply.code(429).header('retry-after', 60).send({ error: 'rate_limited' })
     }
   }

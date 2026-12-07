@@ -1,6 +1,6 @@
 # API-key connect
 
-Connectors whose auth is `apiKey(...)` connect with a form instead of a redirect (#10). The first is **Karakeep**: an **instance** (the address, #15; default the hosted cloud `https://cloud.karakeep.com`, plus the path `/api/v1`) and one field, `apiKey`, sent upstream as `Authorization: Bearer {apiKey}`, and `identify()` is `GET /users/me` (`id`, then `email` or `name` as the display name). Self-hosted Karakeep works by entering its address.
+Connectors whose auth is `apiKey(...)` connect with a form instead of a redirect (#10). The first is **Karakeep**: an **instance** (the address, #15; the web form prefills the hosted cloud `https://cloud.karakeep.com`, but the API applies no default: a POST without `instance` gets 400; plus the path `/api/v1`) and one field, `apiKey`, sent upstream as `Authorization: Bearer {apiKey}`, and `identify()` is `GET /users/me` (`id`, then `email`, else `name`, else the id, as the display name). Self-hosted Karakeep works by entering its address.
 
 ## Sub-features
 

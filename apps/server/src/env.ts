@@ -23,6 +23,10 @@ const previousKeys = z
     return keys
   })
 
+/** Settings that point the hub at fakes on loopback (the SSRF allowlist, the test-site connector, provider URL
+ * overrides). A copied development .env must not carry them into production. */
+const DEV_ONLY = /^MINDSPACE_(SSRF_ALLOW|TEST_SITE|\w+_(AUTHORIZE|TOKEN|BASE)_URL)$/
+
 /** Parsed once at process start; a missing variable fails fast with its name. */
 export const loadEnv = (source: NodeJS.ProcessEnv = process.env) =>
   z
@@ -32,6 +36,13 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env) =>
       PORT: z.coerce.number().default(3060),
       /** 127.0.0.1 locally; 0.0.0.0 in a container. */
       HOST: z.string().default('127.0.0.1'),
+      /** Fastify's trustProxy, so req.ip is the client's and not the TLS proxy's: `false` (default: nothing in front),
+       * or the proxies' addresses as comma-separated IPs, CIDRs or proxy-addr presets (`uniquelocal` for a Docker network). */
+      TRUST_PROXY: z
+        .string()
+        .default('false')
+        .transform((v) => (!v || v === 'false' ? false : v)), // empty in .env = unset
+      NODE_ENV: z.string().optional(),
       PUBLIC_URL: z.url(),
       SECRETS_KEY: key,
       SECRETS_KEY_VERSION: z.coerce.number().pipe(keyVersion),
@@ -45,6 +56,12 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env) =>
     .refine((e) => !e.SECRETS_KEYS_PREVIOUS.has(e.SECRETS_KEY_VERSION), {
       path: ['SECRETS_KEYS_PREVIOUS'],
       message: 'must not repeat SECRETS_KEY_VERSION',
+    })
+    .superRefine((e, ctx) => {
+      if (!e.NODE_ENV || e.NODE_ENV === 'development' || e.NODE_ENV === 'test') return // anything else counts as production
+      for (const [k, v] of Object.entries(source)) {
+        if (v && DEV_ONLY.test(k)) ctx.addIssue({ code: 'custom', path: [k], message: `is for development only: unset it (NODE_ENV=${e.NODE_ENV})` })
+      }
     })
     .parse(source)
 

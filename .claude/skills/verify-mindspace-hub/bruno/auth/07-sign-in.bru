@@ -11,7 +11,7 @@ post {
 }
 
 headers {
-  Cookie: msh_csrf={{csrf}}
+  Cookie: {{csrfCookie}}={{csrf}}
   X-CSRF-Token: {{csrf}}
 }
 
@@ -20,8 +20,8 @@ body:json {
 }
 
 script:post-response {
-  const c = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith('msh_session='));
-  bru.setVar('session', c?.split(';')[0].slice('msh_session='.length));
+  const c = [].concat(res.getHeader('set-cookie') || []).map(String).find((c) => c.startsWith(bru.getEnvVar('sessionCookie') + '='));
+  bru.setVar('session', c?.split(';')[0].slice((bru.getEnvVar('sessionCookie') + '=').length));
 }
 
 tests {
