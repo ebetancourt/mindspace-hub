@@ -375,7 +375,11 @@ export async function mcpProxy(app: App, deps: Deps) {
         // An instance connector's MCP endpoint is the connection's address (''); otherwise the connector's URL.
         res = await ctx.fetch(c.mcp!.url ?? '', { method: req.method, headers, body: req.method === 'POST' ? (req.body as Uint8Array<ArrayBuffer> | undefined) : undefined, signal: stopped.signal })
       } catch (e) {
-        if (reply.raw.destroyed) return reply // the client left first
+        if (reply.raw.destroyed) {
+          // The client left first. The call may have reached the upstream, so it is audited all the same (499, as nginx).
+          await audit(deps, `${c.id}.mcp`)(req, reply.code(499), null)
+          return reply
+        }
         if (!isTimeout(e) && !isNetwork(e) && !(e instanceof BlockedAddress)) req.log.error({ err: e }, 'gateway: mcp proxy failed')
         return send(upstreamFailure(e, false))
       } finally {
@@ -385,7 +389,7 @@ export async function mcpProxy(app: App, deps: Deps) {
       if (res.headers.has('content-encoding')) reply.removeHeader('content-length')
       reply.header('x-content-type-options', 'nosniff').header('content-security-policy', 'sandbox').header('cache-control', 'no-store')
       const body = res.body ? Readable.fromWeb(res.body as never) : null
-      body?.on('error', (err) => req.log.warn({ err }, 'gateway: mcp body failed'))
+      body?.on('error', (err) => stopped.signal.aborted || req.log.warn({ err }, 'gateway: mcp body failed')) // not when the client left
       return reply.code(res.status === 401 ? 403 : res.status).send(body)
     },
   })

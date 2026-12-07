@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createDb, schema } from '@mindspace-hub/db'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { Redis } from 'ioredis'
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { startFakeUpstream } from '../../../../.claude/skills/verify-mindspace-hub/fake-upstream.ts'
@@ -35,7 +35,9 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('MCP proxy', { timeout: 30_000 }
 
   // A hostile MCP server: its metadata is whatever the test sets.
   let hostile: { prm: object; as: object } = { prm: {}, as: {} }
+  let hangEnded = false
   const hostileServer = createServer((req, res) => {
+    if (req.url === '/hang') return void res.on('close', () => (hangEnded = true)) // an upstream that never answers
     const origin = `http://${req.headers.host}`
     const body = req.url === '/.well-known/oauth-protected-resource/mcp' ? { resource: `${origin}/mcp`, authorization_servers: [`${origin}/as`], ...hostile.prm } : req.url === '/.well-known/oauth-authorization-server/as' ? { issuer: `${origin}/as`, ...hostile.as } : undefined
     if (!body) return res.writeHead(401, { 'www-authenticate': 'Bearer' }).end()
@@ -173,8 +175,11 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('MCP proxy', { timeout: 30_000 }
     expect(audit.map((a) => a.action)).toContain('remote-mcp.mcp')
   })
 
+  let listening: string | undefined
+  const listen = async () => (listening ??= await app.listen({ port: 0, host: '127.0.0.1' }))
+
   test('server-sent events stream through as they come, not when the upstream finishes', async () => {
-    const at = await app.listen({ port: 0, host: '127.0.0.1' })
+    const at = await listen()
     const session = (await initialize()).headers['mcp-session-id'] as string
     const started = Date.now()
     const res = await fetch(`${at}/mcp/${connectionId}`, {
@@ -224,6 +229,36 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('MCP proxy', { timeout: 30_000 }
     expect(await owner.select().from(schema.oauthClients).where(eq(schema.oauthClients.workspaceId, me.workspaceId))).toEqual([])
     expect(await connect()).toBe('/?connected=remote-mcp')
     expect((await stats()).registrations).toBe(2)
+  })
+
+  test('a refresh the server refuses as invalid_client asks for a reconnect and forgets the client', async () => {
+    await fetch(`${fake.url}/mcp-as/forget`)
+    await owner.update(schema.credentials).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.credentials.connectionId, connectionId))
+    const res = await initialize()
+    expect(res.statusCode).toBe(409)
+    expect(res.json().error).toBe('needs_reconnect')
+    const [conn] = await owner.select().from(schema.connections).where(eq(schema.connections.id, connectionId))
+    expect(conn).toMatchObject({ status: 'needs_reconnect', lastError: expect.stringMatching(/invalid_client/) })
+    expect(await owner.select().from(schema.oauthClients).where(eq(schema.oauthClients.workspaceId, me.workspaceId))).toEqual([])
+    expect(await connect()).toBe('/?connected=remote-mcp') // registers again, and the connection is active again
+    expect((await initialize()).statusCode).toBe(200)
+  })
+
+  test('a call whose client hangs up before the upstream answers is still audited, and the upstream call ends', async () => {
+    const where = eq(schema.connections.id, connectionId)
+    const [{ settings }] = (await owner.select({ settings: schema.connections.settings }).from(schema.connections).where(where)) as [{ settings: object }]
+    await owner.update(schema.connections).set({ settings: { ...settings, baseUrl: `${hostileUrl()}/hang` } }).where(where)
+    const hungUp = () => owner.select().from(schema.auditLog).where(and(eq(schema.auditLog.connectionId, connectionId), eq(schema.auditLog.status, 499)))
+    try {
+      const gone = new AbortController()
+      const call = fetch(`${await listen()}/mcp/${connectionId}`, { method: 'POST', headers: { authorization: `Bearer ${tokens.mcp}`, 'content-type': 'application/json' }, body: JSON.stringify(rpc('tools/list')), signal: gone.signal })
+      setTimeout(() => gone.abort(), 300)
+      await expect(call).rejects.toThrow()
+      await expect.poll(hungUp, { timeout: 5000 }).toHaveLength(1)
+      await expect.poll(() => hangEnded).toBe(true)
+    } finally {
+      await owner.update(schema.connections).set({ settings }).where(where)
+    }
   })
 
   test('a private address, or a server that is not MCP with OAuth, is refused with one message', async () => {

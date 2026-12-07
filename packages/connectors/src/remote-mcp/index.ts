@@ -24,7 +24,13 @@ export default defineConnector({
       }),
     })
     if (!res.ok) throw new UpstreamError(res.status, `remote-mcp: initialize returned ${res.status}`)
-    const text = await res.text()
+    // A hostile server could answer without end: read at most 64 KiB.
+    let text = ''
+    const utf8 = new TextDecoder()
+    for await (const chunk of (res.body ?? []) as AsyncIterable<Uint8Array>) {
+      text += utf8.decode(chunk, { stream: true })
+      if (text.length > 65_536) throw new UpstreamError(502, 'remote-mcp: initialize answer over 64 KiB')
+    }
     // A JSON body, or one server-sent event carrying it.
     const json = res.headers.get('content-type')?.includes('text/event-stream') ? /^data: ?(.*)$/m.exec(text)?.[1] : text
     const info = (JSON.parse(json ?? 'null') as { result?: { serverInfo?: { name?: string; title?: string } } } | null)?.result?.serverInfo

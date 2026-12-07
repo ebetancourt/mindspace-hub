@@ -7,7 +7,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { Secrets } from './secrets.ts'
 import { type SessionSecret, sessionAuthFor, sessionCtx, type StorageState, mergeState } from './session.ts'
 import { formSignIn } from './sign-in.ts'
-import type { McpTokenClient } from './mcp-auth.ts'
+import { type McpTokenClient, readJson } from './mcp-auth.ts'
 import { checkHost, checkUrl, guardedDispatcher, guardedFetch } from './ssrf.ts'
 
 /** What `credentials.ciphertext` decrypts to. OAuth: tokens (MCP discovery: and the client that refreshes them).
@@ -123,6 +123,7 @@ async function loadSecret({ db, secrets }: CtxDeps, connector: Connector, conn: 
     const refreshed = await refresh(connector, current)
     if ('error' in refreshed) {
       // Committed with the transaction; the caller throws after it.
+      if (refreshed.forgetClient) await tx.delete(schema.oauthClients).where(eq(schema.oauthClients.clientId, refreshed.forgetClient))
       await tx
         .update(schema.connections)
         .set({ status: 'needs_reconnect', lastError: refreshed.error })
@@ -146,7 +147,7 @@ export function oauthClient(connector: Connector): { id: string; secret?: string
   return id ? { id, secret: process.env[`${prefix}SECRET`] || undefined } : undefined
 }
 
-type Refreshed = { secret: OAuthSecret; expiresAt: Date | null } | { error: string }
+type Refreshed = { secret: OAuthSecret; expiresAt: Date | null } | { error: string; forgetClient?: string }
 
 async function refresh(connector: Connector, current: OAuthSecret): Promise<Refreshed> {
   const auth = connector.auth
@@ -167,8 +168,10 @@ async function refresh(connector: Connector, current: OAuthSecret): Promise<Refr
   const res = mcp
     ? await guardedFetch(new URL(mcp.tokenUrl), init)
     : await fetch(credentialSafe(connector, new URL((auth as OAuth2Static).tokenUrl)), { ...init, redirect: 'error', signal: AbortSignal.timeout(10_000) })
-  const json = ((await res.json().catch(() => null)) ?? {}) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string }
+  const json = ((mcp ? await readJson(res).catch(() => null) : await res.json().catch(() => null)) ?? {}) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string }
   if (json.error === 'invalid_grant') return { error: 'refresh token rejected (invalid_grant): connect the account again' }
+  // A discovered server that forgot our registered client: reconnecting registers a new one.
+  if (mcp && json.error === 'invalid_client') return { error: 'the MCP server no longer knows this client (invalid_client): connect the account again', forgetClient: mcp.clientId }
   if (!res.ok || !json.access_token) throw new Error(`${connector.id}: token refresh failed with ${res.status} ${json.error ?? ''}`.trim())
   return {
     // Providers that rotate refresh tokens send a new one; the rest keep the old.
