@@ -149,7 +149,7 @@ describe('API key shapes (no database)', () => {
     expect((await res.json()) as Echo).toHaveProperty('url')
   })
 
-  test('a query-string key never reaches connector code, errors or logs', async () => {
+  test('the hub never hands a query-string key to connector code, errors or logs', async () => {
     const ctx = buildCtxFromToken(shaped({ query: { token: '{token}' } }), secret)
     const res = await ctx.fetch('/x?page=2')
     expect(res.status).toBe(200)

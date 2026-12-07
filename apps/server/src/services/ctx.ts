@@ -218,7 +218,8 @@ function signedCtx(connector: Connector, secret: unknown, conn: ConnectionRef): 
     // body, which undici would otherwise cancel when the original Response is garbage collected.
     // new Response() takes only 200-599 (an upstream may send 999): such a status is an upstream failure.
     if (res.status < 200 || res.status > 599) throw new UpstreamError(res.status, `${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`)
-    return new Response(res.body?.pipeThrough(new TransformStream()) ?? null, { status: res.status, statusText: res.statusText, headers: res.headers })
+    // No statusText: a non-ASCII reason phrase (allowed on the wire) is not a valid ByteString for new Response().
+    return new Response(res.body?.pipeThrough(new TransformStream()) ?? null, { status: res.status, headers: res.headers })
   }
 
   return {
