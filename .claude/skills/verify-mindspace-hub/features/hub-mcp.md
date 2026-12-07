@@ -6,11 +6,11 @@ Mindspace Hub as one MCP server (#23): `POST /mcp`, whose tools are every typed 
 
 - **Transport.** Streamable HTTP, stateless: one JSON-RPC message per `POST`, answered as `application/json`. No SSE, no `Mcp-Session-Id`, no batches. `GET` and `DELETE /mcp` get **405** with `Allow: POST`.
   - `initialize` echoes `2025-11-25` or `2025-06-18` if the client asked for one of them, and answers `2025-11-25` otherwise. Capabilities: `tools` only, plus `instructions` for the agent.
-  - `ping` → `{}`. A notification (no `id`) → **202** with no body. Any other method → JSON-RPC `-32601`. A body that isn't JSON → **400** `-32700`; not JSON-RPC 2.0 or an array → **400** `-32600`.
-- **Auth.** `Authorization: Bearer <API token>`, any live token (no scope of its own). None, unknown, revoked or expired → **401** `WWW-Authenticate: Bearer`. The session cookie is never used.
-- **`tools/list`.** One tool `<connectorId>.<action>` per action whose scope the token holds, for each connector with at least one connection the token may use (its allowlist, or every connection in the workspace).
+  - `ping` → `{}`. A notification (no `id`), or a response (no `method`) → **202** with no body. Any other method → JSON-RPC `-32601`. An `application/json` body that doesn't parse → **400** `-32700`; a content type Fastify doesn't parse (not JSON or text) → **415**, over 1 MiB → **413**, not JSON-RPC 2.0 or an array → **400**, all `-32600`.
+- **Auth.** `Authorization: Bearer <API token>`, any live token (no scope of its own). None, unknown, revoked or expired → **401** `WWW-Authenticate: Bearer`; after 10 failed lookups a minute from one address, **429**. The session cookie is never used. `GET`/`DELETE` answer 405 before any token check.
+- **`tools/list`.** One tool `<connectorId>.<action>` per action whose scope the token holds, for each connector with at least one connection the token may use (its allowlist, or every connection in the workspace), whatever the connection's status (a `needs_reconnect` or `disabled` one is listed, and calling it gets `409`).
   - `inputSchema`: `connectionId` (an enum of exactly those connections; the description names each one's label and account), `input` (the action's zod schema as JSON Schema), `idempotencyKey` (required, writes only) and `confirm` (boolean, confirm actions only).
-  - `annotations`: `readOnlyHint` for GET actions, `destructiveHint` for confirm actions.
+  - `annotations`: `readOnlyHint` for GET actions, `destructiveHint` for confirm actions, `idempotentHint` and `openWorldHint`.
 - **`tools/call`.** The action's own gateway route, run with `app.inject` and the caller's `Authorization`, so it can do nothing the token couldn't do over `/v1`:
   - `connectionId` must be a UUID (else an `invalid_request` error result); outside the allowlist or workspace → `not_found`; missing scope → `insufficient_scope`.
   - `idempotencyKey` → `Idempotency-Key` (missing → `idempotency_key_required`; a retry with it replays; another call with it → `idempotency_key_reused`).
@@ -18,7 +18,7 @@ Mindspace Hub as one MCP server (#23): `POST /mcp`, whose tools are every typed 
   - A 2xx is a text result holding the action's JSON; any 4xx or 5xx is `isError: true` holding the gateway's error envelope (the messages for `confirmation_required` and `idempotency_key_required` name the arguments instead of the headers).
   - An unknown tool name → JSON-RPC `-32602`.
   - Every call that reached its connection writes the gateway's `audit_log` row (`google.listMessages`, …).
-- **Production.** Caddy proxies `/mcp` (exactly; `/mcp/*` is the MCP proxy's, #22) to the API.
+- **Production.** Caddy proxies exactly `/mcp` to the API; `/mcp/x` gets the web app until the MCP proxy (#22, planned) claims `/mcp/{connectionId}`.
 
 ## How to get to it (user POV)
 
@@ -46,7 +46,7 @@ Expect 13 requests and 14 tests.
 
 **A real MCP client (`hub-mcp-inspector.ts`).** Runs `@modelcontextprotocol/inspector@2.16.0 --cli` over HTTP: `tools/list --strict` (no schema portability problems), a read, an unconfirmed delete (the Inspector exits 5 on an error result; the script reads its JSON either way) and a confirmed one, then checks the fake's `/calls` and `audit_log`. Ends with `hub-mcp-inspector: PASS`. It seeds its own person, so it runs on any instance; `npx` fetches the Inspector on first use.
 
-Unit proof: `apps/server/src/routes/mcp.test.ts` (6 tests): the protocol basics; the list follows scopes; the list follows the allowlist (enum and labels); a read runs and is audited; scope, allowlist, a non-UUID `connectionId` and unknown or prototype tool names (`google.constructor`) are refused on `tools/call`; a delete without `confirm` or without a key is refused before the upstream, and with both it runs once and replays.
+Unit proof: `apps/server/src/routes/mcp.test.ts` (6 tests): the protocol basics; the list follows scopes; the list follows the allowlist (enum and labels); a read runs and is audited; scope, allowlist, a non-UUID `connectionId` and unknown or prototype tool names (`google.constructor`) are refused on `tools/call`; a delete without `confirm` or without a key is refused before the upstream, and with both it runs once, replays, and the key on another call is `idempotency_key_reused`.
 
 ```sh
 verify.sh cli mcp pnpm exec vitest run --project unit apps/server/src/routes/mcp.test.ts --reporter=verbose
