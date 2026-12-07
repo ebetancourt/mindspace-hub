@@ -15,6 +15,7 @@ This page lists every way Mindspace Hub connects: how people, apps and agents re
 | TypeScript apps | `packages/client`: typed fetch client and React Query hooks generated from OpenAPI | As above | Built |
 | Other languages | `packages/client/openapi.json` (OpenAPI 3) | As above | Built |
 | Apps that need an endpoint with no typed action | Raw proxy `/v1/{connectorId}/{connectionId}/proxy/*`, limited to the connector's `proxy.allow` | `<id>:proxy` scope. GET only. | Built (#20) |
+| MCP clients such as Claude, Cursor and agents: every typed action | `POST /mcp`, one MCP server whose tools are `<connectorId>.<action>` with a `connectionId` argument | The same bearer token: its scopes and connection allowlist filter the tools. Writes need an `idempotencyKey` argument; deletes need `confirm: true`. | Built (#23) |
 | MCP clients such as Claude, Cursor and agents | `/mcp/{connectionId}`, a streamable HTTP passthrough to the connector's MCP upstream | `<id>:mcp` scope | v0.1 (#22) |
 | Catalogue | `GET /v1/connectors`: connector types, auth kind, connect-form JSON Schema, scopes and surfaces | None | Built |
 
@@ -59,7 +60,6 @@ Each gap is listed with what it would take. Most are one new strategy in `packag
 | Bring-your-own OAuth app per workspace | Teams with their own Google Cloud project | Listed under Later in the scope (#26) |
 | Inbound webhooks and push from providers | Gmail Pub/Sub, Calendar and Drive watch channels, Todoist webhooks | A `webhooks` surface: a public route with per-connector signature checks that enqueues a sync. Listed under Later. (#25) |
 | Outbound events to apps | "Tell my agent when a new email syncs" | Webhook subscriptions or SSE over changes to `records`. Not planned yet. (#27) |
-| Mindspace Hub as one MCP server | One MCP endpoint whose tools are every connection's typed actions | Generate MCP tools from the action zod schemas. The current plan only passes through to upstream MCP servers. (#23) |
 | Local (stdio) MCP servers | Desktop MCP servers started with `npx` | A sandboxed container per connection. Only remote streamable-HTTP MCP is supported. |
 | Protocols other than HTTP | IMAP and SMTP for generic email, SFTP, databases, gRPC, upstream WebSockets | `ctx` only offers `fetch`. Each protocol would be a new `ctx` capability. |
 | Resources on the person's own devices | Apple Notes, iMessage, local files, a home server behind NAT | A relay agent on the device, for example over Tailscale. Out of scope for a hosted service. |

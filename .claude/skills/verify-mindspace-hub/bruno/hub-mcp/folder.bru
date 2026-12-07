@@ -1,0 +1,12 @@
+meta {
+  name: hub-mcp
+}
+
+docs {
+  The hub as one MCP server (#23): POST /mcp, JSON-RPC over streamable HTTP, stateless.
+  1 seeds a signed-in person (no sign-up budget spent); 2-3 connect Google through the
+  fake upstream's OAuth round trip and seed a Karakeep connection; 4 makes `token`
+  (gmail:read, calendar:delete) and `kkToken` (gmail:read, karakeep:read, allowlisted
+  to the Karakeep connection only). Tool calls run the gateway route with the caller's
+  token, so the fake's GET /calls and the audit_log show what reached the upstream.
+}

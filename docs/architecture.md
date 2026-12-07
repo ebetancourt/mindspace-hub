@@ -73,6 +73,7 @@ Each surface a connector declares becomes routes:
 | Streams | Worker jobs, one scheduler per connection and stream, into `records` | Built (#14); see Sync below |
 | Raw proxy | `/v1/{connectorId}/{connectionId}/proxy/*`, allowlisted, `<id>:proxy` scope | Built: GET only, `mountProxy` in `gateway.ts` |
 | MCP proxy | `/mcp/{connectionId}`, streamable HTTP passthrough, `<id>:mcp` scope | v0.1 |
+| Hub MCP server | `POST /mcp`: every action as a tool `<connectorId>.<action>` | Built (#23): `apps/server/src/routes/mcp.ts` |
 
 A request through the gateway goes through these steps:
 1. Read the workspace from the token (`msh_<workspace>_<secret>`), then find the token's SHA-256 under `withTenant` (ADR 0006). Failed lookups are limited per IP.
@@ -92,6 +93,8 @@ In practice the checks run in this order: bearer token and scope, input validati
 The raw proxy reuses the bearer, connection, status and ctx steps, but has no input schema, idempotency or retry. It allows only `GET` to paths that match the connector's `proxy.allow` (`*` is one segment), and checks the path exactly as it will be sent: no `#`, dot segments, encoded dots or slashes, or backslashes. It forwards a short allowlist of request headers, so the client's `Authorization` and `Cookie` never go upstream, streams the body back with a short allowlist of response headers (never `Set-Cookie`) plus `nosniff`, a sandbox CSP and `no-store`, and passes the upstream's status through, except a 401, which becomes 403. Proxied writes wait for idempotency over a streamed response.
 
 The MCP proxy forwards bytes and the `Mcp-Session-Id` header without parsing MCP, swapping the client's Mindspace token for the upstream credential. Filtering which tools a client may use needs parsing and comes later. A connector whose MCP URL the user types in must go through the same SSRF guard as every `ctx.fetch` (`services/ssrf.ts`): resolve the host, refuse private and link-local addresses, and connect to the checked IP.
+
+The hub's own MCP server, `/mcp`, is one endpoint for all of a token's connections: stateless streamable HTTP with JSON responses (no SSE, no session id, no batches). `tools/list` holds an action when the token has its scope and may use at least one connection of its connector, and the tool's `connectionId` argument is an enum of exactly those connections. Its other arguments are `input` (the action's zod schema as JSON Schema), `idempotencyKey` for writes and `confirm` for confirm actions. A `tools/call` doesn't reimplement the gateway: it injects the action's own route (`app.inject`) with the caller's `Authorization`, the `connectionId` (a UUID, or it is refused) in the path, `idempotencyKey` as `Idempotency-Key` and `confirm: true` as `Confirm: true`. So scope, the allowlist, validation, confirmation, idempotency and the audit row are the REST action's, and a 4xx or 5xx comes back as an `isError` result holding the gateway's error envelope.
 
 ## Sync
 
@@ -120,7 +123,7 @@ Provider credentials are encrypted with AES-256-GCM under `SECRETS_KEY`. Each ro
 
 ## Production
 
-`deploy/compose.yaml` runs the images behind Caddy, the only public listener: it terminates TLS, serves the built web app and proxies `/v1` and `/health` to the API. The API sets its own security headers and limits a client (an IPv4 address or an IPv6 /64) to 600 requests a minute and 1 MiB bodies, taking the client's address from `X-Forwarded-For` only from proxies listed in `TRUST_PROXY`. Outside development and test it refuses the development-only settings (the SSRF allowlist, the test-site connector, provider URL overrides). See [deploy.md](deploy.md) and [threat-model.md](threat-model.md).
+`deploy/compose.yaml` runs the images behind Caddy, the only public listener: it terminates TLS, serves the built web app and proxies `/v1`, `/mcp` and `/health` to the API. The API sets its own security headers and limits a client (an IPv4 address or an IPv6 /64) to 600 requests a minute and 1 MiB bodies, taking the client's address from `X-Forwarded-For` only from proxies listed in `TRUST_PROXY`. Outside development and test it refuses the development-only settings (the SSRF allowlist, the test-site connector, provider URL overrides). See [deploy.md](deploy.md) and [threat-model.md](threat-model.md).
 
 ## Local development
 

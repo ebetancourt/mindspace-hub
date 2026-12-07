@@ -16,6 +16,7 @@ import { connectionRoutes } from './routes/connections.ts'
 import { connectorRoutes } from './routes/connectors.ts'
 import { gatewayRoutes } from './routes/gateway.ts'
 import { healthRoutes } from './routes/health.ts'
+import { mcpRoutes } from './routes/mcp.ts'
 import { recordRoutes } from './routes/records.ts'
 import { syncRoutes } from './routes/sync.ts'
 import { tokenRoutes } from './routes/tokens.ts'
@@ -81,6 +82,7 @@ export async function buildApp(opts: FastifyServerOptions, deps: Deps) {
   await app.register(tokenRoutes, deps)
   await app.register(connectionRoutes, deps)
   await app.register(gatewayRoutes, deps)
+  await app.register(mcpRoutes, deps)
   await app.register(syncRoutes, deps)
   await app.register(recordRoutes, deps)
   return app

@@ -1,0 +1,29 @@
+meta {
+  name: tools/call with a connection outside the token's allowlist: not_found
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/mcp
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{kkToken}}
+  Accept: application/json, text/event-stream
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": { "name": "google.listMessages", "arguments": { "connectionId": "{{googleConn}}" } } }
+}
+
+tests {
+  test("an error result, not_found", function () {
+    expect(res.getStatus()).to.equal(200);
+    const r = res.getBody().result;
+    expect(r.isError).to.equal(true);
+    expect(JSON.parse(r.content[0].text)).to.eql({ error: "not_found" });
+  });
+}

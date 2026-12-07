@@ -1,0 +1,32 @@
+meta {
+  name: tools/call google.deleteEvent with confirm and a key: runs once, a retry replays
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/mcp
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Accept: application/json, text/event-stream
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": { "name": "google.deleteEvent", "arguments": { "connectionId": "{{googleConn}}", "input": { "id": "evmcp" }, "idempotencyKey": "bruno-mcp-2", "confirm": true } } }
+}
+
+tests {
+  test("deleted; the same call again returns the same result without reaching the upstream", async function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(JSON.parse(res.getBody().result.content[0].text)).to.eql({ id: "evmcp", deleted: true });
+    const axios = require("axios");
+    const again = await axios.post(`${bru.getEnvVar("baseUrl")}/mcp`, { jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "google.deleteEvent", arguments: { connectionId: bru.getVar("googleConn"), input: { id: "evmcp" }, idempotencyKey: "bruno-mcp-2", confirm: true } } }, { headers: { authorization: `Bearer ${bru.getVar("token")}` } });
+    expect(again.data.result).to.eql(res.getBody().result);
+    const calls = (await axios.get(`${bru.getEnvVar("upstream")}/calls`)).data;
+    expect(calls["DELETE /google/calendar/v3/calendars/primary/events/evmcp"]).to.equal(1);
+  });
+}

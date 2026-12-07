@@ -1,0 +1,37 @@
+meta {
+  name: initialize: the protocol version, tools capability and instructions
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/mcp
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Accept: application/json, text/event-stream
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "bruno", "version": "1" } } }
+}
+
+tests {
+  test("200 with the server's capabilities", function () {
+    expect(res.getStatus()).to.equal(200);
+    const r = res.getBody().result;
+    expect(r.protocolVersion).to.equal("2025-06-18");
+    expect(r.capabilities).to.eql({ tools: {} });
+    expect(r.serverInfo.name).to.equal("mindspace-hub");
+    expect(r.instructions).to.include("idempotencyKey");
+  });
+
+  test("a notification gets 202 and no body", async function () {
+    const r = await require("axios").post(`${bru.getEnvVar("baseUrl")}/mcp`, { jsonrpc: "2.0", method: "notifications/initialized" }, { headers: { authorization: `Bearer ${bru.getVar("token")}` } });
+    expect(r.status).to.equal(202);
+    expect(r.data).to.equal("");
+  });
+}

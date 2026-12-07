@@ -28,7 +28,7 @@
 	}
 
 	# The API sets its own CSP and Referrer-Policy (apps/server/src/app.ts).
-	@api path /v1 /v1/* /health
+	@api path /v1 /v1/* /mcp /health
 	handle @api {
 		# Caddy replaces the client's X-Forwarded-For with the address it sees; the API trusts it (TRUST_PROXY).
 		reverse_proxy server:3060

@@ -27,7 +27,7 @@ STRIDE over the parts of Mindspace Hub that face the internet or hold someone's 
 | D | Floods, large bodies, slow clients | 600 requests a minute per client in Redis, 1 MiB bodies, Caddy's header/body/idle timeouts | Each scrypt hash takes 128 MiB, so many concurrent sign-ins from many addresses can exhaust memory before the per-client limits bite: [#55](https://github.com/ebetancourt/mindspace-hub/issues/55). No defence against a large botnet beyond these limits. |
 | E | Act in another workspace | The session stores its active workspace, checked against `memberships` on every request; tenant data is read under RLS (`withTenant`) | — |
 
-## Gateway (actions and raw proxy)
+## Gateway (actions, raw proxy and the hub's MCP server)
 
 | | Threat | Mitigation | Left |
 | --- | --- | --- | --- |
@@ -38,6 +38,8 @@ STRIDE over the parts of Mindspace Hub that face the internet or hold someone's 
 | I | A token reads beyond its grant | Scope per action, optional connection allowlist per token, connection must be in the token's workspace (RLS) and of the route's connector; anything else is 404, so ids don't leak | — |
 | I | The raw proxy forwards the client's credentials or the upstream's cookies | Request and response header allowlists (never `Authorization`, `Cookie`, `Set-Cookie`), GET only, path allowlist checked exactly as sent | — |
 | I | Upstream data or errors leak into logs | Audit rows hold no payloads; errors carry the upstream status class, not its body; an API key sent in the query string is added only to the outgoing request, so errors name the connector's own URL and `ctx.fetch` returns a Response with a blank `url` | An upstream that echoes its request URL in a body (a `next` link, an error text) hands a query-string key to connector code, synced records and raw-proxy callers, and a connector that fetches that URL puts it in its error message (`last_error`); prefer a header or Basic where the provider offers one. The API's request log includes URLs, so the OAuth callback's one-time `code` is logged. It is exchanged before anyone could reuse it. |
+| E | An MCP tool call skips a gateway check | A `tools/call` on `/mcp` is the action's REST route, injected with the caller's own token: the same scope, allowlist, validation, `Confirm`, `Idempotency-Key` and audit row. `connectionId` must be a UUID, so it can't steer the injected path; tool names resolve only to the connector's own actions. | — |
+| S | A web page drives `/mcp` from a person's browser (DNS rebinding) | `/mcp` accepts only a bearer token, never the session cookie, and sends no CORS headers | `Origin` isn't checked: without an ambient credential there is nothing for a rebound page to use. |
 | D | One app exhausts an upstream quota or the hub | Per-client request budget; a read is retried once, a write never | No per-token budget yet (the `ponytail` note in `app.ts`). |
 | E | Turn the hub into an SSRF proxy | `ctx.fetch` and typed-in instance addresses resolve and check every address (private, loopback, link-local, CGNAT, NAT64, 6to4 refused) and connect to the checked IP; no redirects; dev-only allowlist refused in production | — |
 

@@ -1,0 +1,29 @@
+meta {
+  name: tools/call google.listMessages: the fake's messages, signed with the connection's token
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/mcp
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Accept: application/json, text/event-stream
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": { "name": "google.listMessages", "arguments": { "connectionId": "{{googleConn}}", "input": { "q": "is:unread" } } } }
+}
+
+tests {
+  test("200, a text result with the upstream's JSON", function () {
+    expect(res.getStatus()).to.equal(200);
+    const r = res.getBody().result;
+    expect(r.isError).to.equal(undefined);
+    expect(JSON.parse(r.content[0].text)).to.eql({ messages: [{ id: "m1", threadId: "t1" }], resultSizeEstimate: 1 });
+  });
+}

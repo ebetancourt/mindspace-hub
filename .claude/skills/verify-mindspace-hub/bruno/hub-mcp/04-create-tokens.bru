@@ -1,0 +1,33 @@
+meta {
+  name: Create a read-and-delete token, and one allowlisted to Karakeep
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/v1/tokens
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "name": "Bruno MCP", "scopes": ["gmail:read", "calendar:delete"] }
+}
+
+script:post-response {
+  bru.setVar('token', res.getBody().secret);
+}
+
+tests {
+  test("201, twice", async function () {
+    expect(res.getStatus()).to.equal(201);
+    const r = await require('axios').post(`${bru.getEnvVar('baseUrl')}/v1/tokens`, { name: 'Bruno MCP Karakeep', scopes: ['gmail:read', 'karakeep:read'], connectionIds: [bru.getVar('kkConn')] }, { headers: { cookie: `${bru.getEnvVar('csrfCookie')}=${bru.getVar('csrf')}; ${bru.getEnvVar('sessionCookie')}=${bru.getVar('session')}`, 'x-csrf-token': bru.getVar('csrf') } });
+    expect(r.status).to.equal(201);
+    bru.setVar('kkToken', r.data.secret);
+  });
+}
