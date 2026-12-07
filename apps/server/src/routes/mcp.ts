@@ -66,7 +66,7 @@ export async function mcpRoutes(app: App, deps: Deps) {
           const [connectorId, actionName] = splitName(params.name)
           const c = connectors.find((x) => x.id === connectorId)
           const a = c?.actions && Object.hasOwn(c.actions, actionName) ? c.actions[actionName] : undefined
-          if (!c || !a) return rpcError(id, -32602, `Unknown tool: ${String(params.name)}`)
+          if (!c || !a) return rpcError(id, -32602, `Unknown tool: ${typeof params.name === 'string' ? params.name : typeof params.name}`)
           return ok(await call(app, req.headers.authorization!, req.ip, c, a, params.arguments))
         }
         default:
@@ -119,7 +119,7 @@ async function toolsFor({ db }: Deps, t: Bearer) {
   })
 }
 
-const Args = z.object({
+const Args = z.strictObject({ // as advertised (additionalProperties: false): a field outside `input` is an error, not silently dropped
   connectionId: z.uuid(),
   input: z.record(z.string(), z.unknown()).optional(),
   idempotencyKey: z.string().optional(),

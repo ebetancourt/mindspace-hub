@@ -136,7 +136,9 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('mcp', { timeout: 30_000 }, () =
     expect(await callTool(narrow, 'google.listMessages', { connectionId: conn.personal })).toEqual({ isError: true, body: { error: 'not_found' } })
     // A connectionId can't steer the injected path: it must be a UUID.
     for (const connectionId of ['../../tokens', `${conn.work}/../x`]) expect((await callTool(narrow, 'google.listMessages', { connectionId })).body.error).toBe('invalid_request')
-    for (const name of ['google.nope', 'google.constructor', 'google.__proto__', 'nope', 42]) expect((await rpc(narrow, 'tools/call', { name, arguments: {} })).json().error.code).toBe(-32602)
+    // An argument outside `input` is refused, not dropped (the call would otherwise run unfiltered).
+    expect((await callTool(narrow, 'google.listMessages', { connectionId: conn.work, q: 'is:unread' })).body.error).toBe('invalid_request')
+    for (const name of ['google.nope', 'google.constructor', 'google.__proto__', 'nope', 42, { toString: 'x' }]) expect((await rpc(narrow, 'tools/call', { name, arguments: {} })).json().error.code).toBe(-32602)
   })
 
   test('a delete without confirm is refused before the upstream; without an idempotencyKey too; with both it runs once', async () => {

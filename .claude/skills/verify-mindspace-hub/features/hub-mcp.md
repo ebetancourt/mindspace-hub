@@ -12,7 +12,7 @@ Mindspace Hub as one MCP server (#23): `POST /mcp`, whose tools are every typed 
   - `inputSchema`: `connectionId` (an enum of exactly those connections; the description names each one's label and account), `input` (the action's zod schema as JSON Schema), `idempotencyKey` (required, writes only) and `confirm` (boolean, confirm actions only).
   - `annotations`: `readOnlyHint` for GET actions, `destructiveHint` for confirm actions, `idempotentHint` and `openWorldHint`.
 - **`tools/call`.** The action's own gateway route, run with `app.inject` and the caller's `Authorization`, so it can do nothing the token couldn't do over `/v1`:
-  - `connectionId` must be a UUID (else an `invalid_request` error result); outside the allowlist or workspace → `not_found`; missing scope → `insufficient_scope`.
+  - `connectionId` must be a UUID, and no argument outside `connectionId`, `input`, `idempotencyKey` and `confirm` is accepted (else an `invalid_request` error result); outside the allowlist or workspace → `not_found`; missing scope → `insufficient_scope`.
   - `idempotencyKey` → `Idempotency-Key` (missing → `idempotency_key_required`; a retry with it replays; another call with it → `idempotency_key_reused`).
   - `confirm: true` → `Confirm: true` (missing or false → `confirmation_required`, before the upstream).
   - A 2xx is a text result holding the action's JSON; any 4xx or 5xx is `isError: true` holding the gateway's error envelope (the messages for `confirmation_required` and `idempotency_key_required` name the arguments instead of the headers).
