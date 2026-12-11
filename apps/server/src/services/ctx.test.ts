@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { inspect } from 'node:util'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { createDb, schema, withTenant } from '@mindspace-hub/db'
 import { apiKey, type Connector, type Ctx, defineConnector, oauth2, z } from '@mindspace-hub/sdk'
 import { eq } from 'drizzle-orm'
@@ -30,6 +33,7 @@ const upstream: Server = createServer((req, res) => {
   }
   if (req.url === '/api/redirect') return void res.writeHead(302, { location: `${base}/api/elsewhere` }).end()
   if (req.url === '/api/elsewhere') redirectFollowed = true
+  if (req.url?.startsWith('/api/fail')) return void res.writeHead(500).end()
   res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ url: req.url, headers: req.headers }))
 })
 
@@ -101,6 +105,65 @@ describe('signed ctx (no database)', () => {
     const ctx = buildCtxFromToken(keyConnector(), { key: 'abc\ndef-secret' })
     await expect(ctx.fetch('/x')).rejects.toThrow(expect.objectContaining({ message: expect.not.stringContaining('def-secret') }))
     await expect(ctx.fetch('/x')).rejects.toThrow('not a valid header value')
+  })
+})
+
+describe('API key shapes (no database)', () => {
+  const shaped = (auth: Partial<Parameters<typeof apiKey>[0]>): Connector => ({
+    ...keyConnector(),
+    auth: apiKey({ fields: z.object({ email: z.string(), token: z.string() }), ...auth }),
+  })
+  const secret = { email: 'ada@example.com', token: 'tok+en/secret' }
+  type Echo = { url: string; headers: Record<string, string> }
+
+  test('a header map sets each header', async () => {
+    const ctx = buildCtxFromToken(shaped({ headers: { 'X-Api-Key': '{token}', 'X-Api-User': '{email}' } }), secret)
+    const got = await ctx.json<Echo>('/x', { headers: { 'x-api-key': 'spoofed' } })
+    expect([got.headers['x-api-key'], got.headers['x-api-user']]).toEqual(['tok+en/secret', 'ada@example.com'])
+  })
+
+  test('HTTP Basic sends base64(user:pass), and refuses a user name with a colon', async () => {
+    const ctx = buildCtxFromToken(shaped({ basic: { user: '{email}/token', pass: '{token}' } }), secret)
+    const got = await ctx.json<Echo>('/x')
+    expect(got.headers.authorization).toBe(`Basic ${Buffer.from('ada@example.com/token:tok+en/secret').toString('base64')}`)
+    const colon = buildCtxFromToken(shaped({ basic: { user: '{email}', pass: '{token}' } }), { ...secret, email: 'a:b-secret' })
+    await expect(colon.fetch('/x')).rejects.toThrow(expect.objectContaining({ message: expect.not.stringContaining('b-secret') }))
+  })
+
+  test('query parameters are added, replace a same-named one, and leave the rest byte for byte', async () => {
+    const ctx = buildCtxFromToken(shaped({ query: { key: '{email}', token: '{token}' } }), secret)
+    const got = await ctx.json<Echo>('/x?a=1%20b&key=spoofed&c=~(x)&Token=kept')
+    expect(got.url).toBe('/api/x?a=1%20b&c=~(x)&Token=kept&key=ada%40example.com&token=tok%2Ben%2Fsecret')
+    expect((await ctx.json<Echo>('/x')).url).toBe('/api/x?key=ada%40example.com&token=tok%2Ben%2Fsecret')
+  })
+
+  test("a query key's Response copy keeps its body across a garbage collection", async () => {
+    setFlagsFromString('--expose-gc')
+    const gc = runInNewContext('gc') as () => void
+    const ctx = buildCtxFromToken(shaped({ query: { token: '{token}' } }), secret)
+    const res = await ctx.fetch('/x')
+    for (let i = 0; i < 3; i++) {
+      gc()
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    expect((await res.json()) as Echo).toHaveProperty('url')
+  })
+
+  test('the hub never hands a query-string key to connector code, errors or logs', async () => {
+    const ctx = buildCtxFromToken(shaped({ query: { token: '{token}' } }), secret)
+    const res = await ctx.fetch('/x?page=2')
+    expect(res.status).toBe(200)
+    expect(res.url).not.toContain('secret')
+    expect(JSON.stringify(await res.json())).toContain('tok%2Ben%2Fsecret') // the upstream got it
+    const closed = createServer()
+    await new Promise<void>((r) => closed.listen(0, '127.0.0.1', r))
+    const port = (closed.address() as AddressInfo).port
+    await new Promise((r) => closed.close(r))
+    for (const failure of [() => ctx.json('/fail'), () => ctx.fetch(`${base}/api/x`.replace('//', '//u:p@')), () => ctx.fetch(`http://127.0.0.1:${port}/closed`), () => ctx.fetch('/redirect')]) {
+      const seen = inspect(await failure().then(() => 'resolved', (e: unknown) => e), { depth: 10 }) // what a logger would print, cause and all
+      expect(seen).not.toBe('resolved')
+      expect(seen).not.toMatch(/secret|tok%2Ben/)
+    }
   })
 })
 

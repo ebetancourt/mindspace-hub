@@ -19,7 +19,7 @@ This is the web app's home page, behind sign-in ([sign-in.md](sign-in.md)). It s
 - **Page header:**
   - an `h1` reading "Connections"
   - the description "Accounts Mindspace Hub syncs for you. Connect as many accounts of each type as you need."
-  - one **Connect {name}** button per catalogue entry from `GET /v1/connectors`, in registry order: Google, Todoist, Karakeep, and Test site on the verify instance (`MINDSPACE_TEST_SITE=1`)
+  - one **Connect {name}** button per catalogue entry from `GET /v1/connectors`, in registry order: Google, Todoist, Karakeep, and Test site and Test API key on the verify instance (`MINDSPACE_TEST_SITE=1`)
 - **Loading:** "Loading connections…" (`role="status"`) until both `GET /v1/connectors` and `GET /v1/connections` answer.
 - **Load error:** if either fails (after react-query's 3 retries, about 7 seconds), a `role="alert"` banner "Connections could not be loaded. Reload the page to try again." and no empty state.
 - **Empty state:** "No connections yet" (`[data-slot=empty-title]`) and "Connect an account to start syncing it."

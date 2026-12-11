@@ -176,32 +176,50 @@ async function refresh(connector: Connector, current: OAuthSecret): Promise<Refr
 
 function signedCtx(connector: Connector, secret: unknown, conn: ConnectionRef): Ctx {
   const auth = connector.auth
-  const sign = (headers: Headers) => {
-    if (auth.kind === 'oauth2') headers.set('authorization', `Bearer ${(secret as OAuthSecret).accessToken}`)
-    else if (auth.kind === 'api_key') {
-      const fields = secret as ApiKeySecret
-      const value = auth.format.replace(/\{(\w+)\}/g, (_, f: string) => {
-        if (typeof fields[f] !== 'string') throw new Error(`${connector.id}: credential has no "${f}" field`)
-        return fields[f]
-      })
+  // An API key's template, filled from the connect form's fields. Errors name the field, never its value.
+  const fill = (template: string) =>
+    template.replace(/\{(\w+)\}/g, (_, f: string) => {
+      const v = (secret as ApiKeySecret)[f]
+      if (typeof v !== 'string') throw new Error(`${connector.id}: credential has no "${f}" field`)
+      return v
+    })
+  const sign = (headers: Headers, target: URL) => {
+    if (auth.kind === 'oauth2') return headers.set('authorization', `Bearer ${(secret as OAuthSecret).accessToken}`)
+    if (auth.kind !== 'api_key') throw new Error(`${connector.id}: session credentials need buildCtx`)
+    const set: [string, string][] = Object.entries(auth.headers ?? {}).map(([name, t]) => [name, fill(t)])
+    if (auth.header && auth.format !== undefined) set.push([auth.header, fill(auth.format)])
+    if (auth.basic) {
+      const user = fill(auth.basic.user)
+      if (user.includes(':')) throw new Error(`${connector.id}: the Basic user name may not contain ":"`)
+      set.push(['authorization', `Basic ${Buffer.from(`${user}:${fill(auth.basic.pass)}`).toString('base64')}`])
+    }
+    for (const [name, value] of set) {
       try {
-        headers.set(auth.header, value)
+        headers.set(name, value)
       } catch {
         throw new Error(`${connector.id}: credential is not a valid header value`) // the TypeError would quote the key
       }
-    } else throw new Error(`${connector.id}: session credentials need buildCtx`)
+    }
+    if (auth.query) withQuery(target, Object.entries(auth.query).map(([name, t]) => [name, fill(t)]))
   }
 
   const fetchSigned = async (url: string, init?: RequestInit) => {
     const headers = new Headers(init?.headers)
-    sign(headers)
     // ponytail: a redirect fails rather than carry the credential to another origin (undici keeps
     // custom headers like an API key across origins). Follow same-origin hops by hand when a connector needs it.
     const target = resolve(connector, url, conn.baseUrl)
+    sign(headers, target)
     checkUrl(target) // an IP literal; a hostname is checked by the dispatcher's DNS lookup
     // A slow upstream can't hold a request open for undici's 5-minute default.
     const signal = init?.signal ?? AbortSignal.timeout(30_000)
-    return fetch(target, { ...init, headers, signal, redirect: 'error', dispatcher: guardedDispatcher } as RequestInit)
+    const res = await fetch(target, { ...init, headers, signal, redirect: 'error', dispatcher: guardedDispatcher } as RequestInit)
+    if (!(auth.kind === 'api_key' && auth.query)) return res
+    // A query-string key would show in res.url: hand connector code a copy without one. The pipe locks the original
+    // body, which undici would otherwise cancel when the original Response is garbage collected.
+    // new Response() takes only 200-599 (an upstream may send 999): such a status is an upstream failure.
+    if (res.status < 200 || res.status > 599) throw new UpstreamError(res.status, `${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`)
+    // No statusText: a non-ASCII reason phrase (allowed on the wire) is not a valid ByteString for new Response().
+    return new Response(res.body?.pipeThrough(new TransformStream()) ?? null, { status: res.status, headers: res.headers })
   }
 
   return {
@@ -229,6 +247,13 @@ const jsonVia =
     }
   }
 
+/** Puts `params` in the URL's query, replacing any of the same name and leaving the rest exactly as they were. */
+function withQuery(target: URL, params: [string, string][]) {
+  const names = new Set(params.map(([n]) => n))
+  const kept = target.search.slice(1).split('&').filter((p) => p && !names.has([...new URLSearchParams(p).keys()][0] ?? ''))
+  target.search = [...kept, ...params.map(([n, v]) => `${encodeURIComponent(n)}=${encodeURIComponent(v)}`)].join('&')
+}
+
 /** Relative URLs append to baseUrl (keeping its path). Credentials only travel over https, or plain http to loopback. */
 function resolve(connector: Connector, url: string, connectionBaseUrl?: string): URL {
   const baseUrl = connectionBaseUrl ?? connector.baseUrl
@@ -240,6 +265,8 @@ function resolve(connector: Connector, url: string, connectionBaseUrl?: string):
 }
 
 export function credentialSafe(connector: Connector, target: URL): URL {
+  // fetch refuses a URL with user:pass@ and quotes it, signed query and all, in its error.
+  if (target.username || target.password) throw new Error(`${connector.id}: refusing a URL with a user name or password in it`)
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)
   if (target.protocol !== 'https:' && !(target.protocol === 'http:' && loopback)) {
     throw new Error(`${connector.id}: refusing to send credentials to ${target.protocol}//${target.host}`)

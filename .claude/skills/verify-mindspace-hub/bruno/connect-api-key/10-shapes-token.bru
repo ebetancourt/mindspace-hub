@@ -1,0 +1,30 @@
+meta {
+  name: Key shapes: a token for the action and the raw proxy
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/v1/tokens
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "name": "Bruno key shapes", "scopes": ["test-key:read", "test-key:proxy"] }
+}
+
+script:post-response {
+  bru.setVar('keyShapesToken', res.getBody().secret);
+}
+
+tests {
+  test("201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+}

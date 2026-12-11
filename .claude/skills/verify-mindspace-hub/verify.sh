@@ -90,7 +90,7 @@ EOF
   # Dev-only SSRF allowlist: ctx.fetch and instance addresses may reach the loopback fake upstream.
   # Production leaves it unset, and every private address is refused (apps/server/src/services/ssrf.ts).
   echo "MINDSPACE_SSRF_ALLOW=127.0.0.0/8,::1/128" >>"$STATE/env"
-  # The "Test site" session connector, whose address the drives point at fake-cookie-site.ts.
+  # The dev-only test connectors: "Test site" (a session, at fake-cookie-site.ts) and "Test API key" (#24, at the fake upstream's /echo).
   echo "MINDSPACE_TEST_SITE=1" >>"$STATE/env"
   compose up -d --wait   # postgres, redis and the browser service (built on first use)
   (set -a; . "$STATE/env"; cd "$ROOT" && pnpm db:migrate) >"$run/migrate.log" 2>&1

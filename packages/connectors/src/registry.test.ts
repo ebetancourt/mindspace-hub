@@ -1,10 +1,11 @@
 import { action, apiKey, defineConnector, session, validateConnector, z } from '@mindspace-hub/sdk'
 import { expect, test } from 'vitest'
 import template from './_template/index.ts'
+import testKey from './test-key/index.ts'
 import testSite from './test-site/index.ts'
 import { connectors } from './registry.ts'
 
-test.each([...connectors, template, testSite].map((c) => [c.id, c] as const))('%s satisfies the connector contract', (_, c) => {
+test.each([...connectors, template, testSite, testKey].map((c) => [c.id, c] as const))('%s satisfies the connector contract', (_, c) => {
   expect(validateConnector(c)).toEqual([])
 })
 
@@ -108,4 +109,25 @@ test('proxy.allow takes GET patterns of URL-safe segments only', () => {
     'example: proxy.allow "GET /a/**" must match /^GET (\\/([\\w~-][\\w.~-]*|\\*))+$/',
     'example: proxy.allow "GET /a?x=1" must match /^GET (\\/([\\w~-][\\w.~-]*|\\*))+$/',
   ])
+})
+
+test('api_key validation: where the key goes, and which fields it uses', () => {
+  const fields = z.object({ email: z.string(), token: z.string() })
+  const at = (auth: Parameters<typeof apiKey>[0]) => validateConnector({ ...template, auth: apiKey(auth) })
+  // Trello (two query parameters), Twilio and Jira (Basic), a header map: all fine.
+  expect(at({ fields, query: { key: '{email}', token: '{token}' } })).toEqual([])
+  expect(at({ fields, basic: { user: '{email}/token', pass: '{token}' } })).toEqual([])
+  expect(at({ fields, headers: { 'X-Api-Key': '{token}', 'X-Api-User': '{email}' }, query: { v: '2' } })).toEqual([])
+  expect(at({ fields })).toEqual(['example: api_key auth needs header, headers, query or basic'])
+  expect(at({ fields, header: 'X-Key', query: { k: '{token}' } })).toEqual(['example: api_key header and format go together'])
+  expect(at({ fields, headers: { 'Bad Name': '{token}' } })).toEqual(['example: api_key header "bad name" is not a valid header name'])
+  expect(at({ fields, header: 'X-Key', format: '{token}', headers: { 'x-key': '{email}' } })).toEqual(['example: api_key sets a header twice'])
+  expect(at({ fields, headers: { Authorization: 'x {token}' }, basic: { user: '{email}', pass: '{token}' } })).toEqual([
+    'example: api_key basic sets Authorization: drop the Authorization header',
+  ])
+  expect(at({ fields, basic: { user: 'a:{email}', pass: '{token}' } })).toEqual(['example: api_key basic user may not contain ":"'])
+  expect(at({ fields, query: { '': '{token}' } })).toEqual(['example: api_key query parameter names may not be empty'])
+  expect(at({ fields, query: {} })).toEqual(['example: api_key auth sends no {field}: no key would reach the upstream'])
+  expect(at({ fields, headers: { 'X-Version': '2' } })).toEqual(['example: api_key auth sends no {field}: no key would reach the upstream'])
+  expect(at({ fields, query: { key: '{secret}' } })).toEqual(['example: api_key template "{secret}" uses undeclared field "secret"'])
 })

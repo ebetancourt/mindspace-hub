@@ -47,7 +47,7 @@ shot("sync-empty")
 
 # Connecting schedules every stream, and the first run starts straight away.
 open_app("/")
-until("document.querySelectorAll('main button').length", 4, 15)  # Connect Google, Todoist, Karakeep and Test site
+until("document.querySelectorAll('main button').length", 5, 15)  # Connect Google, Todoist, Karakeep, Test site and Test API key
 consent("Connect Todoist", "ada@todoist.example")
 todoist = conn("ada@todoist.example")
 assert {f"{todoist}:projects", f"{todoist}:tasks"} <= set(schedulers()), schedulers()

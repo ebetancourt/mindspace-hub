@@ -1,0 +1,29 @@
+meta {
+  name: Key shapes: audit rows, and the token nowhere in the database but its ciphertext
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/v1/connections
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{session}}
+}
+
+tests {
+  test("200, and the connection's view carries no field values", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(JSON.stringify(res.getBody())).to.not.include('tk-bruno');
+  });
+  test("one audit row per call, and no row of any table but credentials holds the token", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    expect(sql(`select string_agg(action || ' ' || status, ',' order by created_at) from audit_log where connection_id = '${bru.getVar('keyShapesConn')}'`)).to.equal(
+      'test-key.received 200,test-key.proxy 200,test-key.received 502');
+    // Every row of every public table, as text (credentials hold it only encrypted, as checked in 09).
+    expect(sql(`select count(*) from (select row_to_json(t)::text r from audit_log t union all select row_to_json(t)::text from connections t union all select row_to_json(t)::text from credentials t union all select row_to_json(t)::text from api_tokens t) x where r like '%tk-bruno%'`)).to.equal('0');
+  });
+}

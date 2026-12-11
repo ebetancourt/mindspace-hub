@@ -4,8 +4,8 @@ A connector with `proxy` also gets `/v1/{connectorId}/{connectionId}/proxy/<upst
 
 ## Sub-features
 
-- **The allowlist.** A connector's `proxy.allow` lists patterns such as `GET /drive/v3/files/*`, where `*` matches one path segment. `validateConnector` accepts only `GET` and URL-safe segments that don't start with a dot. The query string passes through unchecked.
-  - **Today only Google has a proxy:** `GET /gmail/v1/users/me/messages/*`, `GET /gmail/v1/users/me/messages/*/attachments/*` and `GET /drive/v3/files/*`. These are a whole message (`?format=raw` too), an attachment, and a file's metadata or content (`?alt=media`, binary included).
+- **The allowlist.** A connector's `proxy.allow` lists patterns such as `GET /drive/v3/files/*`, where `*` matches one path segment. `validateConnector` accepts only `GET` and URL-safe segments that don't start with a dot. The query string passes through unchecked, except that a connector with an API key in the query (#24) replaces the client's parameter of that name with the connection's own.
+  - **Google has a proxy** (and, on the verify instance only, the dev Test API key connector: `GET /received`, driven in `bruno/connect-api-key/12-shapes-proxy.bru`, see [connect-api-key.md](connect-api-key.md)): `GET /gmail/v1/users/me/messages/*`, `GET /gmail/v1/users/me/messages/*/attachments/*` and `GET /drive/v3/files/*`. These are a whole message (`?format=raw` too), an attachment, and a file's metadata or content (`?alt=media`, binary included).
   - **403 `proxy_path_not_allowed`** without calling the upstream for any of these:
     - another path, or another method (the proxy is read-only)
     - a raw URL that doesn't start with the route's literal `/v1/<id>/<connectionId>/proxy/` (an encoded `%70roxy`, say)

@@ -1,0 +1,38 @@
+meta {
+  name: Key shapes: connect with a key sent as a query parameter, a header and Basic
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/v1/connections
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "connectorId": "test-key", "instance": "{{upstream}}/echo", "fields": { "user": "bruno", "token": "tk-bruno+/=secret" } }
+}
+
+docs {
+  The "Test API key" connector (#24, registered with MINDSPACE_TEST_SITE=1) puts the token in ?key=,
+  the user in X-Api-User, and both in HTTP Basic. The fake's /echo accepts it only if all three arrive.
+}
+
+tests {
+  test("201: identify() reached the upstream signed all three ways", function () {
+    expect(res.getStatus()).to.equal(201);
+    const c = res.getBody().connection;
+    expect(c).to.include({ connectorId: 'test-key', displayName: 'bruno', status: 'active' });
+    bru.setVar('keyShapesConn', c.id);
+  });
+  test("stored encrypted: the token is not in the ciphertext", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    expect(sql(`select count(*), bool_and(position(convert_to('tk-bruno', 'UTF8') in decode(cr.ciphertext, 'base64')) = 0) from credentials cr where cr.connection_id = '${bru.getVar('keyShapesConn')}'`)).to.equal('1|t');
+  });
+}

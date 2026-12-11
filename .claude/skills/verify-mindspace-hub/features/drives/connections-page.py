@@ -1,12 +1,12 @@
 # Connections page (features/connections-page.md). Run: verify.sh drive connections-page
 email = sign_in()   # every drive starts signed in
-until("document.querySelectorAll('main button').length", 4, 15)  # Connect Google, Todoist, Karakeep and Test site
+until("document.querySelectorAll('main button').length", 5, 15)  # Connect Google, Todoist, Karakeep, Test site and Test API key
 assert js("document.querySelector('h1').textContent") == "Connections"
 assert js("document.querySelector('nav[aria-label=Main] span.truncate:last-of-type').textContent") == email
 assert js("document.querySelector('header p').textContent") == "Accounts Mindspace Hub syncs for you. Connect as many accounts of each type as you need."
 assert js("[...document.querySelectorAll('nav[aria-label=Main] a')].map(a => [a.textContent, a.getAttribute('href')])") == [["Connections", "/"], ["Sync activity", "/activity"], ["API tokens", "/tokens"], ["Account", "/account"]]
 assert js("document.querySelector('nav[aria-label=Main] a[aria-current=page]').textContent") == "Connections"
-assert js("[...document.querySelectorAll('main button')].map(b => b.textContent)") == ["Connect Google", "Connect Todoist", "Connect Karakeep", "Connect Test site"]
+assert js("[...document.querySelectorAll('main button')].map(b => b.textContent)") == ["Connect Google", "Connect Todoist", "Connect Karakeep", "Connect Test site", "Connect Test API key"]
 until("document.querySelector('[data-slot=empty-title]')?.textContent", "No connections yet", 15)
 assert js("document.querySelectorAll('[data-slot=card], [role=status], [role=alert]').length") == 0
 for scheme in ("light", "dark"):

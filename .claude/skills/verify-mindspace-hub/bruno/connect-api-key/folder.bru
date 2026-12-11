@@ -10,4 +10,8 @@ docs {
   ignored, so kk-x.2 is a second key for the same account. Run in order.
   07 and 08: a private instance address is refused even here (only loopback
   is allowlisted), and a public one passes the guard and reaches Karakeep.
+  09-14 (#24): the "Test API key" connector puts one token in a query parameter, a
+  header and HTTP Basic at once, against the fake's /echo, which echoes what it got:
+  the action, the raw proxy (a client's own key= is replaced), an upstream 500, and
+  the audit rows. The token is checked absent from every table but its ciphertext.
 }
