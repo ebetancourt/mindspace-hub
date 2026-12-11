@@ -49,6 +49,10 @@ Done waves used offsets 10, 20 and 30 (Wave 1), 40, 50, 60 and 70 (Wave 2), 80, 
 
 #19 First session connector (L9, offset 70) lands here once the owner picks a site.
 
+### v2: the Mindspace suite (proposed)
+
+Waves 6–10 and the move off the JARVIS Connector Hub are proposed in [ADR 0007](adr/0007-mindspace-suite.md). Issues get filed once the owner accepts it.
+
 ### Later (pulled when needed)
 
 - #25 Inbound webhooks
