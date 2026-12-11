@@ -1,0 +1,30 @@
+meta {
+  name: "Without the session header: the upstream's 400 passes through"
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/mcp/{{mcpConn}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Accept: application/json, text/event-stream
+  MCP-Protocol-Version: 2025-06-18
+  Cookie: {{sessionCookie}}={{session}}
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 4, "method": "tools/list" }
+}
+
+tests {
+  test("400 with the upstream's JSON-RPC error", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody().error.message).to.match(/Mcp-Session-Id/);
+  });
+}

@@ -18,7 +18,7 @@ Mindspace Hub as one MCP server (#23): `POST /mcp`, whose tools are every typed 
   - A 2xx is a text result holding the action's JSON; any 4xx or 5xx is `isError: true` holding the gateway's error envelope (the messages for `confirmation_required` and `idempotency_key_required` name the arguments instead of the headers).
   - An unknown tool name → JSON-RPC `-32602`.
   - Every call that reached its connection writes the gateway's `audit_log` row (`google.listMessages`, …).
-- **Production.** Caddy proxies exactly `/mcp` to the API; `/mcp/x` gets the web app until the MCP proxy (#22, planned) claims `/mcp/{connectionId}`.
+- **Production.** Caddy proxies `/mcp` (this server) and `/mcp/*` (the MCP proxy, [mcp-proxy.md](mcp-proxy.md)) to the API.
 
 ## How to get to it (user POV)
 

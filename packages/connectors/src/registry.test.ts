@@ -95,9 +95,23 @@ test('instance validation: https samples, a clean path, no static baseUrl, API k
     'salon: session loginUrl must be https and on one of its domains',
   ])
   const oauthInstance = { ...ok, auth: { kind: 'oauth2' as const, authorizeUrl: 'https://a.example', tokenUrl: 'https://a.example', scopes: [] } }
-  expect(validateConnector(oauthInstance)).toEqual(['example: instance is supported for api_key and session auth only so far, not oauth2'])
+  expect(validateConnector(oauthInstance)).toEqual(["example: instance is supported for api_key, session and oauth2({ discover: 'mcp' }) auth only so far"])
   const clash = { ...ok, auth: apiKey({ fields: z.object({ instance: z.string() }), header: 'X', format: '{instance}' }) }
   expect(validateConnector(clash)).toEqual(['example: a field named "instance" would clash with the instance address'])
+})
+
+test('mcp: an https url, or the instance address; discovery needs mcp', () => {
+  const scopes = { ...template.scopes, 'example:mcp': 'm' }
+  const discover = { kind: 'oauth2' as const, discover: 'mcp' as const }
+  expect(validateConnector({ ...template, scopes, auth: discover, mcp: { url: 'https://mcp.example/mcp' } })).toEqual([])
+  expect(validateConnector({ ...template, scopes, auth: discover, baseUrl: undefined, instance: { label: 'Address', example: 'https://mcp.example' }, mcp: {} })).toEqual([])
+  expect(validateConnector({ ...template, scopes, mcp: { url: 'http://mcp.example/mcp' } })).toEqual(['example: mcp.url must be an https URL'])
+  expect(validateConnector({ ...template, scopes, mcp: {} })).toEqual(['example: mcp.url must be an https URL'])
+  expect(validateConnector({ ...template, scopes, baseUrl: undefined, instance: { label: 'Address', example: 'https://mcp.example' }, mcp: { url: 'https://mcp.example' } })).toEqual([
+    'example: mcp.url comes from the instance address: drop it',
+  ])
+  expect(validateConnector({ ...template, mcp: { url: 'https://mcp.example' } })).toEqual(['example: mcp needs the "example:mcp" scope'])
+  expect(validateConnector({ ...template, auth: discover })).toEqual(["example: oauth2({ discover: 'mcp' }) needs mcp: discovery starts at its URL"])
 })
 
 test('proxy.allow takes GET patterns of URL-safe segments only', () => {

@@ -16,7 +16,7 @@ const { apiTokens, connections } = schema
 export type Bearer = { id: string; workspaceId: string; scopes: string[]; connectionIds: string[] | null }
 
 /** The route's connection, as the gateway needs it. */
-export type GatewayConnection = Pick<typeof connections.$inferSelect, 'id' | 'status' | 'settings' | 'lastError'>
+export type GatewayConnection = Pick<typeof connections.$inferSelect, 'id' | 'connectorId' | 'status' | 'settings' | 'lastError'>
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -63,17 +63,17 @@ export function bearer({ db, redis }: Pick<Deps, 'db' | 'redis'>) {
       if (scope && !t.scopes.includes(scope)) return reply.code(403).send({ error: 'insufficient_scope' })
       req.bearer = { ...t, workspaceId }
     },
-    /** The route's connection: in the token's allowlist, in its workspace (RLS), of this connector. Else 404. */
-    connection: (connectorId: string) => async (req: FastifyRequest, reply: FastifyReply) => {
+    /** The route's connection: in the token's allowlist, in its workspace (RLS), of this connector (any, without one). Else 404. */
+    connection: (connectorId?: string) => async (req: FastifyRequest, reply: FastifyReply) => {
       const { connectionId } = req.params as { connectionId: string }
       const t = req.bearer!
       const allowed = !t.connectionIds || t.connectionIds.includes(connectionId)
       const [found] = allowed
         ? await withTenant(db, t.workspaceId, (tx) =>
             tx
-              .select({ id: connections.id, status: connections.status, settings: connections.settings, lastError: connections.lastError })
+              .select({ id: connections.id, connectorId: connections.connectorId, status: connections.status, settings: connections.settings, lastError: connections.lastError })
               .from(connections)
-              .where(and(eq(connections.id, connectionId), eq(connections.connectorId, connectorId))),
+              .where(and(eq(connections.id, connectionId), connectorId ? eq(connections.connectorId, connectorId) : undefined)),
           )
         : []
       if (!found) return reply.code(404).send({ error: 'not_found' })

@@ -31,8 +31,18 @@
 //        after a dot is ignored, so kk-ada.2 is another key for ada) is valid (kk-noid answers 200 with no id); any other is 401.
 //   GET  /echo/me, /echo/received   the "Test API key" connector (#24): a key sent as a query parameter, a header and
 //        HTTP Basic at once; /echo/received echoes the query pairs and auth headers it got. The log shows paths only.
+//   A remote MCP server with OAuth (#22), at the instance address <upstream>/mcp (fakeMcpServer below):
+//   POST|GET|DELETE /mcp   streamable HTTP. No token: 401 with WWW-Authenticate pointing at its metadata.
+//        initialize starts a session (Mcp-Session-Id, bound to the account); later calls need it (400 without,
+//        404 for an unknown or another account's); tools/list answers JSON, tools/call (whoami, echo) one
+//        server-sent event (slow: a progress event, then the result a second later); a notification gets 202; GET is 405; DELETE ends the session.
+//   GET  /.well-known/oauth-protected-resource/mcp, /.well-known/oauth-authorization-server/mcp-as   discovery
+//   POST /mcp-as/register   dynamic client registration (public clients); GET /mcp-as/authorize   consent page
+//        (needs a registered client and redirect URI, S256 and resource=<upstream>/mcp); POST /mcp-as/token
+//        (PKCE and resource checked; tokens last an hour, with a refresh token); GET /mcp-as/stats   how many
+//        clients were registered and how many sessions are open; /mcp-as/forget clears every client (invalid_client next).
 import { createHash, randomBytes } from 'node:crypto'
-import { createServer } from 'node:http'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -88,7 +98,145 @@ function write(provider: string, method: string, path: string, raw: string): obj
   return undefined
 }
 
+const readBody = (req: IncomingMessage) =>
+  new Promise<string>((ok) => {
+    let b = ''
+    req.on('data', (c) => (b += c)).on('end', () => ok(b))
+  })
+
+const consentPage = (provider: string, action: string, q: URLSearchParams) => {
+  const hidden = [...q].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('')
+  return `<!doctype html><html lang="en"><title>Fake ${provider}</title>
+<main><h1>Sign in to fake ${provider}</h1><p>Scopes: <code id="scopes">${esc(q.get('scope') ?? '')}</code></p>
+<form method="post" action="${action}">${hidden}
+<label for="account">Account</label> <input id="account" name="account" value="ada@example.com">
+<button name="decision" value="allow">Allow</button> <button name="decision" value="deny">Deny</button></form></main></html>`
+}
+
+/** A remote MCP server with OAuth: MCP authorization (discovery, dynamic client registration, PKCE, resource
+ *  indicators) and a streamable-HTTP endpoint with sessions. See the header for its routes. */
+function fakeMcpServer() {
+  const clients = new Map<string, string[]>() // client_id -> redirect_uris
+  const codes = new Map<string, { account: string; challenge: string; redirect: string; client: string }>()
+  const tokens = new Map<string, string>() // access token -> account
+  const sessions = new Map<string, string>() // Mcp-Session-Id -> account
+  let registrations = 0
+  return (req: IncomingMessage, res: ServerResponse, url: URL, raw: string) => {
+    const origin = `http://${req.headers.host}`
+    const resource = `${origin}/mcp`
+    const json = (status: number, body: object, headers: Record<string, string> = {}) => res.writeHead(status, { 'content-type': 'application/json', ...headers }).end(JSON.stringify(body))
+    const form = new URLSearchParams(raw)
+    const p = url.pathname
+    if (p === '/.well-known/oauth-protected-resource/mcp') return json(200, { resource, authorization_servers: [`${origin}/mcp-as`], scopes_supported: ['tools'], bearer_methods_supported: ['header'] })
+    if (p === '/.well-known/oauth-authorization-server/mcp-as') {
+      return json(200, {
+        issuer: `${origin}/mcp-as`,
+        authorization_endpoint: `${origin}/mcp-as/authorize`,
+        token_endpoint: `${origin}/mcp-as/token`,
+        registration_endpoint: `${origin}/mcp-as/register`,
+        response_types_supported: ['code'],
+        grant_types_supported: ['authorization_code', 'refresh_token'],
+        code_challenge_methods_supported: ['S256'],
+        token_endpoint_auth_methods_supported: ['none'],
+      })
+    }
+    if (p === '/mcp-as/stats') return json(200, { registrations, clients: clients.size, sessions: sessions.size })
+    if (p === '/mcp-as/forget') return clients.clear(), json(200, { ok: true })
+    if (req.method === 'POST' && p === '/mcp-as/register') {
+      const b = (() => {
+        try {
+          return JSON.parse(raw) as { redirect_uris?: unknown; client_name?: string }
+        } catch {
+          return {}
+        }
+      })()
+      if (!Array.isArray(b.redirect_uris) || !b.redirect_uris.every((u) => typeof u === 'string')) return json(400, { error: 'invalid_redirect_uri' })
+      const id = `dcr-${randomBytes(6).toString('hex')}`
+      clients.set(id, b.redirect_uris)
+      registrations++
+      return json(201, { client_id: id, client_id_issued_at: Math.floor(Date.now() / 1000), client_name: b.client_name, redirect_uris: b.redirect_uris, token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] })
+    }
+    if (req.method === 'GET' && p === '/mcp-as/authorize') {
+      const q = url.searchParams
+      const ok = clients.get(q.get('client_id') ?? '')?.includes(q.get('redirect_uri') ?? '') && q.get('code_challenge_method') === 'S256' && q.get('code_challenge') && q.get('resource') === resource
+      if (!ok) return json(400, { error: 'invalid_request' })
+      return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(consentPage('MCP', '/mcp-as/consent', q))
+    }
+    if (req.method === 'POST' && p === '/mcp-as/consent') {
+      const to = new URL(form.get('redirect_uri') ?? '')
+      to.searchParams.set('state', form.get('state') ?? '')
+      if (form.get('decision') === 'deny') to.searchParams.set('error', 'access_denied')
+      else {
+        const code = randomBytes(16).toString('hex')
+        codes.set(code, { account: form.get('account') ?? '', challenge: form.get('code_challenge') ?? '', redirect: to.origin + to.pathname, client: form.get('client_id') ?? '' })
+        to.searchParams.set('code', code)
+      }
+      return res.writeHead(302, { location: to.toString() }).end()
+    }
+    if (req.method === 'POST' && p === '/mcp-as/token') {
+      if (!clients.has(form.get('client_id') ?? '')) return json(401, { error: 'invalid_client' })
+      if (form.get('resource') !== resource) return json(400, { error: 'invalid_target' })
+      const issue = (account: string) => {
+        const access = `mat-${randomBytes(8).toString('hex')}`
+        tokens.set(access, account)
+        return json(200, { access_token: access, token_type: 'Bearer', expires_in: 3600, refresh_token: `mrt-${account}`, scope: 'tools' })
+      }
+      if (form.get('grant_type') === 'refresh_token') {
+        const account = /^mrt-(.+)$/.exec(form.get('refresh_token') ?? '')?.[1]
+        return account ? issue(account) : json(400, { error: 'invalid_grant' })
+      }
+      const c = codes.get(form.get('code') ?? '')
+      codes.delete(form.get('code') ?? '')
+      const verified = c && createHash('sha256').update(form.get('code_verifier') ?? '').digest('base64url') === c.challenge
+      if (!c || !verified || c.redirect !== form.get('redirect_uri') || c.client !== form.get('client_id')) return json(400, { error: 'invalid_grant' })
+      return issue(c.account)
+    }
+    // The MCP endpoint (streamable HTTP).
+    const account = tokens.get(req.headers.authorization?.replace(/^Bearer /, '') ?? '')
+    if (!account) return json(401, { error: 'invalid_token' }, { 'www-authenticate': `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp", scope="tools"` })
+    const sid = req.headers['mcp-session-id']
+    const rpcError = (status: number, message: string) => json(status, { jsonrpc: '2.0', id: null, error: { code: -32000, message } })
+    if (req.method === 'GET') return json(405, { error: 'method_not_allowed' }, { allow: 'POST, DELETE' })
+    if (req.method === 'DELETE') return typeof sid === 'string' && sessions.delete(sid) ? res.writeHead(200).end() : rpcError(404, 'Session not found')
+    let msg: { id?: number | string; method?: string; params?: { name?: string; arguments?: { text?: string }; protocolVersion?: string } }
+    try {
+      msg = JSON.parse(raw)
+    } catch {
+      return json(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } })
+    }
+    if (msg.method === 'initialize') {
+      const session = randomBytes(8).toString('hex')
+      sessions.set(session, account)
+      const result = { protocolVersion: msg.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'fake-mcp', title: 'Fake MCP', version: '1.0.0' } }
+      return json(200, { jsonrpc: '2.0', id: msg.id, result }, { 'mcp-session-id': session })
+    }
+    if (typeof sid !== 'string') return rpcError(400, 'Bad Request: Mcp-Session-Id header is required')
+    if (sessions.get(sid) !== account) return rpcError(404, 'Session not found')
+    if (msg.id === undefined) return res.writeHead(202).end() // a notification
+    if (msg.method === 'tools/list') {
+      const tools = [
+        { name: 'whoami', description: 'The signed-in account', inputSchema: { type: 'object', properties: {} } },
+        { name: 'echo', description: 'Says the text back', inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } },
+        { name: 'slow', description: 'Reports progress, then answers a second later', inputSchema: { type: 'object', properties: {} } },
+      ]
+      return json(200, { jsonrpc: '2.0', id: msg.id, result: { tools } })
+    }
+    if (msg.method === 'tools/call') {
+      const text = msg.params?.name === 'whoami' ? account : (msg.params?.arguments?.text ?? '')
+      const event = (m: object) => `event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', ...m })}\n\n`
+      const result = event({ id: msg.id, result: { content: [{ type: 'text', text }] } })
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
+      if (msg.params?.name !== 'slow') return res.end(result)
+      // slow: a progress notification at once, the result a second later, as a long-running tool's.
+      res.write(event({ method: 'notifications/progress', params: { progress: 1, total: 2 } }))
+      return void setTimeout(() => res.end(result), 1000)
+    }
+    return json(200, { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: 'Method not found' } })
+  }
+}
+
 export function startFakeUpstream(port = 0, host = '127.0.0.1') {
+  const mcp = fakeMcpServer()
   const codes = new Map<string, { account: string; challenge: string | null; redirect: string; client: string }>()
   const tokens = new Map<string, string>() // access token -> account
   const calls = new Map<string, number>() // 'METHOD /provider/path' -> count, for GET /calls
@@ -129,21 +277,14 @@ export function startFakeUpstream(port = 0, host = '127.0.0.1') {
       if (req.method === 'GET' && path === '/received') return json(200, { query: [...url.searchParams], headers: { 'x-api-user': user, authorization: req.headers.authorization } })
       return json(404, { error: 'not_found' })
     }
+    if (provider === 'mcp' || provider === 'mcp-as' || provider === '.well-known') return mcp(req, res, url, await readBody(req))
     if (provider !== 'google' && provider !== 'todoist') return json(404, { error: 'not_found' })
 
     if (req.method === 'GET' && path === '/authorize') {
-      const hidden = [...url.searchParams].map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}">`).join('')
-      return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(`<!doctype html><html lang="en"><title>Fake ${provider}</title>
-<main><h1>Sign in to fake ${provider}</h1><p>Scopes: <code id="scopes">${esc(url.searchParams.get('scope') ?? '')}</code></p>
-<form method="post" action="/${provider}/consent">${hidden}
-<label for="account">Account</label> <input id="account" name="account" value="ada@example.com">
-<button name="decision" value="allow">Allow</button> <button name="decision" value="deny">Deny</button></form></main></html>`)
+      return res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(consentPage(provider, `/${provider}/consent`, url.searchParams))
     }
 
-    const raw = await new Promise<string>((ok) => {
-      let b = ''
-      req.on('data', (c) => (b += c)).on('end', () => ok(b))
-    })
+    const raw = await readBody(req)
     const body = new URLSearchParams(raw)
 
     if (req.method === 'POST' && path === '/consent') {

@@ -21,10 +21,10 @@ tests {
   });
 
   // Pinned on purpose: adding or changing a connector must update this request and features/connector-catalogue.md.
-  // test-site and test-key are the verify instance's own (MINDSPACE_TEST_SITE=1); production lists the first three.
-  test("lists exactly google, todoist, karakeep, test-site then test-key", function () {
-    expect(list.map((c) => c.id)).to.eql(["google", "todoist", "karakeep", "test-site", "test-key"]);
-    expect(list.map((c) => c.name)).to.eql(["Google", "Todoist", "Karakeep", "Test site", "Test API key"]);
+  // test-site and test-key are the verify instance's own (MINDSPACE_TEST_SITE=1); production lists the first four.
+  test("lists exactly google, todoist, karakeep, remote-mcp, test-site then test-key", function () {
+    expect(list.map((c) => c.id)).to.eql(["google", "todoist", "karakeep", "remote-mcp", "test-site", "test-key"]);
+    expect(list.map((c) => c.name)).to.eql(["Google", "Todoist", "Karakeep", "MCP server", "Test site", "Test API key"]);
   });
 
   test("Google and Todoist are OAuth with actions and streams; Karakeep is an API key with its form's JSON Schema and actions only; Google also exposes the raw proxy", function () {
@@ -38,6 +38,13 @@ tests {
     expect(byId.karakeep.surfaces).to.eql(["actions"]);
     expect(byId.karakeep.instance).to.eql({ label: "Karakeep address", example: "https://karakeep.example.com", default: "https://cloud.karakeep.com" });
     expect(byId.google.instance).to.equal(undefined);
+  });
+
+  test("MCP server is OAuth found by MCP discovery, at an address the person enters, with the mcp surface", function () {
+    const m = byId["remote-mcp"];
+    expect(m.auth).to.eql({ kind: "oauth2" });
+    expect(m.instance).to.eql({ label: "MCP server address", example: "https://mcp.example.com/mcp" });
+    expect(m.surfaces).to.eql(["mcp"]);
   });
 
   test("Test site is a browser session with an address and a sign-in form; no surfaces", function () {
@@ -61,6 +68,7 @@ tests {
     expect(scopeIds(byId.google)).to.have.members(["gmail:read", "gmail:write", "calendar:read", "calendar:write", "calendar:delete", "drive:read", "drive:write", "google:proxy"]);
     expect(scopeIds(byId.todoist)).to.have.members(["todoist:read", "todoist:write", "todoist:delete"]);
     expect(scopeIds(byId.karakeep)).to.have.members(["karakeep:read"]);
+    expect(scopeIds(byId["remote-mcp"])).to.eql(["remote-mcp:mcp"]);
     expect(scopeIds(byId["test-site"])).to.eql([]);
     expect(scopeIds(byId["test-key"])).to.eql(["test-key:read", "test-key:proxy"]);
     list.flatMap((c) => c.scopes).forEach((s) => expect(s.description).to.be.a("string").and.not.empty);

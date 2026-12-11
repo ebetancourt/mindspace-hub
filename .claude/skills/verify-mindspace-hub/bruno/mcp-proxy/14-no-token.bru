@@ -1,0 +1,28 @@
+meta {
+  name: No token is 401, whatever cookie comes along
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/mcp/{{mcpConn}}
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 7, "method": "tools/list" }
+}
+
+tests {
+  test("401 with a Bearer challenge", function () {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getHeader('www-authenticate')).to.equal('Bearer');
+  });
+}

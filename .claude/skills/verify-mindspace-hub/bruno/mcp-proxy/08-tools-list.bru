@@ -1,0 +1,31 @@
+meta {
+  name: tools/list through the proxy, in the session
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/mcp/{{mcpConn}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Accept: application/json, text/event-stream
+  MCP-Protocol-Version: 2025-06-18
+  Mcp-Session-Id: {{mcpSession}}
+  Cookie: {{sessionCookie}}={{session}}
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 2, "method": "tools/list" }
+}
+
+tests {
+  test("200: the upstream's tools", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().result.tools.map((t) => t.name)).to.eql(['whoami', 'echo', 'slow']);
+  });
+}

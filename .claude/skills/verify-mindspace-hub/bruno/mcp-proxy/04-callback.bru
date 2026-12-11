@@ -1,0 +1,47 @@
+meta {
+  name: Consent at the fake authorization server; the callback stores the connection
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}{{callbackPath}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: {{sessionCookie}}={{session}}
+}
+
+settings {
+  followRedirects: false
+}
+
+script:pre-request {
+  const axios = require('axios');
+  const authorize = new URL(bru.getVar('mcpAuthorize'));
+  const form = new URLSearchParams([...authorize.searchParams, ['account', 'mcp@example.com'], ['decision', 'allow']]);
+  const r = await axios.post(`${authorize.origin}/mcp-as/consent`, form.toString(), { maxRedirects: 0, validateStatus: () => true, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+  const back = new URL(r.headers.location);
+  bru.setVar('callbackPath', back.pathname + back.search);
+}
+
+tests {
+  test("302 to /?connected=remote-mcp", function () {
+    expect(res.getStatus()).to.equal(302);
+    expect(res.getHeader('location')).to.equal('/?connected=remote-mcp');
+  });
+
+  test("side effects: the connection (its address in settings), its encrypted credential and the registered client", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    const ws = bru.getVar('workspaceId');
+    const [id, name, baseUrl] = sql(`select id, display_name, settings->>'baseUrl' from connections where workspace_id = '${ws}' and connector_id = 'remote-mcp'`).split('|');
+    bru.setVar('mcpConn', id);
+    expect(name).to.equal('Fake MCP');
+    expect(baseUrl).to.equal(`${bru.getEnvVar('upstream')}/mcp`);
+    const cred = sql(`select ciphertext from credentials where connection_id = '${id}'`);
+    expect(cred).to.not.include('mat-'); // encrypted at rest
+    expect(sql(`select issuer || ' ' || (client_id like 'dcr-%') from oauth_clients where workspace_id = '${ws}'`)).to.equal(`${bru.getEnvVar('upstream')}/mcp-as true`);
+  });
+}

@@ -1,5 +1,5 @@
 import { Readable } from 'node:stream'
-import { connectors } from '@mindspace-hub/connectors'
+import { connectorById, connectors } from '@mindspace-hub/connectors'
 import { schema, withTenant } from '@mindspace-hub/db'
 import { type Action, type Connector, type Ctx, UpstreamError } from '@mindspace-hub/sdk'
 import type { FastifyReply, FastifyRequest } from 'fastify'
@@ -30,13 +30,14 @@ const PENDING_S = 300
  * runs the steps in docs/architecture.md (The gateway): bearer token and scope,
  * connection under RLS, input validation, confirmation and idempotency, the signed
  * ctx, action.run, then the audit row. A connector with `proxy` also gets the raw proxy
- * (mountProxy). Not built yet: the MCP proxy.
+ * (mountProxy), and one with `mcp` the MCP proxy at /mcp/{connectionId} (mcpProxy).
  */
 export async function gatewayRoutes(app: App, deps: Deps) {
   for (const c of connectors) {
     mountConnector(app, deps, c)
     if (c.proxy) mountProxy(app, deps, c)
   }
+  await app.register(mcpProxy, deps) // its own scope: it reads bodies as bytes
 }
 
 /** One connector's actions. Exported so tests can mount a connector that isn't in the registry. */
@@ -306,6 +307,89 @@ export function mountProxy(app: App, deps: Deps, c: Connector) {
       // and crash the process; Fastify still sees the destroyed stream and closes the response.
       body?.on('error', (err) => req.log.warn({ err }, 'gateway: proxied body failed'))
       // An upstream 401 is 403, as for actions, so it can't be read as a bad Mindspace token. Every other status passes through.
+      return reply.code(res.status === 401 ? 403 : res.status).send(body)
+    },
+  })
+}
+
+// ---- MCP proxy: /mcp/{connectionId} --------------------------------------------------------
+
+/** Request headers an MCP call passes upstream (streamable HTTP). Never Authorization, Cookie or Host. */
+const MCP_UP = ['accept', 'content-type', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id']
+/** Response headers passed back. Never Set-Cookie or WWW-Authenticate: the client's token is a Mindspace one,
+ * and an upstream's challenge would send its OAuth client to the upstream's authorization server. */
+const MCP_DOWN = ['content-type', 'content-length', 'mcp-session-id', 'retry-after']
+/** How long the upstream has to start answering. A stream (server-sent events) then lasts until either side closes. */
+const MCP_ANSWER_MS = 30_000
+
+/**
+ * A streamable-HTTP passthrough to the connection's MCP server, needing `<connectorId>:mcp`. It forwards the
+ * body and the session headers as they are, without parsing MCP, and swaps the client's Mindspace token for
+ * the connection's credential (ctx.fetch: signed, refreshed, SSRF-guarded). Responses stream back, server-sent
+ * events included, with the upstream's status (a 404 for an expired session tells the client to start again),
+ * except a 401, which becomes 403 as everywhere in the gateway.
+ */
+export async function mcpProxy(app: App, deps: Deps) {
+  const { authenticate, connection } = bearer(deps)
+  // Bytes in, bytes out. This plugin's scope only: the action routes keep their JSON parser.
+  app.removeAllContentTypeParsers()
+  app.addContentTypeParser('*', { parseAs: 'buffer' }, (_req, body, done) => done(null, body))
+  app.route({
+    method: ['GET', 'POST', 'DELETE'], // POST messages, GET a server-sent event stream, DELETE ends the session
+    url: '/mcp/:connectionId',
+    config: { bearerOnly: true },
+    exposeHeadRoute: false,
+    schema: { hide: true, params: z.object({ connectionId: z.uuid() }) },
+    onRequest: authenticate(),
+    preHandler: [
+      connection(),
+      async (req, reply) => {
+        // The scope depends on the connection's connector, so it is checked here, after the lookup. Neither refusal
+        // reached the connection, so neither writes an audit row (as the scope check elsewhere in the gateway).
+        const conn = req.gatewayConnection!
+        const refuse = (status: number, error: string) => ((req.gatewayConnection = undefined), reply.code(status).send({ error }))
+        if (!connectorById(conn.connectorId)?.mcp) return refuse(404, 'not_found') // not an MCP connection: no such route for it
+        if (!req.bearer!.scopes.includes(`${conn.connectorId}:mcp`)) return refuse(403, 'insufficient_scope')
+      },
+    ],
+    onSend: (req, reply, payload) => audit(deps, `${req.gatewayConnection?.connectorId}.mcp`)(req, reply, payload),
+    errorHandler: envelope,
+    handler: async (req, reply) => {
+      const send = (r: Reply) => reply.code(r.status).send(r.body)
+      const conn = req.gatewayConnection!
+      const c = connectorById(conn.connectorId)!
+      const stop = unusable(conn)
+      if (stop) return send(stop)
+      const ctx = await openCtx(deps, c, req)
+      if (isReply(ctx)) return send(ctx)
+      // identity: bytes and Content-Length pass through as the upstream sent them, never decoded by fetch.
+      const headers = new Headers({ 'accept-encoding': 'identity' })
+      for (const h of MCP_UP) if (typeof req.headers[h] === 'string') headers.set(h, req.headers[h])
+      // The upstream call ends when the client goes away (or the response is done), so a stream doesn't outlive it.
+      // ponytail: no cap on a stream's length beyond that; add one if idle streams pile up.
+      const stopped = new AbortController()
+      reply.raw.on('close', () => stopped.abort())
+      const late = setTimeout(() => stopped.abort(new DOMException('The upstream did not answer in time.', 'TimeoutError')), MCP_ANSWER_MS)
+      let res: Response
+      try {
+        // An instance connector's MCP endpoint is the connection's address (''); otherwise the connector's URL.
+        res = await ctx.fetch(c.mcp!.url ?? '', { method: req.method, headers, body: req.method === 'POST' ? (req.body as Uint8Array<ArrayBuffer> | undefined) : undefined, signal: stopped.signal })
+      } catch (e) {
+        if (reply.raw.destroyed) {
+          // The client left first. The call may have reached the upstream, so it is audited all the same (499, as nginx).
+          await audit(deps, `${c.id}.mcp`)(req, reply.code(499), null)
+          return reply
+        }
+        if (!isTimeout(e) && !isNetwork(e) && !(e instanceof BlockedAddress)) req.log.error({ err: e }, 'gateway: mcp proxy failed')
+        return send(upstreamFailure(e, false))
+      } finally {
+        clearTimeout(late)
+      }
+      for (const h of MCP_DOWN) if (res.headers.has(h)) reply.header(h, res.headers.get(h))
+      if (res.headers.has('content-encoding')) reply.removeHeader('content-length')
+      reply.header('x-content-type-options', 'nosniff').header('content-security-policy', 'sandbox').header('cache-control', 'no-store')
+      const body = res.body ? Readable.fromWeb(res.body as never) : null
+      body?.on('error', (err) => stopped.signal.aborted || req.log.warn({ err }, 'gateway: mcp body failed')) // not when the client left
       return reply.code(res.status === 401 ? 403 : res.status).send(body)
     },
   })

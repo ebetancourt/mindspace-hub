@@ -46,5 +46,5 @@ Verified-unreachable here: no Karakeep cloud account for this repo. With one, on
 
 ## Gotchas
 
-- `click_button("Connect")` is the dialog's submit; the header buttons are named "Connect {name}". On the verify instance there are five ("Connect Test API key" is the #24 test connector), and "Connect Test site" opens the same dialog, with only a "Site address" field ([browser-sessions.md](browser-sessions.md)).
+- `click_button("Connect")` is the dialog's submit; the header buttons are named "Connect {name}". On the verify instance there are six ("Connect Test API key" is the #24 test connector, "Connect MCP server" the #22 one), and "Connect Test site" opens the same dialog, with only a "Site address" field ([browser-sessions.md](browser-sessions.md)).
 - `identify_failed` covers both a rejected key and an unreachable service; `api.log` has the reason.

@@ -28,7 +28,8 @@
 	}
 
 	# The API sets its own CSP and Referrer-Policy (apps/server/src/app.ts).
-	@api path /v1 /v1/* /mcp /health
+	# /mcp is the hub's own MCP server; /mcp/*, the MCP proxy (streamable HTTP), whose server-sent events Caddy flushes as they come.
+	@api path /v1 /v1/* /mcp /mcp/* /health
 	handle @api {
 		# Caddy replaces the client's X-Forwarded-For with the address it sees; the API trusts it (TRUST_PROXY).
 		reverse_proxy server:3060

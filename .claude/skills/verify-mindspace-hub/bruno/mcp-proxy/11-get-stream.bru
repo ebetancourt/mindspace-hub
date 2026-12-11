@@ -1,0 +1,23 @@
+meta {
+  name: "GET (a server-sent event stream): the upstream's 405 passes through"
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/mcp/{{mcpConn}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Accept: text/event-stream
+  Mcp-Session-Id: {{mcpSession}}
+}
+
+tests {
+  test("405", function () {
+    expect(res.getStatus()).to.equal(405);
+  });
+}

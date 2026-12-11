@@ -1,0 +1,28 @@
+meta {
+  name: An MCP server at a private address is refused before any request
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/v1/connections
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  { "connectorId": "remote-mcp", "instance": "https://169.254.169.254/mcp" }
+}
+
+tests {
+  test("400 invalid_fields on the address", function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody().error).to.equal('invalid_fields');
+    expect(res.getBody().fields.instance).to.match(/can't reach that address/);
+  });
+}

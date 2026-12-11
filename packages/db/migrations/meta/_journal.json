@@ -22,6 +22,13 @@
       "when": 1796307160603,
       "tag": "0002_audit_log",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796678834883,
+      "tag": "0003_oauth_clients",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@ CARDS = "[...document.querySelectorAll('[data-slot=card]')].map(c => c.querySele
 email = sign_in()
 color_scheme("light")
 ws = psql(f"select m.workspace_id from memberships m join users u on u.id = m.user_id where u.email = '{email}'")
-until("[...document.querySelectorAll('main button')].map(b => b.textContent).join('|')", "Connect Google|Connect Todoist|Connect Karakeep|Connect Test site|Connect Test API key", 15)
+until("[...document.querySelectorAll('main button')].map(b => b.textContent).join('|')", "Connect Google|Connect Todoist|Connect Karakeep|Connect MCP server|Connect Test site|Connect Test API key", 15)
 
 # The dialog renders the catalogue's fields.
 click_button("Connect Karakeep")

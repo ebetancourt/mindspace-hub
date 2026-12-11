@@ -43,7 +43,7 @@ def enter():
 email = sign_in()
 color_scheme("light")
 ws = psql(f"select m.workspace_id from memberships m join users u on u.id = m.user_id where u.email = '{email}'")
-until("[...document.querySelectorAll('main button')].map(b => b.textContent).join('|')", "Connect Google|Connect Todoist|Connect Karakeep|Connect Test site|Connect Test API key", 15)
+until("[...document.querySelectorAll('main button')].map(b => b.textContent).join('|')", "Connect Google|Connect Todoist|Connect Karakeep|Connect MCP server|Connect Test site|Connect Test API key", 15)
 
 # Cancel: back to the list, nothing stored.
 start_sign_in()

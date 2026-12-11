@@ -1,0 +1,30 @@
+meta {
+  name: The initialized notification (202, no body)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/mcp/{{mcpConn}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Accept: application/json, text/event-stream
+  MCP-Protocol-Version: 2025-06-18
+  Mcp-Session-Id: {{mcpSession}}
+  Cookie: {{sessionCookie}}={{session}}
+}
+
+body:json {
+  { "jsonrpc": "2.0", "method": "notifications/initialized" }
+}
+
+tests {
+  test("202", function () {
+    expect(res.getStatus()).to.equal(202);
+  });
+}

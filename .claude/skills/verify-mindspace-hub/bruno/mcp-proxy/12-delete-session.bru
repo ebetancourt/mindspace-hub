@@ -1,0 +1,30 @@
+meta {
+  name: DELETE ends the session; the next call in it is 404
+  type: http
+  seq: 12
+}
+
+delete {
+  url: {{baseUrl}}/mcp/{{mcpConn}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Mcp-Session-Id: {{mcpSession}}
+}
+
+script:pre-request {
+  bru.setVar('openSessions', (await require('axios').get(`${bru.getEnvVar('upstream')}/mcp-as/stats`)).data.sessions);
+}
+
+tests {
+  test("200, then 404 for the ended session, and the fake has one session fewer open", async function () {
+    expect(res.getStatus()).to.equal(200);
+    const axios = require('axios');
+    const r = await axios.post(`${bru.getEnvVar('baseUrl')}/mcp/${bru.getVar('mcpConn')}`, { jsonrpc: '2.0', id: 5, method: 'tools/list' }, { validateStatus: () => true, headers: { authorization: `Bearer ${bru.getVar('token')}`, accept: 'application/json, text/event-stream', 'mcp-session-id': bru.getVar('mcpSession') } });
+    expect(r.status).to.equal(404);
+    expect((await axios.get(`${bru.getEnvVar('upstream')}/mcp-as/stats`)).data.sessions).to.equal(bru.getVar('openSessions') - 1);
+  });
+}
