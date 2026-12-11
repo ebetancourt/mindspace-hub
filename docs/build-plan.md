@@ -32,30 +32,23 @@ Every issue lists the issues it is blocked by, using GitHub's issue dependencies
   - #14 Sync and Sync activity (#47) → #21 Records API (#51)
   - #17 Live sign-in view (#48)
 - **Wave 4, v0 exit:** #18 Public listener (#57). **v0 shipped.**
+- **Wave 5, v0.1** (one merge train): #61 CI sign-up abort (#64) → #24 API-key shapes (#60) → #23 Mindspace Hub as one MCP server (#59) → #22 MCP proxy (#63)
 
 ## Waves and lanes
 
 A **lane** is a chain of issues delivered as one stack of PRs, where each layer is based on the previous layer's branch. Lanes run in parallel, in separate worktrees with separate verify instances. **Every lane has its own `MSV_OFFSET`**, unique across all waves, because a lane can still be open when the next wave starts. A wave starts when the issues it depends on have **merged**, not just when they are open.
 
-Done waves used offsets 10, 20 and 30 (Wave 1), 40, 50, 60 and 70 (Wave 2), 80, 90 and 70 (Wave 3) and 130 (Wave 4). L9 keeps 70 for #19, which waits on the owner's choice of site.
+Done waves used offsets 10, 20 and 30 (Wave 1), 40, 50, 60 and 70 (Wave 2), 80, 90 and 70 (Wave 3), 130 (Wave 4) and 100, 110, 120, 150 and 160 (Wave 5). L9 keeps 70 for #19, which waits on the owner's choice of site.
 
-### Wave 5: v0.1 (start now: #10, #12 and #15 have merged)
+#19 First session connector (L9, offset 70) waits for the owner to pick a site.
 
-| Lane | Offset | Work |
-| --- | --- | --- |
-| L10 mcp | 100 | #22 MCP proxy with discovery and DCR (needs #12, #15) |
-| L11 hub-mcp | 110 | #23 Mindspace Hub as one MCP server (needs #12) |
-| L12 api-key shapes | 120 | #24 Query, header-map and Basic API keys (needs #10) |
-
-#19 First session connector (L9, offset 70) lands here once the owner picks a site.
-
-### Wave 6: v2 starts (the Mindspace suite, [ADR 0007](adr/0007-mindspace-suite.md))
+### Wave 6: v2 starts now (the Mindspace suite, [ADR 0007](adr/0007-mindspace-suite.md))
 
 Milestone [v2](https://github.com/ebetancourt/mindspace-hub/milestone/4). Wave 6 is what Compass needs to move off the JARVIS Connector Hub. Waves 7–10 are in the ADR and get filed as each one starts.
 
 | Lane | Offset | Stack |
 | --- | --- | --- |
-| L14 revision | 170 | #66 `If-Match` revision checks (needs #23) → #67 Todoist: the full surface |
+| L14 revision | 170 | #66 `If-Match` revision checks → #67 Todoist: the full surface |
 | L15 calendar | 180 | #68 Google Calendar: every calendar and the full event surface (starts when #66 merges) |
 
 ### Later (pulled when needed)
