@@ -7,11 +7,11 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createDb, schema } from '@mindspace-hub/db'
-import { action, apiKey, defineConnector, z } from '@mindspace-hub/sdk'
+import { action, apiKey, defineConnector, UpstreamError, z } from '@mindspace-hub/sdk'
 import { and, eq } from 'drizzle-orm'
 import { Redis } from 'ioredis'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import { startFakeUpstream } from '../../../../.claude/skills/verify-mindspace-hub/fake-upstream.ts'
+import { FAKE_ETAG, FAKE_UPDATED_AT, startFakeUpstream } from '../../../../.claude/skills/verify-mindspace-hub/fake-upstream.ts'
 import type { App, Deps } from '../app.ts'
 import { createSecrets } from '../services/secrets.ts'
 import { signedInAccount } from '../testing.ts'
@@ -33,7 +33,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
   let token: string
   let tokenId: string
   let proxiedPath: typeof import('./gateway.ts').proxiedPath
-  const conn = { google: '', karakeep: '', acme: '' }
+  const conn = { google: '', todoist: '', karakeep: '', acme: '' }
 
   // A write upstream that counts calls: POST /things echoes, DELETE /things answers 204, ?fail=<n> answers n,
   // ?mode=empty answers 204, ?mode=html an HTML 200, ?mode=slow echoes after 300 ms.
@@ -98,7 +98,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
       },
     })
 
-  const call = (method: 'GET' | 'POST' | 'DELETE', path: string, opts: { body?: object; headers?: Record<string, string>; token?: string | null } = {}) =>
+  const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, opts: { body?: object; headers?: Record<string, string>; token?: string | null } = {}) =>
     app.inject({
       method,
       url: path,
@@ -144,12 +144,19 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     const consent = await fetch(`${fake.url}/google/consent`, { method: 'POST', body: new URLSearchParams([...authorize.searchParams, ['account', 'ada@example.com'], ['decision', 'allow']]), redirect: 'manual' })
     const back = new URL(consent.headers.get('location')!)
     expect((await app.inject({ url: back.pathname + back.search, cookies })).statusCode).toBe(302)
+    // Todoist the same way, for If-Match on its tasks.
+    const tdStarted = await app.inject({ method: 'POST', url: '/v1/connections', payload: { connectorId: 'todoist' }, headers: web, cookies })
+    const tdAuthorize = new URL(tdStarted.json().authorizeUrl)
+    const tdConsent = await fetch(`${fake.url}/todoist/consent`, { method: 'POST', body: new URLSearchParams([...tdAuthorize.searchParams, ['account', 'ada@example.com'], ['decision', 'allow']]), redirect: 'manual' })
+    const tdBack = new URL(tdConsent.headers.get('location')!)
+    expect((await app.inject({ url: tdBack.pathname + tdBack.search, cookies })).statusCode).toBe(302)
     // Karakeep through API-key connect, so its base URL is the connection's settings.baseUrl.
     const kk = await app.inject({ method: 'POST', url: '/v1/connections', payload: { connectorId: 'karakeep', fields: { apiKey: 'kk-ada' }, instance: `${fake.url}/karakeep` }, headers: web, cookies })
     expect(kk.statusCode).toBe(201)
     const rows = await owner.select().from(schema.connections).where(eq(schema.connections.workspaceId, me.workspaceId))
     conn.google = rows.find((r) => r.connectorId === 'google')!.id
     conn.karakeep = rows.find((r) => r.connectorId === 'karakeep')!.id
+    conn.todoist = rows.find((r) => r.connectorId === 'todoist')!.id
     // Acme (not in the registry): seeded as the owner.
     const [a] = await owner.insert(schema.connections).values({ workspaceId: me.workspaceId, connectorId: 'acme', externalAccountId: 'acme', displayName: 'acme' }).returning()
     conn.acme = a!.id
@@ -158,7 +165,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     token = `msh_${me.workspaceId.replaceAll('-', '')}_${newToken()}`
     const [t] = await owner
       .insert(schema.apiTokens)
-      .values({ workspaceId: me.workspaceId, name: 'gateway test', tokenHash: sha256(token), scopes: ['gmail:read', 'calendar:read', 'karakeep:read', 'acme:write', 'acme:delete', 'acme:proxy'] })
+      .values({ workspaceId: me.workspaceId, name: 'gateway test', tokenHash: sha256(token), scopes: ['gmail:read', 'calendar:read', 'calendar:write', 'todoist:write', 'karakeep:read', 'acme:write', 'acme:delete', 'acme:proxy'] })
       .returning()
     tokenId = t!.id
   })
@@ -209,6 +216,59 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     const revoked = await call('GET', `/v1/google/${conn.google}/gmail/messages?q=fail:401`)
     expect(revoked.statusCode).toBe(403) // not 401: that would read as a bad Mindspace token
     expect((await upstreamCalls())['GET /google/gmail/v1/users/me/messages']! - before).toBe(4) // 2 + 1 + 1
+  })
+
+  test('If-Match: a stale revision gets 412 and no write reaches Todoist; a replay with the key is the same 412; the current revision writes', async () => {
+    const path = `/v1/todoist/${conn.todoist}/tasks`
+    const body = { id: 'taskrev', content: 'Changed' }
+    const headers = { 'idempotency-key': randomBytes(8).toString('hex'), 'if-match': '2026-01-01T00:00:00.000000Z' }
+    const before = await upstreamCalls()
+    const stale = await call('PATCH', path, { body, headers })
+    expect(stale.statusCode).toBe(412)
+    expect(stale.json()).toEqual({ error: 'revision_mismatch', message: 'The item changed since that revision.', revision: FAKE_UPDATED_AT })
+    const replay = await call('PATCH', path, { body, headers })
+    expect(replay.statusCode).toBe(412)
+    expect(replay.headers['idempotent-replayed']).toBe('true')
+    expect(replay.json()).toEqual(stale.json())
+    const after = await upstreamCalls()
+    expect(after['POST /todoist/tasks/taskrev'] ?? 0).toBe(before['POST /todoist/tasks/taskrev'] ?? 0) // no write
+    expect(after['GET /todoist/tasks/taskrev']! - (before['GET /todoist/tasks/taskrev'] ?? 0)).toBe(1) // one check; the replay reached nothing
+    // The same key with another revision is another request, not a replay.
+    expect((await call('PATCH', path, { body, headers: { ...headers, 'if-match': FAKE_UPDATED_AT } })).statusCode).toBe(422)
+    const current = await call('PATCH', path, { body, headers: { 'idempotency-key': randomBytes(8).toString('hex'), 'if-match': FAKE_UPDATED_AT } })
+    expect(current.statusCode).toBe(200)
+    expect(current.json()).toMatchObject({ id: 'taskrev', content: 'Changed', revision: FAKE_UPDATED_AT })
+    expect((await upstreamCalls())['POST /todoist/tasks/taskrev']! - (before['POST /todoist/tasks/taskrev'] ?? 0)).toBe(1)
+    // No If-Match: an unconditional write, as before.
+    expect((await call('PATCH', path, { body, headers: { 'idempotency-key': randomBytes(8).toString('hex') } })).statusCode).toBe(200)
+  })
+
+  test("If-Match on a Calendar event uses Google's own If-Match: a stale etag is 412 with the current one", async () => {
+    const path = `/v1/google/${conn.google}/calendar/events`
+    const stale = await call('PATCH', path, { body: { id: 'evrev', summary: 'x' }, headers: { 'idempotency-key': randomBytes(8).toString('hex'), 'if-match': '"stale"' } })
+    expect(stale.statusCode).toBe(412)
+    expect(stale.json()).toMatchObject({ error: 'revision_mismatch', revision: FAKE_ETAG })
+    const sent = await (await fetch(`${fake.url}/last?call=${encodeURIComponent('PATCH /google/calendar/v3/calendars/primary/events/evrev')}`)).json()
+    expect(sent.headerNames).toContain('if-match')
+    const ok = await call('PATCH', path, { body: { id: 'evrev', summary: 'x' }, headers: { 'idempotency-key': randomBytes(8).toString('hex'), 'if-match': FAKE_ETAG } })
+    expect(ok.statusCode).toBe(200)
+    expect(ok.json()).toMatchObject({ id: 'evrev', revision: FAKE_ETAG })
+    const read = await call('GET', path)
+    expect(read.json().items[0]).toMatchObject({ id: 'e1', revision: FAKE_ETAG })
+  })
+
+  test('If-Match to an action without revision support gets 400 before the upstream; a malformed one too', async () => {
+    const n = hits.length
+    const res = await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'a' }, headers: { 'idempotency-key': randomBytes(8).toString('hex'), 'if-match': 'r1' } })
+    expect(res.statusCode).toBe(400)
+    expect(res.json()).toMatchObject({ error: 'revision_not_supported' })
+    expect((await call('GET', `/v1/google/${conn.google}/calendar/events`, { headers: { 'if-match': 'r1' } })).json()).toMatchObject({ error: 'revision_not_supported' })
+    expect(hits.length).toBe(n)
+    for (const value of ['x'.repeat(256), '*', '"a", "b"', 'a b']) {
+      const bad = await call('PATCH', `/v1/google/${conn.google}/calendar/events`, { body: { id: 'evbad' }, headers: { 'idempotency-key': randomBytes(8).toString('hex'), 'if-match': value } })
+      expect(bad.json()).toMatchObject({ error: 'invalid_request' }) // `*` or a list would let Google write unconditionally
+    }
+    expect((await upstreamCalls())['PATCH /google/calendar/v3/calendars/primary/events/evbad']).toBeUndefined()
   })
 
   test('a write without an Idempotency-Key gets 400, and the upstream is not called', async () => {
@@ -397,4 +457,10 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
       expect((await proxy('/files/x?fail=503')).statusCode).toBe(503)
     })
   })
+})
+
+test("the proxies don't log an upstream's own answer (an UpstreamError) as an error", async () => {
+  const { unexpected } = await import('./gateway.ts')
+  expect(unexpected(new UpstreamError(999, 'test: GET / returned 999'))).toBe(false) // what ctx.fetch throws behind a query-string key
+  expect(unexpected(new Error('a bug'))).toBe(true)
 })

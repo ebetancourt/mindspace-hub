@@ -68,7 +68,7 @@ afterAll(() => new Promise<void>((r) => upstream.close(() => r())))
 
 describe('signed ctx (no database)', () => {
   test('connector code gets no secret fields', async () => {
-    expectTypeOf<keyof Ctx>().toEqualTypeOf<'connectionId' | 'workspaceId' | 'fetch' | 'json' | 'browser'>()
+    expectTypeOf<keyof Ctx>().toEqualTypeOf<'connectionId' | 'workspaceId' | 'fetch' | 'json' | 'browser' | 'ifMatch'>() // ifMatch: the caller's If-Match, not a secret
     const ctx = buildCtxFromToken(oauthConnector(), { accessToken: 'at-secret', refreshToken: 'rt-secret' })
     expect(Object.keys(ctx).sort()).toEqual(['browser', 'connectionId', 'fetch', 'json', 'workspaceId'])
     const visible = JSON.stringify(ctx) + Object.values(ctx).map(String).join()

@@ -1,0 +1,44 @@
+meta {
+  name: Todoist: change a task with a stale revision, then replay it
+  type: http
+  seq: 30
+}
+
+patch {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/tasks
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+  If-Match: 2026-01-01T00:00:00.000000Z
+}
+
+body:json {
+  { "id": "taskrev", "content": "Stale" }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+tests {
+  test("412 with the current revision; no write reached Todoist; a replay with the key returns the same 412", async function () {
+    expect(res.getStatus()).to.equal(412);
+    expect(res.getBody()).to.eql({ error: "revision_mismatch", message: "The item changed since that revision.", revision: "2026-12-01T10:00:00.000000Z" });
+    const axios = require("axios");
+    const up = bru.getEnvVar("upstream");
+    const before = (await axios.get(`${up}/calls`)).data;
+    expect(before["POST /todoist/tasks/taskrev"]).to.equal(undefined);
+    expect(before["GET /todoist/tasks/taskrev"]).to.equal(1);
+    const again = await axios.patch(`${bru.getEnvVar("baseUrl")}/v1/todoist/${bru.getVar("todoistConn")}/tasks`, { id: "taskrev", content: "Stale" }, { headers: { authorization: `Bearer ${bru.getVar("token")}`, "idempotency-key": bru.getVar("key"), "if-match": "2026-01-01T00:00:00.000000Z" }, validateStatus: () => true });
+    expect(again.status).to.equal(412);
+    expect(again.headers["idempotent-replayed"]).to.equal("true");
+    expect(again.data).to.eql(res.getBody());
+    const after = (await axios.get(`${up}/calls`)).data;
+    expect(after["GET /todoist/tasks/taskrev"]).to.equal(1); // the replay reached nothing
+    expect(after["POST /todoist/tasks/taskrev"]).to.equal(undefined);
+  });
+}

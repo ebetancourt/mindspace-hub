@@ -1,0 +1,32 @@
+meta {
+  name: If-Match on an action without revision support
+  type: http
+  seq: 32
+}
+
+post {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/tasks
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+  If-Match: 2026-12-01T10:00:00.000000Z
+}
+
+body:json {
+  { "content": "New" }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+tests {
+  test("400 revision_not_supported, before anything reaches Todoist", async function () {
+    expect(res.getStatus()).to.equal(400);
+    expect(res.getBody().error).to.equal("revision_not_supported");
+  });
+}

@@ -336,14 +336,14 @@ export interface paths {
         post: operations["google.createEvent"];
         /**
          * Delete an event from the primary calendar
-         * @description Requires the `calendar:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`.
+         * @description Requires the `calendar:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
          */
         delete: operations["google.deleteEvent"];
         options?: never;
         head?: never;
         /**
          * Change an event on the primary calendar (only the fields sent)
-         * @description Requires the `calendar:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         * @description Requires the `calendar:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
          */
         patch: operations["google.updateEvent"];
         trace?: never;
@@ -396,14 +396,14 @@ export interface paths {
         post: operations["todoist.createTask"];
         /**
          * Delete a task and its subtasks
-         * @description Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`.
+         * @description Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
          */
         delete: operations["todoist.deleteTask"];
         options?: never;
         head?: never;
         /**
          * Change a task (only the fields sent)
-         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
          */
         patch: operations["todoist.updateTask"];
         trace?: never;
@@ -419,7 +419,7 @@ export interface paths {
         put?: never;
         /**
          * Complete a task
-         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
          */
         post: operations["todoist.completeTask"];
         delete?: never;
@@ -444,14 +444,14 @@ export interface paths {
         post: operations["todoist.createProject"];
         /**
          * Delete a project with all its sections and tasks
-         * @description Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`.
+         * @description Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
          */
         delete: operations["todoist.deleteProject"];
         options?: never;
         head?: never;
         /**
          * Change a project (only the fields sent)
-         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
          */
         patch: operations["todoist.updateProject"];
         trace?: never;
@@ -1594,6 +1594,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1608,6 +1609,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1622,6 +1624,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1636,6 +1639,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1650,6 +1654,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1664,6 +1669,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1678,6 +1684,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1731,6 +1738,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1745,6 +1753,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1759,6 +1768,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1773,6 +1783,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1787,6 +1798,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1801,6 +1813,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1815,6 +1828,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1829,6 +1843,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1880,6 +1895,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1894,6 +1910,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1908,6 +1925,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1922,6 +1940,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1936,6 +1955,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1950,6 +1970,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1964,6 +1985,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -1978,6 +2000,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2037,6 +2060,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2051,6 +2075,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2065,6 +2090,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2079,6 +2105,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2093,6 +2120,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2107,6 +2135,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2121,6 +2150,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2135,6 +2165,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2163,6 +2194,8 @@ export interface operations {
                     "application/json": {
                         items: ({
                             id: string;
+                            etag?: string;
+                            revision?: string;
                             status?: string;
                             summary?: string;
                             htmlLink?: string;
@@ -2193,6 +2226,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2207,6 +2241,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2221,6 +2256,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2235,6 +2271,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2249,6 +2286,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2263,6 +2301,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2277,6 +2316,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2330,6 +2370,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         id: string;
+                        etag?: string;
+                        revision?: string;
                         status?: string;
                         summary?: string;
                         htmlLink?: string;
@@ -2355,6 +2397,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2369,6 +2412,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2383,6 +2427,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2397,6 +2442,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2411,6 +2457,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2425,6 +2472,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2439,6 +2487,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2453,6 +2502,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2466,6 +2516,8 @@ export interface operations {
                 "idempotency-key"?: string;
                 /** @description Required: `true`. */
                 confirm?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
             };
             path: {
                 connectionId: string;
@@ -2504,6 +2556,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2518,6 +2571,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2532,6 +2586,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2546,6 +2601,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2560,6 +2616,22 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2574,6 +2646,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2588,6 +2661,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2602,6 +2676,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2613,6 +2688,8 @@ export interface operations {
             header?: {
                 /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
                 "idempotency-key"?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
             };
             path: {
                 connectionId: string;
@@ -2656,6 +2733,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         id: string;
+                        etag?: string;
+                        revision?: string;
                         status?: string;
                         summary?: string;
                         htmlLink?: string;
@@ -2681,6 +2760,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2695,6 +2775,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2709,6 +2790,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2723,6 +2805,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2737,6 +2820,22 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2751,6 +2850,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2765,6 +2865,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2779,6 +2880,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2830,6 +2932,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2844,6 +2947,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2858,6 +2962,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2872,6 +2977,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2886,6 +2992,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2900,6 +3007,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2914,6 +3022,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2968,6 +3077,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2982,6 +3092,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -2996,6 +3107,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3010,6 +3122,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3024,6 +3137,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3038,6 +3152,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3052,6 +3167,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3066,6 +3182,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3120,6 +3237,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3134,6 +3252,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3148,6 +3267,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3162,6 +3282,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3176,6 +3297,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3190,6 +3312,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3204,6 +3327,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3218,6 +3342,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3258,6 +3383,8 @@ export interface operations {
                             } & {
                                 [key: string]: unknown;
                             }) | null;
+                            updated_at?: string | null;
+                            revision?: string;
                         } & {
                             [key: string]: unknown;
                         })[];
@@ -3278,6 +3405,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3292,6 +3420,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3306,6 +3435,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3320,6 +3450,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3334,6 +3465,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3348,6 +3480,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3362,6 +3495,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3414,6 +3548,8 @@ export interface operations {
                         } & {
                             [key: string]: unknown;
                         }) | null;
+                        updated_at?: string | null;
+                        revision?: string;
                     } & {
                         [key: string]: unknown;
                     };
@@ -3430,6 +3566,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3444,6 +3581,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3458,6 +3596,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3472,6 +3611,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3486,6 +3626,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3500,6 +3641,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3514,6 +3656,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3528,6 +3671,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3541,6 +3685,8 @@ export interface operations {
                 "idempotency-key"?: string;
                 /** @description Required: `true`. */
                 confirm?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
             };
             path: {
                 connectionId: string;
@@ -3579,6 +3725,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3593,6 +3740,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3607,6 +3755,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3621,6 +3770,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3635,6 +3785,22 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3649,6 +3815,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3663,6 +3830,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3677,6 +3845,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3688,6 +3857,8 @@ export interface operations {
             header?: {
                 /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
                 "idempotency-key"?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
             };
             path: {
                 connectionId: string;
@@ -3729,6 +3900,8 @@ export interface operations {
                         } & {
                             [key: string]: unknown;
                         }) | null;
+                        updated_at?: string | null;
+                        revision?: string;
                     } & {
                         [key: string]: unknown;
                     };
@@ -3745,6 +3918,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3759,6 +3933,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3773,6 +3948,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3787,6 +3963,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3801,6 +3978,22 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3815,6 +4008,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3829,6 +4023,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3843,6 +4038,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3854,6 +4050,8 @@ export interface operations {
             header?: {
                 /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
                 "idempotency-key"?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
             };
             path: {
                 connectionId: string;
@@ -3892,6 +4090,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3906,6 +4105,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3920,6 +4120,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3934,6 +4135,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3948,6 +4150,22 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3962,6 +4180,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3976,6 +4195,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -3990,6 +4210,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4029,6 +4250,8 @@ export interface operations {
                         name: string;
                         color?: string;
                         is_favorite?: boolean;
+                        updated_at?: string | null;
+                        revision?: string;
                     } & {
                         [key: string]: unknown;
                     };
@@ -4045,6 +4268,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4059,6 +4283,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4073,6 +4298,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4087,6 +4313,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4101,6 +4328,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4115,6 +4343,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4129,6 +4358,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4143,6 +4373,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4156,6 +4387,8 @@ export interface operations {
                 "idempotency-key"?: string;
                 /** @description Required: `true`. */
                 confirm?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
             };
             path: {
                 connectionId: string;
@@ -4194,6 +4427,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4208,6 +4442,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4222,6 +4457,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4236,6 +4472,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4250,6 +4487,22 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4264,6 +4517,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4278,6 +4532,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4292,6 +4547,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4303,6 +4559,8 @@ export interface operations {
             header?: {
                 /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
                 "idempotency-key"?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
             };
             path: {
                 connectionId: string;
@@ -4331,6 +4589,8 @@ export interface operations {
                         name: string;
                         color?: string;
                         is_favorite?: boolean;
+                        updated_at?: string | null;
+                        revision?: string;
                     } & {
                         [key: string]: unknown;
                     };
@@ -4347,6 +4607,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4361,6 +4622,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4375,6 +4637,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4389,6 +4652,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4403,6 +4667,22 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4417,6 +4697,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4431,6 +4712,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4445,6 +4727,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4474,6 +4757,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4488,6 +4772,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4502,6 +4787,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4516,6 +4802,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4530,6 +4817,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4544,6 +4832,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };
@@ -4558,6 +4847,7 @@ export interface operations {
                         message?: string;
                         upstreamStatus?: number;
                         retried?: boolean;
+                        revision?: string;
                     };
                 };
             };

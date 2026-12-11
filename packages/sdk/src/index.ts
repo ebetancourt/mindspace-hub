@@ -100,6 +100,9 @@ export interface Ctx {
    * on the server. Prefer `fetch` when the site works without JavaScript; it is
    * far cheaper. */
   browser<T>(fn: (page: BrowserPage) => Promise<T>): Promise<T>
+  /** Actions with `revision: true` only: the revision the caller read (its If-Match header), when it sent one.
+   * The action must not write if the item's current revision differs: it throws RevisionMismatch instead. */
+  ifMatch?: string
 }
 
 /** A page in the connection's own browser context, already signed in. It is
@@ -127,6 +130,16 @@ export class UpstreamError extends Error {
   }
 }
 
+/** The item changed since the revision the caller sent (ctx.ifMatch). The gateway answers 412
+ * revision_mismatch with `current`, and nothing may have been written upstream. */
+export class RevisionMismatch extends Error {
+  current: string
+  constructor(current: string) {
+    super('The item changed since that revision.')
+    this.current = current
+  }
+}
+
 export type Identity = { externalId: string; name: string }
 
 // ---- What a connector exposes ---------------------------------------------
@@ -147,6 +160,9 @@ export interface Action<I extends z.ZodType = z.ZodType, O extends z.ZodType = z
   idempotent?: boolean
   /** Deletes: the caller must send Confirm: true. */
   confirm?: boolean
+  /** Writes to an existing item: honours If-Match. The gateway hands the header to run() as ctx.ifMatch;
+   * a request with If-Match to an action without this gets 400 revision_not_supported. */
+  revision?: boolean
   run(ctx: Ctx, input: z.infer<I>): Promise<z.infer<O>>
 }
 
@@ -234,6 +250,7 @@ export function validateConnector(c: Connector): string[] {
     const key = `${a.method} ${a.path}`
     if (seen.has(key)) at(`duplicate route ${key}`)
     seen.add(key)
+    if (a.revision && a.method === 'GET') at(`action ${name}: revision is for writes`)
     if (a.method === 'DELETE' && !a.confirm) at(`action ${name} is a DELETE and must set confirm: true`)
     if (a.method === 'DELETE' && !a.scope.endsWith(':delete')) at(`action ${name} is a DELETE and must use a delete scope`)
     else if (a.method !== 'GET' && !/:(write|delete)$/.test(a.scope)) at(`action ${name} is a write and must use a write or delete scope`)

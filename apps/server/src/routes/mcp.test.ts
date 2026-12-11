@@ -6,7 +6,7 @@ import { createDb, schema } from '@mindspace-hub/db'
 import { eq } from 'drizzle-orm'
 import { Redis } from 'ioredis'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import { startFakeUpstream } from '../../../../.claude/skills/verify-mindspace-hub/fake-upstream.ts'
+import { FAKE_ETAG, startFakeUpstream } from '../../../../.claude/skills/verify-mindspace-hub/fake-upstream.ts'
 import type { App, Deps } from '../app.ts'
 import { createSecrets } from '../services/secrets.ts'
 import { signedInAccount } from '../testing.ts'
@@ -156,5 +156,31 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('mcp', { timeout: 30_000 }, () =
     expect(await callTool(token, 'google.deleteEvent', { ...args, confirm: true, idempotencyKey })).toEqual(done) // a retry replays
     expect(await callTool(token, 'google.deleteEvent', { connectionId: conn.work, input: { id: 'ev8' }, confirm: true, idempotencyKey })).toMatchObject({ isError: true, body: { error: 'idempotency_key_reused' } })
     expect((await upstreamCalls())[key]).toBe(before + 1)
+  })
+
+  test('expectedRevision is the If-Match header: listed only on revision actions, a stale one is refused, the current one runs', async () => {
+    const token = await tokenWith(['calendar:delete', 'gmail:read'])
+    const list = await tools(token)
+    expect(list.find((t) => t.name === 'google.deleteEvent')!.inputSchema.properties).toHaveProperty('expectedRevision')
+    expect(list.find((t) => t.name === 'google.listMessages')!.inputSchema.properties).not.toHaveProperty('expectedRevision')
+    const args = { connectionId: conn.work, input: { id: 'evrev' }, confirm: true }
+    const stale = await callTool(token, 'google.deleteEvent', { ...args, idempotencyKey: randomBytes(8).toString('hex'), expectedRevision: '"stale"' })
+    expect(stale).toMatchObject({ isError: true, body: { error: 'revision_mismatch', revision: FAKE_ETAG } })
+    const sent = await (await fetch(`${fake.url}/last?call=${encodeURIComponent('DELETE /google/calendar/v3/calendars/primary/events/evrev')}`)).json()
+    expect(sent.headerNames).toContain('if-match') // Google's own conditional delete refused it
+    const ok = await callTool(token, 'google.deleteEvent', { ...args, idempotencyKey: randomBytes(8).toString('hex'), expectedRevision: FAKE_ETAG })
+    expect(ok).toEqual({ isError: false, body: { id: 'evrev', deleted: true } })
+    // Misplaced inside input, it is refused rather than dropped (which would delete unconditionally).
+    const before = (await upstreamCalls())['DELETE /google/calendar/v3/calendars/primary/events/evnested'] ?? 0
+    const nested = await callTool(token, 'google.deleteEvent', { connectionId: conn.work, input: { id: 'evnested', expectedRevision: '"stale"' }, confirm: true, idempotencyKey: randomBytes(8).toString('hex') })
+    expect(nested).toMatchObject({ isError: true, body: { error: 'invalid_request' } })
+    const asRevision = await callTool(token, 'google.deleteEvent', { connectionId: conn.work, input: { id: 'evnested', revision: '"stale"' }, confirm: true, idempotencyKey: randomBytes(8).toString('hex') })
+    expect(asRevision).toMatchObject({ isError: true, body: { error: 'invalid_request' } })
+    // A space-only one would reach Google as an empty If-Match, which a server may read as none.
+    const blank = await callTool(token, 'google.deleteEvent', { ...args, idempotencyKey: randomBytes(8).toString('hex'), expectedRevision: ' ' })
+    expect(blank).toMatchObject({ isError: true, body: { error: 'invalid_request' } })
+    expect((await upstreamCalls())['DELETE /google/calendar/v3/calendars/primary/events/evnested'] ?? 0).toBe(before)
+    const read = await callTool(token, 'google.listMessages', { connectionId: conn.work, expectedRevision: 'x' })
+    expect(read).toMatchObject({ isError: true, body: { error: 'revision_not_supported' } })
   })
 })

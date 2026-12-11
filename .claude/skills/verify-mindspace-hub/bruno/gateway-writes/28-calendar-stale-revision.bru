@@ -1,0 +1,36 @@
+meta {
+  name: Calendar: change an event with a stale revision
+  type: http
+  seq: 28
+}
+
+patch {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/calendar/events
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+  If-Match: "stale"
+}
+
+body:json {
+  { "id": "evrev", "summary": "Stale" }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+tests {
+  test("412 revision_mismatch with the current etag; Google refused it and nothing changed", async function () {
+    expect(res.getStatus()).to.equal(412);
+    expect(res.getBody()).to.eql({ error: "revision_mismatch", message: "The item changed since that revision.", revision: "\"3181161784712000\"" });
+    const axios = require("axios");
+    const up = bru.getEnvVar("upstream");
+    const sent = (await axios.get(`${up}/last?call=${encodeURIComponent("PATCH /google/calendar/v3/calendars/primary/events/evrev")}`)).data;
+    expect(sent.headerNames).to.include("if-match"); // Google itself checked it (atomic) and answered 412
+  });
+}

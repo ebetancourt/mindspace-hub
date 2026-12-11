@@ -17,6 +17,6 @@ headers {
 tests {
   test("200 with the upstream's answer", function () {
     expect(res.getStatus()).to.equal(200);
-    expect(res.getBody().items[0]).to.eql({ id: 'e1', summary: "gateway@example.com's event" });
+    expect(res.getBody().items[0]).to.eql({ id: 'e1', etag: '"3181161784712000"', revision: '"3181161784712000"', summary: "gateway@example.com's event" });
   });
 }
