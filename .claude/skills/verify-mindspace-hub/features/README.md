@@ -8,6 +8,7 @@ One file per user-facing feature. Each file covers what the feature is, how a us
 | Codegen and checks: `pnpm gen`, typecheck, tests, Storybook | Terminal, Storybook | `cli`, `drive` | [codegen-and-checks.md](codegen-and-checks.md) |
 | Connector catalogue `GET /v1/connectors` | HTTP | `bru` | [connector-catalogue.md](connector-catalogue.md) |
 | Gateway action routes `/v1/{connector}/{connection}/…`: Google and Todoist reads and writes, Karakeep, against the fake upstream; idempotency, confirmation, `If-Match` revisions, upstream errors, `audit_log` | HTTP | `bru`, `cli` | [gateway-actions.md](gateway-actions.md) |
+| Todoist's surface (#67): 41 actions over tasks (inbox, filter, completed, move, reopen), projects (archived, archive), sections, labels, comments, reminders and the activity log; hash revisions; a Todoist 429 as 503 | HTTP | `bru`, `cli` | [todoist.md](todoist.md) |
 | Hub MCP server `POST /mcp`: one tool per action the token may call, scope and allowlist filtering, confirm, idempotency and `expectedRevision` as arguments, a real MCP client (the Inspector CLI) | HTTP, Terminal | `bru`, `cli` | [hub-mcp.md](hub-mcp.md) |
 | Raw proxy `/v1/{connector}/{connection}/proxy/*`: allowlisted reads (Google), header stripping, binary passthrough, against the fake upstream | HTTP | `bru`, `cli` | [raw-proxy.md](raw-proxy.md) |
 | Sign-up, sign-in and web sessions `/v1/auth/*`, `/v1/me`, `/sign-in` | HTTP, Web | `bru`, `drive` | [sign-in.md](sign-in.md) |

@@ -1,0 +1,23 @@
+meta {
+  name: Todoist: list a task's reminders
+  type: http
+  seq: 34
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/reminders?task_id=t1
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200 list a task's reminders", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b.results[0]).to.include({ id: 'reminder1', item_id: 't1' });
+  });
+}

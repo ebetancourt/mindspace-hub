@@ -1,0 +1,23 @@
+meta {
+  name: Todoist: list activity
+  type: http
+  seq: 39
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/activity?object_type=item&event_type=added
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200 list activity", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b.results[0]).to.include({ object_type: 'item', object_id: 't1', event_type: 'added' });
+  });
+}

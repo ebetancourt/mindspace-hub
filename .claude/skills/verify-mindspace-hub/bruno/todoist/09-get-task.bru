@@ -1,0 +1,23 @@
+meta {
+  name: Todoist: get one task
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/task?id=t1
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200 get one task", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b).to.include({ id: 't1', content: 'Buy milk', revision: '2026-12-01T10:00:00.000000Z' });
+  });
+}

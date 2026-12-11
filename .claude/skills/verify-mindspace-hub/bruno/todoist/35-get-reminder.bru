@@ -1,0 +1,23 @@
+meta {
+  name: Todoist: get one reminder
+  type: http
+  seq: 35
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/reminder?id=reminder1
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200 get one reminder", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b).to.include({ id: 'reminder1', minute_offset: 30 });
+  });
+}

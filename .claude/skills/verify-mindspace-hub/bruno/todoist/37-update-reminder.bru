@@ -1,0 +1,36 @@
+meta {
+  name: Todoist: move a reminder to an hour before
+  type: http
+  seq: 37
+}
+
+patch {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/reminders
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  {"id": "reminder1", "minute_offset": 60}
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  bru.setVar('callsBefore', JSON.stringify((await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data));
+}
+
+tests {
+  test("200: move a reminder to an hour before", async function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b).to.include({ id: 'reminder1', minute_offset: 60 });
+    const calls = (await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data;
+    const before = JSON.parse(bru.getVar('callsBefore'));
+    expect((calls["POST /todoist/reminders/reminder1"] ?? 0) - (before["POST /todoist/reminders/reminder1"] ?? 0), "POST /todoist/reminders/reminder1").to.equal(1);
+  });
+}

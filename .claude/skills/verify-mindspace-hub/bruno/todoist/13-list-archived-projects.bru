@@ -1,0 +1,23 @@
+meta {
+  name: Todoist: list archived projects
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/projects/archived
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200 list archived projects", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b.results[0].id).to.equal('project1');
+  });
+}

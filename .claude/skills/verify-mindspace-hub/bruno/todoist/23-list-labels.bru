@@ -1,0 +1,25 @@
+meta {
+  name: Todoist: list labels (a label's revision is a hash)
+  type: http
+  seq: 23
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/labels
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200; the revision is a hash, kept for the next requests", function () {
+    expect(res.getStatus()).to.equal(200);
+    const l = res.getBody().results[0];
+    expect(l.id).to.equal('label1');
+    expect(l.revision).to.match(/^[\w-]{32}$/);
+    bru.setVar('labelRev', l.revision);
+  });
+}

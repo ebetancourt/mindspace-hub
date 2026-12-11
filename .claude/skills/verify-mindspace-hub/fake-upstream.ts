@@ -7,15 +7,20 @@
 //   POST /<provider>/token       authorization_code (client secret and PKCE checked) and refresh_token
 //   GET  /google/oauth2/v3/userinfo, GET /todoist/user   identify(), by bearer token
 //   GET  /google/{gmail/v1/users/me/messages,calendar/v3/calendars/primary/events,drive/v3/files},
-//        /todoist/tasks, /karakeep/api/v1/bookmarks   the read actions, canned data
+//        /karakeep/api/v1/bookmarks   the read actions, canned data
+//   Todoist (#67): GET, POST (create), POST /<id> (update) and DELETE /<id> on tasks, projects, sections, labels,
+//        comments and reminders, one canned item each (TODOIST); GET /tasks/filter, /tasks/completed/by_completion_date,
+//        /projects/archived, /sections/archived, /activities; POST /tasks/<id>/{close,reopen,move},
+//        /projects/<id>/{archive,unarchive}. /user names inbox1 as the inbox.
 //   the write actions (#13): Gmail modify and drafts, Calendar events POST/PATCH/DELETE, Drive files
-//        (metadata and multipart upload) POST/PATCH, Todoist tasks and projects; shaped like the docs
+//        (metadata and multipart upload) POST/PATCH; shaped like the docs
 //   the raw proxy's reads (#20): GET /google/gmail/v1/users/me/messages/<id>[/attachments/<id>], and
 //        GET /google/drive/v3/files/<id> (?alt=media: 256 bytes, every byte value, application/octet-stream)
 //   revisions (#66): every Calendar event's etag is FAKE_ETAG, and a PATCH or DELETE with another If-Match is 412
 //        (GET /google/calendar/v3/calendars/primary/events/<id> reads one event); every Todoist task and project
-//        was last updated at FAKE_UPDATED_AT (GET /todoist/tasks/<id>, /todoist/projects/<id> read one).
-//   ?fail=<status> or q=fail:<status> on any API call answers that status; GET /calls counts
+//        (and section) was last updated at FAKE_UPDATED_AT.
+//   ?fail=<status> or q=fail:<status> (Todoist's filter: query=fail:<status>) on any API call answers that status
+//        (a Todoist 429 with error_extra.retry_after: 30, as Todoist does); GET /calls counts
 //        Google and Todoist API calls per 'METHOD /provider/path', and GET /last?call=<that key>
 //        returns the last request there (contentType, body, and the header names it carried).
 // Google tokens expire in an hour and come with a refresh token, except for an
@@ -57,6 +62,27 @@ export const FAKE_ETAG = '"3181161784712000"'
 export const FAKE_UPDATED_AT = '2026-12-01T10:00:00.000000Z'
 
 let made = 0
+/** Todoist's items as the fake answers them (each gets an id). Labels, comments and reminders have no updated_at. */
+const TODOIST: Record<string, object> = {
+  tasks: { content: 'Buy milk', description: '', project_id: 'inbox1', checked: false, priority: 1, labels: [], due: null, updated_at: FAKE_UPDATED_AT },
+  projects: { name: 'Inbox', color: 'charcoal', is_favorite: false, updated_at: FAKE_UPDATED_AT },
+  sections: { name: 'Groceries', project_id: 'inbox1', updated_at: FAKE_UPDATED_AT },
+  labels: { name: 'Food', color: 'charcoal', order: 1, is_favorite: false },
+  comments: { content: 'A comment', task_id: 't1', posted_at: FAKE_UPDATED_AT },
+  reminders: { item_id: 't1', type: 'relative', minute_offset: 30, due: null },
+}
+/** Todoist's reads: one item, a list page, and the odd shapes (completed, archived sections, activity). */
+function todoistRead(path: string): object | undefined {
+  const page = (kind: string) => ({ results: [{ id: kind === 'tasks' ? 't1' : `${kind.slice(0, -1)}1`, ...TODOIST[kind] }], next_cursor: null })
+  if (path === '/tasks/filter') return page('tasks')
+  if (path === '/tasks/completed/by_completion_date') return { items: [{ id: 't9', ...TODOIST.tasks, checked: true }], next_cursor: null }
+  if (path === '/projects/archived') return page('projects')
+  if (path === '/sections/archived') return { sections: page('sections').results, has_more: false, next_cursor: null }
+  if (path === '/activities') return { results: [{ object_type: 'item', object_id: 't1', event_type: 'added', event_date: FAKE_UPDATED_AT }], next_cursor: null }
+  const [, kind, id] = /^\/(tasks|projects|sections|labels|comments|reminders)(?:\/([\w-]+))?$/.exec(path) ?? []
+  if (!kind) return undefined
+  return id ? { id, ...TODOIST[kind] } : page(kind)
+}
 /** The write actions (#13), shaped like the providers' documented responses. undefined: not a write route; null: 204. */
 function write(provider: string, method: string, path: string, raw: string): object | null | undefined {
   const b = (() => {
@@ -89,18 +115,14 @@ function write(provider: string, method: string, path: string, raw: string): obj
     if (method === 'PATCH' && (id = m(/^(?:\/upload)?\/drive\/v3\/files\/([\w-]+)$/))) return file(id)
   }
   if (provider === 'todoist') {
-    let id: string | undefined
-    if (method === 'POST' && path === '/tasks') return { id: `task${n}`, content: '', description: '', checked: false, priority: 1, labels: [], due: null, updated_at: FAKE_UPDATED_AT, ...b }
-    if (method === 'POST' && m(/^\/tasks\/([\w-]+)\/close$/)) return null
-    if ((id = m(/^\/tasks\/([\w-]+)$/))) {
-      if (method === 'POST') return { id, content: 'Buy milk', checked: false, updated_at: FAKE_UPDATED_AT, ...b }
-      if (method === 'DELETE') return null
-    }
-    if (method === 'POST' && path === '/projects') return { id: `proj${n}`, name: '', color: 'charcoal', is_favorite: false, updated_at: FAKE_UPDATED_AT, ...b }
-    if ((id = m(/^\/projects\/([\w-]+)$/))) {
-      if (method === 'POST') return { id, name: 'Inbox', color: 'charcoal', is_favorite: false, updated_at: FAKE_UPDATED_AT, ...b }
-      if (method === 'DELETE') return null
-    }
+    const [, kind, id, verb] = /^\/(tasks|projects|sections|labels|comments|reminders)(?:\/([\w-]+))?(?:\/(\w+))?$/.exec(path) ?? []
+    if (!kind || method === 'GET') return undefined
+    if (method === 'POST' && !id) return { id: `${kind.slice(0, -1)}${n}`, ...TODOIST[kind], ...b }
+    if (method === 'DELETE' && id && !verb) return null
+    if (method === 'POST' && verb === undefined) return { id, ...TODOIST[kind], ...b }
+    if (method === 'POST' && kind === 'tasks' && (verb === 'close' || verb === 'reopen')) return null
+    if (method === 'POST' && kind === 'tasks' && verb === 'move') return { id, ...TODOIST.tasks, ...b }
+    if (method === 'POST' && kind === 'projects' && (verb === 'archive' || verb === 'unarchive')) return { id, ...TODOIST.projects }
   }
   return undefined
 }
@@ -259,7 +281,7 @@ export function startFakeUpstream(port = 0, host = '127.0.0.1') {
     if (url.pathname === '/calls') return json(200, Object.fromEntries(calls)) // how often each API path was called
     if (url.pathname === '/last') return json(200, last.get(url.searchParams.get('call') ?? '') ?? {}) // the last body sent to ?call=METHOD /provider/path
     // Any API call with ?fail=<status> (or q=fail:<status>) answers that status, to drive the gateway's upstream errors.
-    const failWith = Number(url.searchParams.get('fail') ?? /^fail:(\d{3})$/.exec(url.searchParams.get('q') ?? '')?.[1] ?? 0)
+    const failWith = Number(url.searchParams.get('fail') ?? /^fail:(\d{3})$/.exec(url.searchParams.get('q') ?? url.searchParams.get('query') ?? '')?.[1] ?? 0)
     if (provider === 'karakeep') {
       const account = /^Bearer kk-([^.]+)/.exec(req.headers.authorization ?? '')?.[1]
       if (!account) return res.writeHead(401, { 'content-type': 'text/plain' }).end('Unauthorized')
@@ -332,6 +354,8 @@ export function startFakeUpstream(port = 0, host = '127.0.0.1') {
     if (!account) return json(401, { error: 'invalid_token' })
     calls.set(`${req.method} /${provider}${path}`, (calls.get(`${req.method} /${provider}${path}`) ?? 0) + 1)
     last.set(`${req.method} /${provider}${path}`, { contentType: req.headers['content-type'] ?? '', body: raw, headerNames: Object.keys(req.headers).sort() })
+    // Todoist's 429 says how long to wait in its body (error_extra.retry_after), not a header.
+    if (failWith === 429 && provider === 'todoist') return json(429, { error: 'Too many requests', error_extra: { retry_after: 30 } })
     if (failWith) return json(failWith, { error: 'fake failure' })
     // Google's conditional write: an If-Match that isn't the event's etag is 412, and nothing changes.
     const ifMatch = req.headers['if-match']
@@ -342,7 +366,7 @@ export function startFakeUpstream(port = 0, host = '127.0.0.1') {
     if (written === null) return res.writeHead(204).end()
     if (written) return json(200, written)
     if (provider === 'google' && path === '/oauth2/v3/userinfo') return json(200, { sub: fakeAccountId(account), email: account })
-    if (provider === 'todoist' && path === '/user') return json(200, { id: fakeAccountId(account), email: account })
+    if (provider === 'todoist' && path === '/user') return json(200, { id: fakeAccountId(account), email: account, inbox_project_id: 'inbox1' })
     const feed = syncFeed(provider, path, url.searchParams, body)
     if (feed && account.startsWith('syncfail')) return json(500, { error: 'backend_error' })
     if (feed) return json(...feed)
@@ -351,8 +375,6 @@ export function startFakeUpstream(port = 0, host = '127.0.0.1') {
     if (req.method === 'GET' && provider === 'google' && path === '/drive/v3/files') return json(200, { kind: 'drive#fileList', files: [{ id: 'f1', name: 'Notes', mimeType: 'text/plain' }] })
     let rid: string | undefined
     if (req.method === 'GET' && provider === 'google' && (rid = /^\/calendar\/v3\/calendars\/primary\/events\/([\w-]+)$/.exec(path)?.[1])) return json(200, { kind: 'calendar#event', etag: FAKE_ETAG, id: rid, status: 'confirmed', summary: 'Fake event' })
-    if (req.method === 'GET' && provider === 'todoist' && (rid = /^\/tasks\/([\w-]+)$/.exec(path)?.[1])) return json(200, { id: rid, content: 'Buy milk', checked: false, updated_at: FAKE_UPDATED_AT })
-    if (req.method === 'GET' && provider === 'todoist' && (rid = /^\/projects\/([\w-]+)$/.exec(path)?.[1])) return json(200, { id: rid, name: 'Inbox', color: 'charcoal', is_favorite: false, updated_at: FAKE_UPDATED_AT })
     if (req.method === 'GET' && provider === 'google' && (rid = /^\/drive\/v3\/files\/([\w-]+)$/.exec(path)?.[1])) {
       if (url.searchParams.get('alt') !== 'media') return json(200, { kind: 'drive#file', id: rid, name: 'photo.bin', mimeType: 'application/octet-stream' })
       return res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': 256, 'set-cookie': 'fake=1' }).end(Buffer.from(Array.from({ length: 256 }, (_, i) => i)))
@@ -361,7 +383,8 @@ export function startFakeUpstream(port = 0, host = '127.0.0.1') {
     if (req.method === 'GET' && provider === 'google' && (rid = /^\/gmail\/v1\/users\/me\/messages\/([\w-]+)$/.exec(path)?.[1])) {
       return json(200, url.searchParams.get('format') === 'raw' ? { id: rid, raw: 'U3ViamVjdDogSGkNCg0KSGVsbG8' } : { id: rid, threadId: 't1', labelIds: ['INBOX'], snippet: 'Hello' })
     }
-    if (req.method === 'GET' && provider === 'todoist' && path === '/tasks') return json(200, { results: [{ id: 't1', content: 'Buy milk', updated_at: FAKE_UPDATED_AT }], next_cursor: null })
+    const read = req.method === 'GET' && provider === 'todoist' ? todoistRead(path) : undefined
+    if (read) return json(200, read)
     json(404, { error: 'not_found' })
   })
 

@@ -1,0 +1,38 @@
+meta {
+  name: Todoist: delete a label with a stale revision
+  type: http
+  seq: 27
+}
+
+delete {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/labels
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+  Confirm: true
+  If-Match: stale
+}
+
+body:json {
+  {"id": "label1"}
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  bru.setVar('callsBefore', JSON.stringify((await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data));
+}
+
+tests {
+  test("412: delete a label with a stale revision", async function () {
+    expect(res.getStatus()).to.equal(412);
+    const b = res.getBody();
+    expect(b).to.eql({ error: 'revision_mismatch', message: 'The item changed since that revision.', revision: bru.getVar('labelRev') });
+    const calls = (await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data;
+    const before = JSON.parse(bru.getVar('callsBefore'));
+    expect((calls["DELETE /todoist/labels/label1"] ?? 0) - (before["DELETE /todoist/labels/label1"] ?? 0), "DELETE /todoist/labels/label1").to.equal(0);
+  });
+}

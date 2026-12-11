@@ -1,0 +1,12 @@
+meta {
+  name: todoist
+}
+
+docs {
+  Todoist's read and write surface (#67) against the fake upstream, one request per action.
+  1 seeds a signed-in person (no sign-up budget spent); 2-3 connect Todoist through the
+  fake's OAuth round trip; 4 makes `token` with todoist:read, todoist:write and todoist:delete.
+  Every write sends a fresh Idempotency-Key and counts its upstream call with the fake's
+  GET /calls (before, in the pre-request script, and after). Tasks, projects and sections
+  carry Todoist's updated_at as their revision; labels' revision is a hash (23-27).
+}

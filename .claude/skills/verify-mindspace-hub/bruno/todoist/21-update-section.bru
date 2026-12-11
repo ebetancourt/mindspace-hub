@@ -1,0 +1,37 @@
+meta {
+  name: Todoist: rename a section (current revision)
+  type: http
+  seq: 21
+}
+
+patch {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/sections
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+  If-Match: 2026-12-01T10:00:00.000000Z
+}
+
+body:json {
+  {"id": "section1", "name": "Food"}
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  bru.setVar('callsBefore', JSON.stringify((await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data));
+}
+
+tests {
+  test("200: rename a section (current revision)", async function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b).to.include({ id: 'section1', name: 'Food' });
+    const calls = (await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data;
+    const before = JSON.parse(bru.getVar('callsBefore'));
+    expect((calls["POST /todoist/sections/section1"] ?? 0) - (before["POST /todoist/sections/section1"] ?? 0), "POST /todoist/sections/section1").to.equal(1);
+  });
+}

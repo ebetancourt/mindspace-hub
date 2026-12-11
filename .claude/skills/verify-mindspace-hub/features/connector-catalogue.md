@@ -28,7 +28,7 @@
 - MCP server (`remote-mcp`) is `oauth2` (MCP discovery, [mcp-proxy.md](mcp-proxy.md)) with `instance` `{label: 'MCP server address', example: 'https://mcp.example.com/mcp'}`, surfaces `["mcp"]` and the one scope `remote-mcp:mcp`
 - Test site is `session` with `fields` (`email`, `password`), `instance` `{label: 'Site address', example: 'https://site.example'}`, no scopes and no surfaces
 - Test API key (#24) is `api_key` with `fields` (`user`, `token`), `instance` `{label: 'Echo address', example: 'https://echo.example'}`, scopes `test-key:read` and `test-key:proxy`, and surfaces `actions` and `proxy` ([connect-api-key.md](connect-api-key.md))
-- Google's eight scopes (`google:proxy` among them), Todoist's three, Karakeep's one and MCP server's one, each with a description
+- Google's eight scopes (`google:proxy` among them), Todoist's three (#67 kept them at `todoist:read`, `todoist:write` and `todoist:delete` while its actions grew to 41; they are in OpenAPI, not the catalogue, [todoist.md](todoist.md)), Karakeep's one and MCP server's one, each with a description
 - Karakeep's `instance`: `{label: 'Karakeep address', example: 'https://karakeep.example.com', default: 'https://cloud.karakeep.com'}`; Google has none (Bruno checks it; Todoist has none either)
 
 The pinning is deliberate. **Adding or changing a connector fails this request until you update it**, which keeps this file and the collection honest.

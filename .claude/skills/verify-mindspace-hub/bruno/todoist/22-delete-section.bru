@@ -1,0 +1,37 @@
+meta {
+  name: Todoist: delete a section (Confirm: true)
+  type: http
+  seq: 22
+}
+
+delete {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/sections
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+  Confirm: true
+}
+
+body:json {
+  {"id": "section1"}
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  bru.setVar('callsBefore', JSON.stringify((await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data));
+}
+
+tests {
+  test("200: delete a section (Confirm: true)", async function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b).to.eql({ id: 'section1', deleted: true });
+    const calls = (await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data;
+    const before = JSON.parse(bru.getVar('callsBefore'));
+    expect((calls["DELETE /todoist/sections/section1"] ?? 0) - (before["DELETE /todoist/sections/section1"] ?? 0), "DELETE /todoist/sections/section1").to.equal(1);
+  });
+}

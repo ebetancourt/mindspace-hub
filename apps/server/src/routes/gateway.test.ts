@@ -35,8 +35,8 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
   let proxiedPath: typeof import('./gateway.ts').proxiedPath
   const conn = { google: '', todoist: '', karakeep: '', acme: '' }
 
-  // A write upstream that counts calls: POST /things echoes, DELETE /things answers 204, ?fail=<n> answers n,
-  // ?mode=empty answers 204, ?mode=html an HTML 200, ?mode=slow echoes after 300 ms.
+  // A write upstream that counts calls: POST /things echoes, DELETE /things answers 204, ?fail=<n> answers n
+  // (a 429 with Retry-After: 7, or for the thing named "body" Todoist's error_extra.retry_after: 12), ?mode=empty answers 204, ?mode=html an HTML 200, ?mode=slow echoes after 300 ms.
   // For the raw proxy: GET /files/bin answers every byte value, GET /files/echo the headers it got.
   const hits: string[] = []
   const bytes = Buffer.from(Array.from({ length: 256 }, (_, i) => i))
@@ -52,6 +52,8 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     req.on('data', (c) => (body += c)).on('end', async () => {
       const q = new URL(req.url!, 'http://x').searchParams
       const fail = Number(q.get('fail') ?? 0)
+      const said = JSON.parse(body || '{}').name === 'body'
+      if (fail === 429) return res.writeHead(429, { 'content-type': 'application/json', ...(!said && { 'retry-after': '7' }) }).end(JSON.stringify({ error: 'boom', ...(said && { error_extra: { retry_after: 12 } }) }))
       if (fail) return res.writeHead(fail, { 'content-type': 'application/json' }).end('{"error":"boom"}')
       if (req.method === 'DELETE' || q.get('mode') === 'empty') return res.writeHead(204).end()
       if (q.get('mode') === 'html') return res.writeHead(200, { 'content-type': 'text/html' }).end('<html>ok</html>')
@@ -307,16 +309,33 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
   })
 
   test('an upstream 429 or 401 frees the key, so a retry with it reaches the upstream again', async () => {
-    for (const [fail, status] of [[429, 429], [401, 403]] as const) {
+    for (const [fail, status, error] of [[429, 503, 'upstream_rate_limited'], [401, 403, 'upstream_error']] as const) {
       const n = hits.length
       const headers = { 'idempotency-key': randomBytes(8).toString('hex') }
       for (let i = 0; i < 2; i++) {
         const res = await call('POST', `/v1/acme/${conn.acme}/things`, { body: { name: 'x', fail }, headers })
         expect(res.statusCode).toBe(status)
-        expect(res.json()).toMatchObject({ error: 'upstream_error', upstreamStatus: fail, retried: false })
+        expect(res.json()).toMatchObject({ error, upstreamStatus: fail, retried: false })
       }
       expect(hits.length).toBe(n + 2)
     }
+  })
+
+  test("an upstream 429 is 503 with the upstream's Retry-After (header, else Todoist's body, else 60), and is not retried", async () => {
+    const write = (name: string) => call('POST', `/v1/acme/${conn.acme}/things`, { body: { name, fail: 429 }, headers: { 'idempotency-key': randomBytes(8).toString('hex') } })
+    const header = await write('x')
+    expect(header.statusCode).toBe(503)
+    expect(header.headers['retry-after']).toBe('7')
+    expect(header.json()).toMatchObject({ error: 'upstream_rate_limited', retryAfter: 7 })
+    const body = await write('body')
+    expect([body.headers['retry-after'], body.json().retryAfter]).toEqual(['12', 12])
+    // A read is not retried on a 429 either (it is retried once on a 5xx).
+    const before = (await upstreamCalls())['GET /google/gmail/v1/users/me/messages'] ?? 0
+    const read = await call('GET', `/v1/google/${conn.google}/gmail/messages?q=fail:429`)
+    expect(read.statusCode).toBe(503)
+    expect(read.json()).toMatchObject({ error: 'upstream_rate_limited', upstreamStatus: 429, retried: false })
+    expect(read.headers['retry-after']).toBe('60') // the fake upstream doesn't say
+    expect((await upstreamCalls())['GET /google/gmail/v1/users/me/messages']! - before).toBe(1)
   })
 
   test('a write whose upstream answers 204 succeeds with null; a 200 that is not JSON is 502, stored like any outcome', async () => {

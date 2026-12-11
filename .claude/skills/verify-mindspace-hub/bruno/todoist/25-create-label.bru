@@ -1,0 +1,36 @@
+meta {
+  name: Todoist: create a label
+  type: http
+  seq: 25
+}
+
+post {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/labels
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  {"name": "Food", "color": "charcoal"}
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  bru.setVar('callsBefore', JSON.stringify((await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data));
+}
+
+tests {
+  test("200: create a label", async function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b).to.include({ name: 'Food' });
+    const calls = (await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data;
+    const before = JSON.parse(bru.getVar('callsBefore'));
+    expect((calls["POST /todoist/labels"] ?? 0) - (before["POST /todoist/labels"] ?? 0), "POST /todoist/labels").to.equal(1);
+  });
+}

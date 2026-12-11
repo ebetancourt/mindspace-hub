@@ -1,0 +1,23 @@
+meta {
+  name: Todoist: list projects
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/projects
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200 list projects", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b.results[0]).to.include({ id: 'project1', revision: '2026-12-01T10:00:00.000000Z' });
+  });
+}

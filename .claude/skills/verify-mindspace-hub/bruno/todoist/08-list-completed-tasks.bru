@@ -1,0 +1,23 @@
+meta {
+  name: Todoist: list completed tasks
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/tasks/completed?since=2026-12-01T00:00:00Z&until=2026-12-08T00:00:00Z
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200 list completed tasks", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b.items[0]).to.include({ id: 't9', checked: true });
+  });
+}

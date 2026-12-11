@@ -1,0 +1,23 @@
+meta {
+  name: Todoist: get one section
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/section?id=section1
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200 get one section", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b).to.include({ id: 'section1', name: 'Groceries' });
+  });
+}
