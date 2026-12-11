@@ -1,0 +1,22 @@
+meta {
+  name: No token: 401 with WWW-Authenticate
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/mcp
+  body: json
+  auth: none
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 9, "method": "tools/list" }
+}
+
+tests {
+  test("401 Bearer", function () {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getHeader("www-authenticate")).to.equal("Bearer");
+  });
+}

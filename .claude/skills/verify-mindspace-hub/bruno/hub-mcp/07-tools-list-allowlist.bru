@@ -1,0 +1,29 @@
+meta {
+  name: tools/list: a token allowlisted to Karakeep sees no Google tools
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/mcp
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{kkToken}}
+  Accept: application/json, text/event-stream
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 3, "method": "tools/list" }
+}
+
+tests {
+  test("only karakeep.listBookmarks, on the Karakeep connection", function () {
+    expect(res.getStatus()).to.equal(200);
+    const tools = res.getBody().result.tools;
+    expect(tools.map((t) => t.name)).to.eql(["karakeep.listBookmarks"]);
+    expect(tools[0].inputSchema.properties.connectionId.enum).to.eql([bru.getVar("kkConn")]);
+  });
+}

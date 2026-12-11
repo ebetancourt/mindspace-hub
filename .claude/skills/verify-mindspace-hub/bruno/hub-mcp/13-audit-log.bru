@@ -1,0 +1,19 @@
+meta {
+  name: Side effect: each tool call that reached the connection has its gateway audit row
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("google: listMessages 200, deleteEvent 400 (unconfirmed), 200, 200 (the replay); 09 never reached it", function () {
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    const rows = sql(`select action || ' ' || status from audit_log where connection_id = '${bru.getVar('googleConn')}' order by created_at`).split('\n');
+    expect(rows).to.eql(['google.listMessages 200', 'google.deleteEvent 400', 'google.deleteEvent 200', 'google.deleteEvent 200']);
+  });
+}

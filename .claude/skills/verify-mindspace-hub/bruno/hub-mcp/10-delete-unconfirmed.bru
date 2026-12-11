@@ -1,0 +1,31 @@
+meta {
+  name: tools/call google.deleteEvent without confirm: refused before the upstream
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/mcp
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Accept: application/json, text/event-stream
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": { "name": "google.deleteEvent", "arguments": { "connectionId": "{{googleConn}}", "input": { "id": "evmcp" }, "idempotencyKey": "bruno-mcp-1" } } }
+}
+
+tests {
+  test("an error result, confirmation_required; the upstream was not called", async function () {
+    expect(res.getStatus()).to.equal(200);
+    const r = res.getBody().result;
+    expect(r.isError).to.equal(true);
+    expect(JSON.parse(r.content[0].text).error).to.equal("confirmation_required");
+    const calls = (await require("axios").get(`${bru.getEnvVar("upstream")}/calls`)).data;
+    expect(calls["DELETE /google/calendar/v3/calendars/primary/events/evmcp"]).to.equal(undefined);
+  });
+}

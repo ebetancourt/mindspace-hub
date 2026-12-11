@@ -1,6 +1,6 @@
 # Public listener: TLS, headers, limits and the production images
 
-What stands between the internet and the hub (#18). Caddy (`docker/web`) terminates TLS, serves the built web app and proxies `/v1` and `/health` to the API; the API sets its own security headers and per-client limits so they hold behind any proxy. The images and `deploy/compose.yaml` are the production deployment. Docs: [deploy.md](../../../../docs/deploy.md), [threat-model.md](../../../../docs/threat-model.md). Code: `apps/server/src/app.ts` (headers, request budget), `apps/server/src/env.ts` (`TRUST_PROXY`, the production guard), `docker/web/Caddyfile`, `docker/server/Dockerfile`, `deploy/compose.yaml`.
+What stands between the internet and the hub (#18). Caddy (`docker/web`) terminates TLS, serves the built web app and proxies `/v1`, `/mcp` (exactly: `/mcp/x` is the web app until the MCP proxy, #22) and `/health` to the API; the API sets its own security headers and per-client limits so they hold behind any proxy. The images and `deploy/compose.yaml` are the production deployment. Docs: [deploy.md](../../../../docs/deploy.md), [threat-model.md](../../../../docs/threat-model.md). Code: `apps/server/src/app.ts` (headers, request budget), `apps/server/src/env.ts` (`TRUST_PROXY`, the production guard), `docker/web/Caddyfile`, `docker/server/Dockerfile`, `deploy/compose.yaml`.
 
 ## Sub-features
 

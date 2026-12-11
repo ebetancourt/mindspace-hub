@@ -1,0 +1,32 @@
+meta {
+  name: tools/list: exactly the token's scopes, on its connections
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/mcp
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Accept: application/json, text/event-stream
+}
+
+body:json {
+  { "jsonrpc": "2.0", "id": 2, "method": "tools/list" }
+}
+
+tests {
+  test("google.listMessages (gmail:read) and google.deleteEvent (calendar:delete), nothing else", function () {
+    expect(res.getStatus()).to.equal(200);
+    const tools = res.getBody().result.tools;
+    expect(tools.map((t) => t.name)).to.eql(["google.listMessages", "google.deleteEvent"]);
+    expect(tools[0].inputSchema.properties.connectionId.enum).to.eql([bru.getVar("googleConn")]);
+    expect(tools[0].annotations.readOnlyHint).to.equal(true);
+    expect(tools[1].annotations.destructiveHint).to.equal(true);
+    expect(tools[1].inputSchema.required).to.eql(["connectionId", "idempotencyKey"]);
+  });
+}

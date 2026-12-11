@@ -1,4 +1,4 @@
-# The public listener: Caddy terminates TLS, serves the built web app and proxies /v1 and /health to the API.
+# The public listener: Caddy terminates TLS, serves the built web app and proxies /v1, /mcp and /health to the API.
 FROM node:24-slim AS build
 WORKDIR /app
 RUN corepack enable
