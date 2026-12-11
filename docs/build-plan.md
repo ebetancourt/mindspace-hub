@@ -49,9 +49,14 @@ Done waves used offsets 10, 20 and 30 (Wave 1), 40, 50, 60 and 70 (Wave 2), 80, 
 
 #19 First session connector (L9, offset 70) lands here once the owner picks a site.
 
-### v2: the Mindspace suite (proposed)
+### Wave 6: v2 starts (the Mindspace suite, [ADR 0007](adr/0007-mindspace-suite.md))
 
-Waves 6–10 and the move off the JARVIS Connector Hub are proposed in [ADR 0007](adr/0007-mindspace-suite.md). Issues get filed once the owner accepts it.
+Milestone [v2](https://github.com/ebetancourt/mindspace-hub/milestone/4). Wave 6 is what Compass needs to move off the JARVIS Connector Hub. Waves 7–10 are in the ADR and get filed as each one starts.
+
+| Lane | Offset | Stack |
+| --- | --- | --- |
+| L14 revision | 170 | #66 `If-Match` revision checks (needs #23) → #67 Todoist: the full surface |
+| L15 calendar | 180 | #68 Google Calendar: every calendar and the full event surface (starts when #66 merges) |
 
 ### Later (pulled when needed)
 

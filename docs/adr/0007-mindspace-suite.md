@@ -1,6 +1,6 @@
 # 0007. v2: the Mindspace suite, and moving off the JARVIS Connector Hub
 
-Status: proposed, 2026-12-11. Nothing built.
+Status: accepted, 2026-12-11. Wave 6 filed as #66, #67 and #68.
 
 ## Context
 
@@ -81,7 +81,7 @@ So the move is gradual: JARVIS keeps running as **JARVIS Core** (jobs, Attention
 
 | Wave | Work | Consumer it unlocks |
 | --- | --- | --- |
-| 6 | Todoist depth, Calendar depth, `expectedRevision` | Compass |
+| 6 | `If-Match` revision checks (#66), Todoist depth (#67), Calendar depth (#68) | Compass |
 | 7 | Gmail reads, Docs, Linear through the MCP proxy | Specialists (except PRONOTE and Readwise) |
 | 8 | Gmail writes plus the approval gate (#27), Karakeep, Hardcover, Trakt (#26), Readwise | Chief of Staff (except Booksy), Inbox Sweep v1 and v2 (except Cora) |
 | 9 | YNAB, Synci, reconcile; JARVIS's finance projections rewritten to call the Gateway | Pepper |
