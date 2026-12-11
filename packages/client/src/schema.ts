@@ -3923,8 +3923,8 @@ export interface operations {
                             priority?: number;
                             labels?: string[];
                             due?: ({
-                                date?: string;
-                                string?: string;
+                                date?: string | null;
+                                string?: string | null;
                             } & {
                                 [key: string]: unknown;
                             }) | null;
@@ -4081,10 +4081,10 @@ export interface operations {
                     /** Format: date-time */
                     due_datetime?: string;
                     /** Format: date */
-                    deadline_date?: string;
-                    duration?: number;
-                    /** @enum {string} */
-                    duration_unit?: "minute" | "day";
+                    deadline_date?: string | null;
+                    duration?: number | null;
+                    /** @enum {string|null} */
+                    duration_unit?: "minute" | "day" | null;
                 };
             };
         };
@@ -4106,8 +4106,8 @@ export interface operations {
                         priority?: number;
                         labels?: string[];
                         due?: ({
-                            date?: string;
-                            string?: string;
+                            date?: string | null;
+                            string?: string | null;
                         } & {
                             [key: string]: unknown;
                         }) | null;
@@ -4459,10 +4459,10 @@ export interface operations {
                     /** Format: date-time */
                     due_datetime?: string;
                     /** Format: date */
-                    deadline_date?: string;
-                    duration?: number;
-                    /** @enum {string} */
-                    duration_unit?: "minute" | "day";
+                    deadline_date?: string | null;
+                    duration?: number | null;
+                    /** @enum {string|null} */
+                    duration_unit?: "minute" | "day" | null;
                 };
             };
         };
@@ -4484,8 +4484,8 @@ export interface operations {
                         priority?: number;
                         labels?: string[];
                         due?: ({
-                            date?: string;
-                            string?: string;
+                            date?: string | null;
+                            string?: string | null;
                         } & {
                             [key: string]: unknown;
                         }) | null;
@@ -4674,8 +4674,8 @@ export interface operations {
                             priority?: number;
                             labels?: string[];
                             due?: ({
-                                date?: string;
-                                string?: string;
+                                date?: string | null;
+                                string?: string | null;
                             } & {
                                 [key: string]: unknown;
                             }) | null;
@@ -4839,8 +4839,8 @@ export interface operations {
                             priority?: number;
                             labels?: string[];
                             due?: ({
-                                date?: string;
-                                string?: string;
+                                date?: string | null;
+                                string?: string | null;
                             } & {
                                 [key: string]: unknown;
                             }) | null;
@@ -5008,8 +5008,8 @@ export interface operations {
                             priority?: number;
                             labels?: string[];
                             due?: ({
-                                date?: string;
-                                string?: string;
+                                date?: string | null;
+                                string?: string | null;
                             } & {
                                 [key: string]: unknown;
                             }) | null;
@@ -5168,8 +5168,8 @@ export interface operations {
                         priority?: number;
                         labels?: string[];
                         due?: ({
-                            date?: string;
-                            string?: string;
+                            date?: string | null;
+                            string?: string | null;
                         } & {
                             [key: string]: unknown;
                         }) | null;
@@ -5336,8 +5336,8 @@ export interface operations {
                         priority?: number;
                         labels?: string[];
                         due?: ({
-                            date?: string;
-                            string?: string;
+                            date?: string | null;
+                            string?: string | null;
                         } & {
                             [key: string]: unknown;
                         }) | null;
@@ -6009,6 +6009,8 @@ export interface operations {
                     description?: string;
                     color?: string;
                     is_favorite?: boolean;
+                    /** @enum {string} */
+                    view_style?: "list" | "board" | "calendar";
                 };
             };
         };
@@ -6366,6 +6368,8 @@ export interface operations {
                     description?: string;
                     color?: string;
                     is_favorite?: boolean;
+                    /** @enum {string} */
+                    view_style?: "list" | "board" | "calendar";
                 };
             };
         };
@@ -7897,6 +7901,7 @@ export interface operations {
             query: {
                 project_id: string;
                 cursor?: string;
+                limit?: string;
             };
             header?: never;
             path: {
@@ -9879,8 +9884,8 @@ export interface operations {
                             type?: string;
                             minute_offset?: number | null;
                             due?: ({
-                                date?: string;
-                                string?: string;
+                                date?: string | null;
+                                string?: string | null;
                             } & {
                                 [key: string]: unknown;
                             }) | null;
@@ -10048,8 +10053,8 @@ export interface operations {
                         type?: string;
                         minute_offset?: number | null;
                         due?: ({
-                            date?: string;
-                            string?: string;
+                            date?: string | null;
+                            string?: string | null;
                         } & {
                             [key: string]: unknown;
                         }) | null;
@@ -10390,8 +10395,6 @@ export interface operations {
             content: {
                 "application/json": {
                     id: string;
-                    /** @enum {string} */
-                    reminder_type?: "absolute" | "relative";
                     minute_offset?: number;
                     due?: {
                         date?: string;
@@ -10414,8 +10417,8 @@ export interface operations {
                         type?: string;
                         minute_offset?: number | null;
                         due?: ({
-                            date?: string;
-                            string?: string;
+                            date?: string | null;
+                            string?: string | null;
                         } & {
                             [key: string]: unknown;
                         }) | null;
@@ -10596,8 +10599,8 @@ export interface operations {
                         type?: string;
                         minute_offset?: number | null;
                         due?: ({
-                            date?: string;
-                            string?: string;
+                            date?: string | null;
+                            string?: string | null;
                         } & {
                             [key: string]: unknown;
                         }) | null;

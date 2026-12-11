@@ -231,7 +231,7 @@ const RETRY_AFTER_S = 60
  * A 2xx whose body isn't JSON is 502 upstream_unexpected_response. */
 function upstreamFailure(e: unknown, retried: boolean): Reply {
   if (e instanceof UpstreamError && e.status === 429) {
-    const wait = e.retryAfter ?? RETRY_AFTER_S
+    const wait = Math.min(e.retryAfter ?? RETRY_AFTER_S, 3600) // an hour at most, whatever the upstream says
     return { ...fail(503, 'upstream_rate_limited', `The upstream is rate limiting this connection. Try again in ${wait} seconds.`, { upstreamStatus: 429, retried, retryAfter: wait }), headers: { 'retry-after': String(wait) } }
   }
   if (e instanceof UpstreamError && e.status < 400) return fail(502, 'upstream_unexpected_response', 'The upstream answered in a shape this action does not know.', { upstreamStatus: e.status, retried })

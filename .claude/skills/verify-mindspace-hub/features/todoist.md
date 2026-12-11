@@ -13,7 +13,7 @@ Ids go in the input (no path parameters), `[A-Za-z0-9_-]` only. A GET's input is
 | `filterTasks` | `GET /tasks/filter` (`query` 1-1024, `lang`, `cursor`, `limit`) | `GET /tasks/filter` |
 | `listCompletedTasks` | `GET /tasks/completed` (`since`, `until` required ISO times; `project_id`, `section_id`, `parent_id`, `filter_query`, `filter_lang`, `cursor`, `limit`) | `GET /tasks/completed/by_completion_date`, answering `{items, next_cursor}` |
 | `getTask` | `GET /task?id=` | `GET /tasks/{id}` (active tasks only) |
-| `createTask` | `POST /tasks` `{content, project_id?, section_id?, parent_id?, description?, labels?, priority?, due_string?, due_date?, due_datetime?, deadline_date?, duration?, duration_unit?}` | `POST /tasks` |
+| `createTask` | `POST /tasks` `{content, project_id?, section_id?, parent_id?, description?, labels?, priority?, due_string?, due_date?, due_datetime?, deadline_date?, duration?, duration_unit?}` (`due_string: "no date"` clears a due date; `null` clears `deadline_date` and the duration) | `POST /tasks` |
 | `updateTask` | `PATCH /tasks` `{id, …the same fields, no parents}` | `POST /tasks/{id}` |
 | `moveTask` | `POST /tasks/move` `{id}` + exactly one of `project_id`, `section_id`, `parent_id` | `POST /tasks/{id}/move` |
 | `completeTask` | `POST /tasks/complete` `{id}` → `{id, completed: true}` | `POST /tasks/{id}/close` (204) |
@@ -21,20 +21,20 @@ Ids go in the input (no path parameters), `[A-Za-z0-9_-]` only. A GET's input is
 | `deleteTask` | `DELETE /tasks` `{id}` | `DELETE /tasks/{id}` (204) |
 | `listProjects`, `listArchivedProjects` | `GET /projects`, `GET /projects/archived` (`cursor`, `limit`) | the same |
 | `getProject` | `GET /project?id=` | `GET /projects/{id}` |
-| `createProject`, `updateProject`, `deleteProject` | `POST`, `PATCH`, `DELETE /projects` | `POST /projects`, `POST`/`DELETE /projects/{id}` |
+| `createProject`, `updateProject`, `deleteProject` | `POST`, `PATCH`, `DELETE /projects` (`name`, `color`, `is_favorite`, `view_style` list\|board\|calendar, `description`; `parent_id` on create) | `POST /projects`, `POST`/`DELETE /projects/{id}` |
 | `archiveProject`, `unarchiveProject` | `POST /projects/archive`, `/projects/unarchive` `{id}` → the project | `POST /projects/{id}/archive`, `/unarchive` |
 | `listSections` | `GET /sections` (`project_id`, `cursor`, `limit`) | `GET /sections` |
-| `listArchivedSections` | `GET /sections/archived` (`project_id` required, `cursor`) | the same, answering `{sections, has_more, next_cursor}` |
+| `listArchivedSections` | `GET /sections/archived` (`project_id` required, `cursor`, `limit`) | the same, answering `{sections, has_more, next_cursor}` |
 | `getSection`, `createSection`, `updateSection`, `deleteSection` | `GET /section?id=`; `POST`, `PATCH`, `DELETE /sections` (`{name, project_id, description?}` to create) | `/sections`, `/sections/{id}` |
 | `listLabels`, `getLabel`, `createLabel`, `updateLabel`, `deleteLabel` | `GET /labels`, `GET /label?id=`; `POST`, `PATCH`, `DELETE /labels` (`{name 1-128, color?, is_favorite?}`) | personal labels: `/labels`, `/labels/{id}` |
 | `listComments`, `getComment`, `createComment`, `updateComment`, `deleteComment` | `GET /comments` (exactly one of `task_id`, `project_id`), `GET /comment?id=`; `POST` (`{content 1-15000}` + exactly one parent), `PATCH` (`{id, content}`), `DELETE /comments` | `/comments`, `/comments/{id}` |
-| `listReminders`, `getReminder`, `createReminder`, `updateReminder`, `deleteReminder` | `GET /reminders` (`task_id`), `GET /reminder?id=`; `POST` (`{task_id, reminder_type?: absolute\|relative, minute_offset?, due?}`), `PATCH`, `DELETE /reminders` | `/reminders`, `/reminders/{id}`; a plan without reminders answers 403, passed on as 403 |
+| `listReminders`, `getReminder`, `createReminder`, `updateReminder`, `deleteReminder` | `GET /reminders` (`task_id`), `GET /reminder?id=`; `POST` (`{task_id, reminder_type?: absolute\|relative, minute_offset?, due?}`), `PATCH` (`minute_offset`, `due`; the type can't change), `DELETE /reminders` | `/reminders`, `/reminders/{id}`; a plan without reminders answers 403, passed on as 403 |
 | `listActivity` | `GET /activity` (`object_type` project\|item\|note\|section, `object_id`, `parent_project_id`, `parent_item_id`, `event_type`, `date_from`, `date_to`, `cursor`, `limit`) | `GET /activities` |
 
 - **Writes:** every non-GET needs an `Idempotency-Key`; every DELETE needs `todoist:delete` and `Confirm: true`. An update sends only the fields given.
-- **Revisions:** every item a read, create or update returns carries `revision`: Todoist's `updated_at` for tasks, projects and sections; for labels, comments and reminders, which have none, a hash of the item (32 base64url characters, keys sorted, the same from a list and a read, and any field's change moves it). Every write to an existing item takes `If-Match` (412 `revision_mismatch` with the current one, nothing written), except `reopenTask`: `GET /tasks/{id}` doesn't return a completed task, so there is nothing to compare. The check reads the item first (Todoist has no conditional write; [gateway-actions.md](gateway-actions.md)).
-- **Rate limits:** a Todoist 429 is **503** `upstream_rate_limited` with `Retry-After` (the header, else Todoist's `error_extra.retry_after`, else 60) and `retryAfter` in the body; the gateway doesn't retry it, and a write's `Idempotency-Key` is freed.
-- **Streams** are unchanged: `tasks` and `projects` ([sync.md](sync.md)). Sections and labels would each need their own sync token, so they aren't streams.
+- **Revisions:** every item a read, create or update returns carries `revision`: Todoist's `updated_at` for tasks, projects and sections; for labels, comments and reminders, which have none, a hash of the item (32 base64url characters, keys sorted, the same from a list and a read, and any field's change moves it). Every write to an existing item takes `If-Match` (412 `revision_mismatch` with the current one, nothing written), except `reopenTask`: `GET /tasks/{id}` doesn't return a completed task, so there is nothing to compare (for the same reason, `If-Match` on deleting a completed task is 404: the check can't read it). The check reads the item first (Todoist has no conditional write; [gateway-actions.md](gateway-actions.md)).
+- **Rate limits:** a Todoist 429 is **503** `upstream_rate_limited` with `Retry-After` (the header, else Todoist's `error_extra.retry_after`, else 60; at most 3600) and `retryAfter` in the body; the gateway doesn't retry it, and a write's `Idempotency-Key` is freed.
+- **Streams** are unchanged: `tasks` and `projects` ([sync.md](sync.md)). Sections and labels would each need their own sync token, one more sync call each every 15 minutes against Todoist's 1000 partial syncs per 15 minutes, so they aren't streams.
 
 ## How to get to it (user POV)
 

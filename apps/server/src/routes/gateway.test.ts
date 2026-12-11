@@ -36,7 +36,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
   const conn = { google: '', todoist: '', karakeep: '', acme: '' }
 
   // A write upstream that counts calls: POST /things echoes, DELETE /things answers 204, ?fail=<n> answers n
-  // (a 429 with Retry-After: 7, or for the thing named "body" Todoist's error_extra.retry_after: 12), ?mode=empty answers 204, ?mode=html an HTML 200, ?mode=slow echoes after 300 ms.
+  // (a 429 with Retry-After: 7, 99999 for the thing named "huge", or for the one named "body" Todoist's error_extra.retry_after: 12), ?mode=empty answers 204, ?mode=html an HTML 200, ?mode=slow echoes after 300 ms.
   // For the raw proxy: GET /files/bin answers every byte value, GET /files/echo the headers it got.
   const hits: string[] = []
   const bytes = Buffer.from(Array.from({ length: 256 }, (_, i) => i))
@@ -53,7 +53,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
       const q = new URL(req.url!, 'http://x').searchParams
       const fail = Number(q.get('fail') ?? 0)
       const said = JSON.parse(body || '{}').name === 'body'
-      if (fail === 429) return res.writeHead(429, { 'content-type': 'application/json', ...(!said && { 'retry-after': '7' }) }).end(JSON.stringify({ error: 'boom', ...(said && { error_extra: { retry_after: 12 } }) }))
+      if (fail === 429) return res.writeHead(429, { 'content-type': 'application/json', ...(!said && { 'retry-after': JSON.parse(body || '{}').name === 'huge' ? '99999' : '7' }) }).end(JSON.stringify({ error: 'boom', ...(said && { error_extra: { retry_after: 12 } }) }))
       if (fail) return res.writeHead(fail, { 'content-type': 'application/json' }).end('{"error":"boom"}')
       if (req.method === 'DELETE' || q.get('mode') === 'empty') return res.writeHead(204).end()
       if (q.get('mode') === 'html') return res.writeHead(200, { 'content-type': 'text/html' }).end('<html>ok</html>')
@@ -321,7 +321,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     }
   })
 
-  test("an upstream 429 is 503 with the upstream's Retry-After (header, else Todoist's body, else 60), and is not retried", async () => {
+  test("an upstream 429 is 503 with the upstream's Retry-After (header, else Todoist's body, else 60; at most an hour), and is not retried", async () => {
     const write = (name: string) => call('POST', `/v1/acme/${conn.acme}/things`, { body: { name, fail: 429 }, headers: { 'idempotency-key': randomBytes(8).toString('hex') } })
     const header = await write('x')
     expect(header.statusCode).toBe(503)
@@ -329,6 +329,8 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     expect(header.json()).toMatchObject({ error: 'upstream_rate_limited', retryAfter: 7 })
     const body = await write('body')
     expect([body.headers['retry-after'], body.json().retryAfter]).toEqual(['12', 12])
+    const huge = await write('huge')
+    expect([huge.headers['retry-after'], huge.json().retryAfter]).toEqual(['3600', 3600]) // an hour at most
     // A read is not retried on a 429 either (it is retried once on a 5xx).
     const before = (await upstreamCalls())['GET /google/gmail/v1/users/me/messages'] ?? 0
     const read = await call('GET', `/v1/google/${conn.google}/gmail/messages?q=fail:429`)

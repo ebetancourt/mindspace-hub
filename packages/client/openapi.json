@@ -6651,6 +6651,7 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 1024
             },
             "in": "query",
@@ -6732,9 +6733,11 @@
                             "type": "object",
                             "properties": {
                               "date": {
+                                "nullable": true,
                                 "type": "string"
                               },
                               "string": {
+                                "nullable": true,
                                 "type": "string"
                               }
                             },
@@ -7099,16 +7102,19 @@
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
                   },
                   "deadline_date": {
+                    "nullable": true,
                     "type": "string",
                     "format": "date",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   },
                   "duration": {
+                    "nullable": true,
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9007199254740991
                   },
                   "duration_unit": {
+                    "nullable": true,
                     "type": "string",
                     "enum": [
                       "minute",
@@ -7194,9 +7200,11 @@
                       "type": "object",
                       "properties": {
                         "date": {
+                          "nullable": true,
                           "type": "string"
                         },
                         "string": {
+                          "nullable": true,
                           "type": "string"
                         }
                       },
@@ -7579,16 +7587,19 @@
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
                   },
                   "deadline_date": {
+                    "nullable": true,
                     "type": "string",
                     "format": "date",
                     "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
                   },
                   "duration": {
+                    "nullable": true,
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 9007199254740991
                   },
                   "duration_unit": {
+                    "nullable": true,
                     "type": "string",
                     "enum": [
                       "minute",
@@ -7683,9 +7694,11 @@
                       "type": "object",
                       "properties": {
                         "date": {
+                          "nullable": true,
                           "type": "string"
                         },
                         "string": {
+                          "nullable": true,
                           "type": "string"
                         }
                       },
@@ -8506,6 +8519,7 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 1024
             },
             "in": "query",
@@ -8587,9 +8601,11 @@
                             "type": "object",
                             "properties": {
                               "date": {
+                                "nullable": true,
                                 "type": "string"
                               },
                               "string": {
+                                "nullable": true,
                                 "type": "string"
                               }
                             },
@@ -8928,6 +8944,7 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 1024
             },
             "in": "query",
@@ -9009,9 +9026,11 @@
                             "type": "object",
                             "properties": {
                               "date": {
+                                "nullable": true,
                                 "type": "string"
                               },
                               "string": {
+                                "nullable": true,
                                 "type": "string"
                               }
                             },
@@ -9374,6 +9393,7 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 1024
             },
             "in": "query",
@@ -9392,6 +9412,7 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 1024
             },
             "in": "query",
@@ -9473,9 +9494,11 @@
                             "type": "object",
                             "properties": {
                               "date": {
+                                "nullable": true,
                                 "type": "string"
                               },
                               "string": {
+                                "nullable": true,
                                 "type": "string"
                               }
                             },
@@ -9857,9 +9880,11 @@
                       "type": "object",
                       "properties": {
                         "date": {
+                          "nullable": true,
                           "type": "string"
                         },
                         "string": {
+                          "nullable": true,
                           "type": "string"
                         }
                       },
@@ -10270,9 +10295,11 @@
                       "type": "object",
                       "properties": {
                         "date": {
+                          "nullable": true,
                           "type": "string"
                         },
                         "string": {
+                          "nullable": true,
                           "type": "string"
                         }
                       },
@@ -11473,6 +11500,7 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 1024
             },
             "in": "query",
@@ -11859,6 +11887,14 @@
                   },
                   "is_favorite": {
                     "type": "boolean"
+                  },
+                  "view_style": {
+                    "type": "string",
+                    "enum": [
+                      "list",
+                      "board",
+                      "calendar"
+                    ]
                   }
                 },
                 "required": [
@@ -12270,6 +12306,14 @@
                   },
                   "is_favorite": {
                     "type": "boolean"
+                  },
+                  "view_style": {
+                    "type": "string",
+                    "enum": [
+                      "list",
+                      "board",
+                      "calendar"
+                    ]
                   }
                 },
                 "required": [
@@ -13149,6 +13193,7 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 1024
             },
             "in": "query",
@@ -14752,6 +14797,7 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 1024
             },
             "in": "query",
@@ -16415,10 +16461,20 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 1024
             },
             "in": "query",
             "name": "cursor",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^([1-9]\\d?|1\\d\\d|200)$"
+            },
+            "in": "query",
+            "name": "limit",
             "required": false
           },
           {
@@ -17108,6 +17164,7 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 1024
             },
             "in": "query",
@@ -19114,6 +19171,7 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 1024
             },
             "in": "query",
@@ -21098,6 +21156,7 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 1024
             },
             "in": "query",
@@ -21160,9 +21219,11 @@
                             "type": "object",
                             "properties": {
                               "date": {
+                                "nullable": true,
                                 "type": "string"
                               },
                               "string": {
+                                "nullable": true,
                                 "type": "string"
                               }
                             },
@@ -21567,9 +21628,11 @@
                       "type": "object",
                       "properties": {
                         "date": {
+                          "nullable": true,
                           "type": "string"
                         },
                         "string": {
+                          "nullable": true,
                           "type": "string"
                         }
                       },
@@ -21911,13 +21974,6 @@
                     "type": "string",
                     "pattern": "^[\\w-]{1,64}$"
                   },
-                  "reminder_type": {
-                    "type": "string",
-                    "enum": [
-                      "absolute",
-                      "relative"
-                    ]
-                  },
                   "minute_offset": {
                     "type": "integer",
                     "minimum": 0,
@@ -22009,9 +22065,11 @@
                       "type": "object",
                       "properties": {
                         "date": {
+                          "nullable": true,
                           "type": "string"
                         },
                         "string": {
+                          "nullable": true,
                           "type": "string"
                         }
                       },
@@ -22875,9 +22933,11 @@
                       "type": "object",
                       "properties": {
                         "date": {
+                          "nullable": true,
                           "type": "string"
                         },
                         "string": {
+                          "nullable": true,
                           "type": "string"
                         }
                       },
@@ -23246,6 +23306,7 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 1024
             },
             "in": "query",

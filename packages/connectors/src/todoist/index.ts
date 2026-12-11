@@ -7,7 +7,7 @@ import { action, type Ctx, defineConnector, oauth2, RevisionMismatch, stream, z 
 // IDs go into upstream paths, so only URL-safe characters: an id like "../x" must not reach another endpoint.
 const Id = z.string().regex(/^[\w-]{1,64}$/, 'letters, digits, _ and - only')
 
-const Due = z.looseObject({ date: z.string().optional(), string: z.string().optional() })
+const Due = z.looseObject({ date: z.string().nullish(), string: z.string().nullish() })
 /** Every item carries `revision`: send it as If-Match to write only if the item is unchanged since this read. */
 const Revision = { revision: z.string().optional() }
 const Task = () =>
@@ -35,7 +35,7 @@ const Event = () => z.looseObject({ object_type: z.string(), object_id: z.string
 /** A cursor page: https://developer.todoist.com/api/v1/ (Pagination). */
 const Page = <T extends z.ZodType>(item: T) => z.looseObject({ results: z.array(item), next_cursor: z.string().nullable() })
 const paging = {
-  cursor: z.string().max(1024).optional(),
+  cursor: z.string().min(1).max(1024).optional(),
   /** 1-200, default 50. A query string, so a string of digits. */
   limit: z.string().regex(/^([1-9]\d?|1\d\d|200)$/, '1 to 200').optional(),
 }
@@ -71,19 +71,19 @@ const taskFields = {
   labels: z.array(z.string()).max(100).optional(),
   /** 1 (normal) to 4 (urgent). */
   priority: z.number().int().min(1).max(4).optional(),
-  /** Natural language, e.g. "tomorrow at 9". */
+  /** Natural language, e.g. "tomorrow at 9"; "no date" clears the due date. */
   due_string: z.string().max(500).optional(),
   due_date: z.iso.date().optional(),
   due_datetime: z.iso.datetime({ offset: true }).optional(),
-  deadline_date: z.iso.date().optional(),
-  duration: z.number().int().min(1).optional(),
-  duration_unit: z.enum(['minute', 'day']).optional(),
+  /** null clears it, as for duration. */
+  deadline_date: z.iso.date().nullable().optional(),
+  duration: z.number().int().min(1).nullable().optional(),
+  duration_unit: z.enum(['minute', 'day']).nullable().optional(),
 }
-const projectFields = { color: z.string().max(50).optional(), is_favorite: z.boolean().optional() }
+const projectFields = { color: z.string().max(50).optional(), is_favorite: z.boolean().optional(), view_style: z.enum(['list', 'board', 'calendar']).optional() }
 const labelFields = { color: z.string().max(50).optional(), is_favorite: z.boolean().optional() }
+/** What a reminder's update takes; a create also takes its type. */
 const reminderFields = {
-  /** Absolute: at `due`. Relative: `minute_offset` minutes before the task is due. */
-  reminder_type: z.enum(['absolute', 'relative']).optional(),
   minute_offset: z.number().int().min(0).optional(),
   due: z.object({ date: z.string().max(64).optional(), string: z.string().max(500).optional(), timezone: z.string().max(64).optional() }).optional(),
 }
@@ -229,7 +229,7 @@ export default defineConnector({
         project_id: Id.optional(),
         section_id: Id.optional(),
         parent_id: Id.optional(),
-        filter_query: z.string().max(1024).optional(),
+        filter_query: z.string().min(1).max(1024).optional(),
         filter_lang: z.string().max(16).optional(),
         ...paging,
       }),
@@ -302,7 +302,7 @@ export default defineConnector({
       path: '/sections/archived',
       scope: 'todoist:read',
       summary: "List a project's archived sections",
-      input: z.object({ project_id: Id, cursor: paging.cursor }),
+      input: z.object({ project_id: Id, ...paging }),
       output: z.looseObject({ sections: z.array(Section()), has_more: z.boolean().optional(), next_cursor: z.string().nullable().optional() }),
       run: async (ctx, input) => revised(await ctx.json(`/sections/archived${query(input)}`), 'sections'),
     }),
@@ -367,7 +367,8 @@ export default defineConnector({
       path: '/reminders',
       scope: 'todoist:write',
       summary: 'Add a reminder to a task',
-      input: z.object({ task_id: Id, ...reminderFields }),
+      /** Absolute: at `due`. Relative: `minute_offset` minutes before the task is due. */
+      input: z.object({ task_id: Id, reminder_type: z.enum(['absolute', 'relative']).optional(), ...reminderFields }),
       output: Reminder(),
       run: async (ctx, reminder) => withRevision(await ctx.json('/reminders', post(reminder))),
     }),

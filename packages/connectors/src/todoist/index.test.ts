@@ -185,3 +185,22 @@ test('labels, comments and reminders have no updated_at: their revision is a has
   await expect(a.deleteLabel!.run(ctx, { id: label.id })).rejects.toBeInstanceOf(RevisionMismatch)
   expect(sent).toEqual([{ method: 'GET', url: `/labels/${label.id}` }])
 })
+
+test('every revision action checks If-Match before it writes: a stale revision sends only the read', async () => {
+  const extra: Record<string, object> = { moveTask: { project_id: project.id }, updateComment: { content: 'x' } }
+  const revisioned = Object.entries(a).filter(([, x]) => x.revision)
+  expect(revisioned.length).toBe(16)
+  for (const [name, x] of revisioned) {
+    const { ctx, sent } = recordingCtx(() => ({ id: 'x1', content: 'c', name: 'n', updated_at: '2026-12-01T10:00:00.000000Z' }), 'stale')
+    await expect(x.run(ctx, x.input!.parse({ id: 'x1', ...extra[name] })), name).rejects.toBeInstanceOf(RevisionMismatch)
+    expect(sent, name).toHaveLength(1)
+    expect(sent[0]!.method, name).toBe('GET')
+    expect(sent[0]!.url, name).toMatch(/\/x1$/)
+  }
+})
+
+test('a task update can clear its deadline and duration with null; a reminder update takes no type', () => {
+  expect(a.updateTask!.input!.safeParse({ id: task.id, deadline_date: null, duration: null, duration_unit: null }).success).toBe(true)
+  expect(a.updateReminder!.input!.parse({ id: reminder.id, reminder_type: 'absolute', minute_offset: 5 })).toEqual({ id: reminder.id, minute_offset: 5 })
+  expect(a.createProject!.input!.parse({ name: 'Board', view_style: 'board' })).toEqual({ name: 'Board', view_style: 'board' })
+})
