@@ -22,6 +22,8 @@ body:json {
 
 script:pre-request {
   bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  // The fake counts calls for the whole instance: compare with the counts before this request.
+  bru.setVar('callsBefore', JSON.stringify((await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data));
 }
 
 tests {
@@ -29,6 +31,8 @@ tests {
     expect(res.getStatus()).to.equal(200);
     expect(res.getBody()).to.include({ id: "taskrev", content: "Current", revision: "2026-12-01T10:00:00.000000Z" });
     const calls = (await require("axios").get(`${bru.getEnvVar("upstream")}/calls`)).data;
-    expect(calls["POST /todoist/tasks/taskrev"]).to.equal(1);
+    const before = JSON.parse(bru.getVar("callsBefore"));
+    expect(calls["GET /todoist/tasks/taskrev"] - (before["GET /todoist/tasks/taskrev"] ?? 0)).to.equal(1);
+    expect(calls["POST /todoist/tasks/taskrev"] - (before["POST /todoist/tasks/taskrev"] ?? 0)).to.equal(1);
   });
 }

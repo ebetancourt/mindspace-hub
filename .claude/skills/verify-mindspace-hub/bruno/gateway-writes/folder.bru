@@ -8,4 +8,6 @@ docs {
   scope; 4-7 connect Google and Todoist through the OAuth round trip. Every
   write sends a fresh Idempotency-Key (the `key` var, set in its pre-request
   script). The fake's GET /calls and GET /last prove what reached it.
+  28-32 are If-Match (#66): stale and current revisions for Calendar and
+  Todoist, and If-Match on an action that doesn't take it.
 }
