@@ -2,7 +2,7 @@
 // (https://developer.todoist.com/api/v1/) and its output schema accepts a documented response.
 import { RevisionMismatch } from '@mindspace-hub/sdk'
 import { expect, test } from 'vitest'
-import { runAction } from '../testing.ts'
+import { recordingCtx, runAction } from '../testing.ts'
 import todoist from './index.ts'
 
 const a = todoist.actions!
@@ -75,9 +75,11 @@ test("revisions are updated_at: reads carry them; with If-Match a write first re
     const ok = await runAction(a[name]!, { id: item.id }, answer, item.updated_at)
     expect(ok.sent.map((r) => `${r.method} ${r.url}`)[0]).toBe(`GET ${path}`)
     expect(ok.sent).toHaveLength(2)
-    const stale = await runAction(a[name]!, { id: item.id }, answer, '2026-01-01T00:00:00.000000Z').catch((e) => e)
+    const { ctx, sent } = recordingCtx(answer, '2026-01-01T00:00:00.000000Z')
+    const stale = await a[name]!.run(ctx, a[name]!.input!.parse({ id: item.id })).catch((e) => e)
     expect(stale).toBeInstanceOf(RevisionMismatch)
     expect(stale.current).toBe(item.updated_at)
+    expect(sent).toEqual([{ method: 'GET', url: path }]) // the check only: nothing written
   }
   // No If-Match: no extra read.
   expect((await runAction(a.completeTask!, { id: task.id }, () => null)).sent).toEqual([{ method: 'POST', url: `/tasks/${task.id}/close` }])

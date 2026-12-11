@@ -133,6 +133,8 @@ async function call(app: App, authorization: string, ip: string, c: Connector, a
   const args = Args.safeParse(raw ?? {})
   if (!args.success) return refused({ error: 'invalid_request', message: z.prettifyError(args.error) })
   const { connectionId, input = {}, idempotencyKey, confirm, expectedRevision } = args.data
+  // Misplaced inside `input`, the action's schema would strip it and the write would land unconditionally.
+  if (Object.hasOwn(input, 'expectedRevision')) return refused({ error: 'invalid_request', message: 'expectedRevision is an argument beside input, not inside it.' })
   const get = a.method === 'GET'
   // ponytail: GET inputs are flat strings today; an array or object field would need its own query encoding.
   const query = get ? new URLSearchParams(Object.entries(input).flatMap(([k, v]) => (v == null ? [] : [[k, String(v)]]))).toString() : ''
@@ -159,7 +161,7 @@ const ARG_HINTS: Record<string, string> = {
   confirmation_required: 'This deletes data. Ask the person, then call again with confirm: true.',
   idempotency_key_required: 'Send an idempotencyKey (1-255 characters).',
   revision_not_supported: 'This tool does not take expectedRevision.',
-  revision_mismatch: 'The item changed since that revision: read it again (its current revision is in this result), then decide.',
+  revision_mismatch: 'The item changed since that revision: read it again (its current revision is in this result), then decide. A retry with the new revision needs a new idempotencyKey.',
 }
 
 const refused = (body: unknown) => ({ content: [{ type: 'text', text: JSON.stringify(body) }], isError: true })

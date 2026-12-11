@@ -264,8 +264,11 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     expect(res.json()).toMatchObject({ error: 'revision_not_supported' })
     expect((await call('GET', `/v1/google/${conn.google}/calendar/events`, { headers: { 'if-match': 'r1' } })).json()).toMatchObject({ error: 'revision_not_supported' })
     expect(hits.length).toBe(n)
-    const bad = await call('PATCH', `/v1/todoist/${conn.todoist}/tasks`, { body: { id: 'taskrev' }, headers: { 'idempotency-key': randomBytes(8).toString('hex'), 'if-match': 'x'.repeat(256) } })
-    expect(bad.json()).toMatchObject({ error: 'invalid_request' })
+    for (const value of ['x'.repeat(256), '*', '"a", "b"']) {
+      const bad = await call('PATCH', `/v1/google/${conn.google}/calendar/events`, { body: { id: 'evbad' }, headers: { 'idempotency-key': randomBytes(8).toString('hex'), 'if-match': value } })
+      expect(bad.json()).toMatchObject({ error: 'invalid_request' }) // `*` or a list would let Google write unconditionally
+    }
+    expect((await upstreamCalls())['PATCH /google/calendar/v3/calendars/primary/events/evbad']).toBeUndefined()
   })
 
   test('a write without an Idempotency-Key gets 400, and the upstream is not called', async () => {

@@ -15,7 +15,7 @@ Mindspace Hub as one MCP server (#23): `POST /mcp`, whose tools are every typed 
   - `connectionId` must be a UUID, and no argument outside `connectionId`, `input`, `idempotencyKey`, `confirm` and `expectedRevision` is accepted (else an `invalid_request` error result); outside the allowlist or workspace → `not_found`; missing scope → `insufficient_scope`.
   - `idempotencyKey` → `Idempotency-Key` (missing → `idempotency_key_required`; a retry with it replays; another call with it → `idempotency_key_reused`).
   - `confirm: true` → `Confirm: true` (missing or false → `confirmation_required`, before the upstream).
-  - `expectedRevision` → `If-Match` (#66, see [gateway-actions.md](gateway-actions.md)): a stale one → `revision_mismatch` with the item's current `revision`, and nothing written; on a tool without revision support → `revision_not_supported`.
+  - `expectedRevision` → `If-Match` (#66, see [gateway-actions.md](gateway-actions.md)): a stale one → `revision_mismatch` with the item's current `revision`, and nothing written; on a tool without revision support → `revision_not_supported`; `expectedRevision` put inside `input` → `invalid_request` (the action's schema would otherwise drop it and write unconditionally). The mismatch hint says a retry with the new revision needs a new `idempotencyKey`.
   - A 2xx is a text result holding the action's JSON; any 4xx or 5xx is `isError: true` holding the gateway's error envelope (the messages for `confirmation_required`, `idempotency_key_required`, `revision_not_supported` and `revision_mismatch` name the arguments instead of the headers).
   - An unknown tool name → JSON-RPC `-32602`.
   - Every call that reached its connection writes the gateway's `audit_log` row (`google.listMessages`, …).

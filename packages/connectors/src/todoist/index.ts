@@ -87,7 +87,7 @@ export default defineConnector({
       run: async (ctx, input) => {
         const qs = new URLSearchParams(Object.entries(input).filter((e): e is [string, string] => e[1] !== undefined))
         const page = await ctx.json<{ results: z.infer<ReturnType<typeof Task>>[]; next_cursor: string | null }>(`/tasks?${qs}`)
-        return { ...page, results: page.results.map(withRevision) }
+        return { ...page, results: (page.results ?? []).map(withRevision) }
       },
     }),
     // POST /tasks

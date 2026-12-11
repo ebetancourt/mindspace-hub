@@ -170,6 +170,11 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('mcp', { timeout: 30_000 }, () =
     expect(sent.headerNames).toContain('if-match') // Google's own conditional delete refused it
     const ok = await callTool(token, 'google.deleteEvent', { ...args, idempotencyKey: randomBytes(8).toString('hex'), expectedRevision: FAKE_ETAG })
     expect(ok).toEqual({ isError: false, body: { id: 'evrev', deleted: true } })
+    // Misplaced inside input, it is refused rather than dropped (which would delete unconditionally).
+    const before = (await upstreamCalls())['DELETE /google/calendar/v3/calendars/primary/events/evnested'] ?? 0
+    const nested = await callTool(token, 'google.deleteEvent', { connectionId: conn.work, input: { id: 'evnested', expectedRevision: '"stale"' }, confirm: true, idempotencyKey: randomBytes(8).toString('hex') })
+    expect(nested).toMatchObject({ isError: true, body: { error: 'invalid_request' } })
+    expect((await upstreamCalls())['DELETE /google/calendar/v3/calendars/primary/events/evnested'] ?? 0).toBe(before)
     const read = await callTool(token, 'google.listMessages', { connectionId: conn.work, expectedRevision: 'x' })
     expect(read).toMatchObject({ isError: true, body: { error: 'revision_not_supported' } })
   })
