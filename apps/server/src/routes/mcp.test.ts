@@ -174,6 +174,11 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('mcp', { timeout: 30_000 }, () =
     const before = (await upstreamCalls())['DELETE /google/calendar/v3/calendars/primary/events/evnested'] ?? 0
     const nested = await callTool(token, 'google.deleteEvent', { connectionId: conn.work, input: { id: 'evnested', expectedRevision: '"stale"' }, confirm: true, idempotencyKey: randomBytes(8).toString('hex') })
     expect(nested).toMatchObject({ isError: true, body: { error: 'invalid_request' } })
+    const asRevision = await callTool(token, 'google.deleteEvent', { connectionId: conn.work, input: { id: 'evnested', revision: '"stale"' }, confirm: true, idempotencyKey: randomBytes(8).toString('hex') })
+    expect(asRevision).toMatchObject({ isError: true, body: { error: 'invalid_request' } })
+    // A space-only one would reach Google as an empty If-Match, which a server may read as none.
+    const blank = await callTool(token, 'google.deleteEvent', { ...args, idempotencyKey: randomBytes(8).toString('hex'), expectedRevision: ' ' })
+    expect(blank).toMatchObject({ isError: true, body: { error: 'invalid_request' } })
     expect((await upstreamCalls())['DELETE /google/calendar/v3/calendars/primary/events/evnested'] ?? 0).toBe(before)
     const read = await callTool(token, 'google.listMessages', { connectionId: conn.work, expectedRevision: 'x' })
     expect(read).toMatchObject({ isError: true, body: { error: 'revision_not_supported' } })

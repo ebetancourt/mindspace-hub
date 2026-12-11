@@ -109,7 +109,7 @@ async function toolsFor({ db }: Deps, t: Bearer) {
               ...(input && { input }),
               ...(idempotent && { idempotencyKey: { type: 'string', minLength: 1, maxLength: 255, description: 'A new key per write; the same key when retrying it returns the stored result instead of writing twice.' } }),
               ...(a.confirm && { confirm: { type: 'boolean', description: 'true only after the person confirmed this.' } }),
-              ...(a.revision && { expectedRevision: { type: 'string', minLength: 1, maxLength: 255, description: "The item's revision from your last read: the write is refused if the item has changed since." } }),
+              ...(a.revision && { expectedRevision: { type: 'string', minLength: 1, maxLength: 255, description: "The item's revision from your last read (an argument of its own, not inside input): the write is refused if the item has changed since." } }),
             },
             required: ['connectionId', ...(idempotent ? ['idempotencyKey'] : [])],
             additionalProperties: false,
@@ -133,8 +133,11 @@ async function call(app: App, authorization: string, ip: string, c: Connector, a
   const args = Args.safeParse(raw ?? {})
   if (!args.success) return refused({ error: 'invalid_request', message: z.prettifyError(args.error) })
   const { connectionId, input = {}, idempotencyKey, confirm, expectedRevision } = args.data
-  // Misplaced inside `input`, the action's schema would strip it and the write would land unconditionally.
-  if (Object.hasOwn(input, 'expectedRevision')) return refused({ error: 'invalid_request', message: 'expectedRevision is an argument beside input, not inside it.' })
+  // Misplaced inside `input` (or an item's `revision` sent back in it), the action's schema would strip it and the write
+  // would land unconditionally.
+  if (Object.hasOwn(input, 'expectedRevision') || (a.revision && Object.hasOwn(input, 'revision'))) {
+    return refused({ error: 'invalid_request', message: 'Pass the revision as expectedRevision, beside input, not inside it.' })
+  }
   const get = a.method === 'GET'
   // ponytail: GET inputs are flat strings today; an array or object field would need its own query encoding.
   const query = get ? new URLSearchParams(Object.entries(input).flatMap(([k, v]) => (v == null ? [] : [[k, String(v)]]))).toString() : ''

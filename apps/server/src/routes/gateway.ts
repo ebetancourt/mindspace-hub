@@ -135,10 +135,11 @@ async function run(deps: Deps, c: Connector, a: Action, idempotent: boolean, req
   const ifMatch = req.headers['if-match']
   if (ifMatch !== undefined) {
     if (!a.revision) return send(fail(400, 'revision_not_supported', 'This action does not take If-Match.'))
-    // One revision in printable ASCII: it may go upstream as a header (an MCP call injects it, so it was never checked
-    // as one). No `*` or list: Google would read them as "any version" or "any of these", an unconditional write.
-    if (!/^[\x20-\x7e]{1,255}$/.test(ifMatch) || ifMatch.trim() === '*' || ifMatch.includes(',')) {
-      return send(fail(400, 'invalid_request', 'If-Match must be one revision: 1-255 printable ASCII characters, no * or commas.'))
+    // One revision: printable ASCII with no spaces, since it may go upstream as a header (an MCP call injects it, so it
+    // was never checked as one, and a header trims a space-only value to empty). No `*` or list: Google would read
+    // them as "any version" or "any of these", an unconditional write.
+    if (!/^[\x21-\x7e]{1,255}$/.test(ifMatch) || ifMatch === '*' || ifMatch.includes(',')) {
+      return send(fail(400, 'invalid_request', 'If-Match must be one revision: 1-255 printable ASCII characters, no spaces, * or commas.'))
     }
   }
   if (a.confirm && req.headers.confirm !== 'true') return send(fail(400, 'confirmation_required', 'This action needs the header Confirm: true.'))

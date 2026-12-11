@@ -264,7 +264,7 @@ describe.skipIf(!url || !ownerUrl || !redisUrl)('gateway', { timeout: 30_000 }, 
     expect(res.json()).toMatchObject({ error: 'revision_not_supported' })
     expect((await call('GET', `/v1/google/${conn.google}/calendar/events`, { headers: { 'if-match': 'r1' } })).json()).toMatchObject({ error: 'revision_not_supported' })
     expect(hits.length).toBe(n)
-    for (const value of ['x'.repeat(256), '*', '"a", "b"']) {
+    for (const value of ['x'.repeat(256), '*', '"a", "b"', 'a b']) {
       const bad = await call('PATCH', `/v1/google/${conn.google}/calendar/events`, { body: { id: 'evbad' }, headers: { 'idempotency-key': randomBytes(8).toString('hex'), 'if-match': value } })
       expect(bad.json()).toMatchObject({ error: 'invalid_request' }) // `*` or a list would let Google write unconditionally
     }
