@@ -1,5 +1,6 @@
 // Contract tests: each action sends the request Google's reference documents (cited in index.ts)
 // and its output schema accepts a response shaped like the reference's examples.
+import { RevisionMismatch, UpstreamError } from '@mindspace-hub/sdk'
 import { describe, expect, test } from 'vitest'
 import { runAction } from '../testing.ts'
 import google, { rfc2822 } from './index.ts'
@@ -70,6 +71,24 @@ describe('Calendar', () => {
     expect(r.sent).toEqual([{ method: 'DELETE', url: '/calendar/v3/calendars/primary/events/evt1' }])
     expect(r.out).toEqual({ id: 'evt1', deleted: true })
     expect(a.deleteEvent).toMatchObject({ confirm: true, scope: 'calendar:delete' })
+  })
+
+  test("revisions are etags: reads carry them; If-Match goes to Google, whose 412 becomes RevisionMismatch with the current etag", async () => {
+    const etag = '"3181161784712000"'
+    const list = await runAction(a.listEvents!, {}, () => ({ items: [{ ...event, etag }] }))
+    expect(list.out).toMatchObject({ items: [{ id: 'evt1', revision: etag }] })
+    const ok = await runAction(a.updateEvent!, { id: 'evt1', summary: 'Retro' }, () => ({ ...event, etag }), etag)
+    expect(ok.sent[0]).toMatchObject({ method: 'PATCH', ifMatch: etag })
+    expect(ok.out).toMatchObject({ revision: etag })
+    for (const [name, input] of [['updateEvent', { id: 'evt1', summary: 'Retro' }], ['deleteEvent', { id: 'evt1' }]] as const) {
+      const stale = runAction(a[name]!, input, (req) => {
+        if (req.method !== 'GET') throw new UpstreamError(412, 'precondition failed')
+        return { ...event, etag }
+      }, '"old"')
+      await expect(stale).rejects.toBeInstanceOf(RevisionMismatch)
+      await expect(stale).rejects.toMatchObject({ current: etag })
+    }
+    expect(a.updateEvent!.revision && a.deleteEvent!.revision).toBe(true)
   })
 })
 

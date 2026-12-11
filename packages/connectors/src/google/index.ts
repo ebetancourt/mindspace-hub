@@ -1,4 +1,4 @@
-import { action, type Ctx, defineConnector, oauth2, stream, type SyncRecord, z } from '@mindspace-hub/sdk'
+import { action, type Ctx, defineConnector, oauth2, RevisionMismatch, stream, type SyncRecord, UpstreamError, z } from '@mindspace-hub/sdk'
 
 // IDs go into upstream paths, so only URL-safe characters: an id like "../x" must not reach another endpoint.
 const Id = z.string().regex(/^[\w-]{1,256}$/, 'letters, digits, _ and - only')
@@ -22,6 +22,9 @@ const eventFields = {
 const Event = () =>
   z.looseObject({
     id: z.string(),
+    etag: z.string().optional(),
+    /** The event's etag. Send it as If-Match to write only if the event is unchanged since this read. */
+    revision: z.string().optional(),
     status: z.string().optional(),
     summary: z.string().optional(),
     htmlLink: z.string().optional(),
@@ -30,6 +33,20 @@ const Event = () =>
   })
 const File = () => z.looseObject({ id: z.string(), name: z.string().optional(), mimeType: z.string().optional() })
 const Deleted = z.object({ id: z.string(), deleted: z.literal(true) })
+
+const withEtag = <T,>(e: T): T => ({ ...e, revision: (e as { etag?: string }).etag })
+/** A write to one event, with Google's own If-Match (atomic). A 412 becomes RevisionMismatch with the event's current etag. */
+async function eventWrite<T>(ctx: Ctx, id: string, init: RequestInit): Promise<T> {
+  const url = `/calendar/v3/calendars/primary/events/${id}`
+  const headers = new Headers(init.headers)
+  if (ctx.ifMatch !== undefined) headers.set('if-match', ctx.ifMatch)
+  try {
+    return await ctx.json<T>(url, { ...init, headers })
+  } catch (e) {
+    if (!(e instanceof UpstreamError && e.status === 412 && ctx.ifMatch !== undefined)) throw e
+    throw new RevisionMismatch((await ctx.json<{ etag?: string }>(url)).etag ?? '')
+  }
+}
 
 const clean = (o: Record<string, string | undefined>) =>
   Object.fromEntries(Object.entries(o).filter((e): e is [string, string] => e[1] !== undefined))
@@ -174,7 +191,10 @@ export default defineConnector({
       summary: 'List events on the primary calendar',
       input: z.object({ timeMin: z.iso.datetime().optional(), pageToken: z.string().optional() }),
       output: z.looseObject({ items: z.array(Event()), nextPageToken: z.string().optional(), nextSyncToken: z.string().optional() }),
-      run: (ctx, input) => ctx.json(`/calendar/v3/calendars/primary/events?${new URLSearchParams(clean(input))}`),
+      run: async (ctx, input) => {
+        const page = await ctx.json<{ items: z.infer<ReturnType<typeof Event>>[] }>(`/calendar/v3/calendars/primary/events?${new URLSearchParams(clean(input))}`)
+        return { ...page, items: page.items.map(withEtag) }
+      },
     }),
     // https://developers.google.com/workspace/calendar/api/v3/reference/events/insert
     createEvent: action({
@@ -184,7 +204,7 @@ export default defineConnector({
       summary: 'Create an event on the primary calendar',
       input: z.object({ ...eventFields, start: EventTime, end: EventTime }),
       output: Event(),
-      run: (ctx, event) => ctx.json('/calendar/v3/calendars/primary/events', post(event)),
+      run: async (ctx, event) => withEtag(await ctx.json('/calendar/v3/calendars/primary/events', post(event))),
     }),
     // https://developers.google.com/workspace/calendar/api/v3/reference/events/patch
     updateEvent: action({
@@ -192,9 +212,10 @@ export default defineConnector({
       path: '/calendar/events',
       scope: 'calendar:write',
       summary: 'Change an event on the primary calendar (only the fields sent)',
+      revision: true,
       input: z.object({ id: Id, ...eventFields, start: EventTime.optional(), end: EventTime.optional() }),
       output: Event(),
-      run: (ctx, { id, ...event }) => ctx.json(`/calendar/v3/calendars/primary/events/${id}`, { ...post(event), method: 'PATCH' }),
+      run: async (ctx, { id, ...event }) => withEtag(await eventWrite(ctx, id, { ...post(event), method: 'PATCH' })),
     }),
     // https://developers.google.com/workspace/calendar/api/v3/reference/events/delete (empty body on success)
     deleteEvent: action({
@@ -203,10 +224,11 @@ export default defineConnector({
       scope: 'calendar:delete',
       confirm: true,
       summary: 'Delete an event from the primary calendar',
+      revision: true,
       input: z.object({ id: Id }),
       output: Deleted,
       run: async (ctx, { id }) => {
-        await ctx.json(`/calendar/v3/calendars/primary/events/${id}`, { method: 'DELETE' })
+        await eventWrite(ctx, id, { method: 'DELETE' })
         return { id, deleted: true as const }
       },
     }),

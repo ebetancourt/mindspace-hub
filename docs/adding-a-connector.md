@@ -89,6 +89,8 @@ actions: {
 
 Path parameters (`/tasks/:id`) aren't supported yet; pass IDs in `input`. Non-GET actions require an `Idempotency-Key` header. DELETE actions must set `confirm: true`, and callers must confirm.
 
+**Revisions.** Reads return each item's `revision` where the provider has one (an etag, or a last-modified time). A write to an existing item sets `revision: true` and honours `ctx.ifMatch`, the caller's `If-Match`: when it is set and the item's current revision differs, throw `RevisionMismatch(current)` and write nothing. Use the provider's own conditional write where it has one (Google: send `If-Match`, map its 412); otherwise read the item first and compare, and mark that window with a `ponytail:` comment.
+
 ## Streams
 
 ```ts

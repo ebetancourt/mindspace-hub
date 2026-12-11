@@ -12,6 +12,9 @@
 //        (metadata and multipart upload) POST/PATCH, Todoist tasks and projects; shaped like the docs
 //   the raw proxy's reads (#20): GET /google/gmail/v1/users/me/messages/<id>[/attachments/<id>], and
 //        GET /google/drive/v3/files/<id> (?alt=media: 256 bytes, every byte value, application/octet-stream)
+//   revisions (#66): every Calendar event's etag is FAKE_ETAG, and a PATCH or DELETE with another If-Match is 412
+//        (GET /google/calendar/v3/calendars/primary/events/<id> reads one event); every Todoist task and project
+//        was last updated at FAKE_UPDATED_AT (GET /todoist/tasks/<id>, /todoist/projects/<id> read one).
 //   ?fail=<status> or q=fail:<status> on any API call answers that status; GET /calls counts
 //        Google and Todoist API calls per 'METHOD /provider/path', and GET /last?call=<that key>
 //        returns the last request there (contentType, body, and the header names it carried).
@@ -49,6 +52,10 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 /** A stable upstream account id for an account name. */
 export const fakeAccountId = (account: string) => createHash('sha256').update(account).digest('hex').slice(0, 12)
 
+/** The one revision every fake Calendar event and Todoist item has (#66): a write with another is stale. */
+export const FAKE_ETAG = '"3181161784712000"'
+export const FAKE_UPDATED_AT = '2026-12-01T10:00:00.000000Z'
+
 let made = 0
 /** The write actions (#13), shaped like the providers' documented responses. undefined: not a write route; null: 204. */
 function write(provider: string, method: string, path: string, raw: string): object | null | undefined {
@@ -70,9 +77,9 @@ function write(provider: string, method: string, path: string, raw: string): obj
       return { id, threadId: 't1', labelIds: [...labels] }
     }
     if (method === 'POST' && path === '/gmail/v1/users/me/drafts') return { id: `r-${n}`, message: { id: `m-${n}`, threadId: b.message?.threadId ?? `t-${n}`, labelIds: ['DRAFT'] } }
-    if (method === 'POST' && path === '/calendar/v3/calendars/primary/events') return { kind: 'calendar#event', id: `ev${n}`, status: 'confirmed', htmlLink: `https://calendar.example/ev${n}`, ...b }
+    if (method === 'POST' && path === '/calendar/v3/calendars/primary/events') return { kind: 'calendar#event', etag: FAKE_ETAG, id: `ev${n}`, status: 'confirmed', htmlLink: `https://calendar.example/ev${n}`, ...b }
     if ((id = m(/^\/calendar\/v3\/calendars\/primary\/events\/([\w-]+)$/))) {
-      if (method === 'PATCH') return { kind: 'calendar#event', id, status: 'confirmed', summary: 'Fake event', ...b }
+      if (method === 'PATCH') return { kind: 'calendar#event', etag: FAKE_ETAG, id, status: 'confirmed', summary: 'Fake event', ...b }
       if (method === 'DELETE') return null
     }
     // Drive: metadata as JSON, or the first part of a multipart upload.
@@ -83,15 +90,15 @@ function write(provider: string, method: string, path: string, raw: string): obj
   }
   if (provider === 'todoist') {
     let id: string | undefined
-    if (method === 'POST' && path === '/tasks') return { id: `task${n}`, content: '', description: '', checked: false, priority: 1, labels: [], due: null, ...b }
+    if (method === 'POST' && path === '/tasks') return { id: `task${n}`, content: '', description: '', checked: false, priority: 1, labels: [], due: null, updated_at: FAKE_UPDATED_AT, ...b }
     if (method === 'POST' && m(/^\/tasks\/([\w-]+)\/close$/)) return null
     if ((id = m(/^\/tasks\/([\w-]+)$/))) {
-      if (method === 'POST') return { id, content: 'Buy milk', checked: false, ...b }
+      if (method === 'POST') return { id, content: 'Buy milk', checked: false, updated_at: FAKE_UPDATED_AT, ...b }
       if (method === 'DELETE') return null
     }
-    if (method === 'POST' && path === '/projects') return { id: `proj${n}`, name: '', color: 'charcoal', is_favorite: false, ...b }
+    if (method === 'POST' && path === '/projects') return { id: `proj${n}`, name: '', color: 'charcoal', is_favorite: false, updated_at: FAKE_UPDATED_AT, ...b }
     if ((id = m(/^\/projects\/([\w-]+)$/))) {
-      if (method === 'POST') return { id, name: 'Inbox', color: 'charcoal', is_favorite: false, ...b }
+      if (method === 'POST') return { id, name: 'Inbox', color: 'charcoal', is_favorite: false, updated_at: FAKE_UPDATED_AT, ...b }
       if (method === 'DELETE') return null
     }
   }
@@ -326,6 +333,11 @@ export function startFakeUpstream(port = 0, host = '127.0.0.1') {
     calls.set(`${req.method} /${provider}${path}`, (calls.get(`${req.method} /${provider}${path}`) ?? 0) + 1)
     last.set(`${req.method} /${provider}${path}`, { contentType: req.headers['content-type'] ?? '', body: raw, headerNames: Object.keys(req.headers).sort() })
     if (failWith) return json(failWith, { error: 'fake failure' })
+    // Google's conditional write: an If-Match that isn't the event's etag is 412, and nothing changes.
+    const ifMatch = req.headers['if-match']
+    if (provider === 'google' && ifMatch !== undefined && ifMatch !== FAKE_ETAG && /^\/calendar\/v3\/calendars\/primary\/events\/[\w-]+$/.test(path)) {
+      return json(412, { error: { code: 412, message: 'Precondition Failed' } })
+    }
     const written = write(provider, req.method!, path, raw)
     if (written === null) return res.writeHead(204).end()
     if (written) return json(200, written)
@@ -335,9 +347,12 @@ export function startFakeUpstream(port = 0, host = '127.0.0.1') {
     if (feed && account.startsWith('syncfail')) return json(500, { error: 'backend_error' })
     if (feed) return json(...feed)
     if (req.method === 'GET' && provider === 'google' && path === '/gmail/v1/users/me/messages') return json(200, { messages: [{ id: 'm1', threadId: 't1' }], resultSizeEstimate: 1 })
-    if (req.method === 'GET' && provider === 'google' && path === '/calendar/v3/calendars/primary/events') return json(200, { kind: 'calendar#events', items: [{ id: 'e1', summary: `${account}'s event` }] })
+    if (req.method === 'GET' && provider === 'google' && path === '/calendar/v3/calendars/primary/events') return json(200, { kind: 'calendar#events', items: [{ id: 'e1', etag: FAKE_ETAG, summary: `${account}'s event` }] })
     if (req.method === 'GET' && provider === 'google' && path === '/drive/v3/files') return json(200, { kind: 'drive#fileList', files: [{ id: 'f1', name: 'Notes', mimeType: 'text/plain' }] })
     let rid: string | undefined
+    if (req.method === 'GET' && provider === 'google' && (rid = /^\/calendar\/v3\/calendars\/primary\/events\/([\w-]+)$/.exec(path)?.[1])) return json(200, { kind: 'calendar#event', etag: FAKE_ETAG, id: rid, status: 'confirmed', summary: 'Fake event' })
+    if (req.method === 'GET' && provider === 'todoist' && (rid = /^\/tasks\/([\w-]+)$/.exec(path)?.[1])) return json(200, { id: rid, content: 'Buy milk', checked: false, updated_at: FAKE_UPDATED_AT })
+    if (req.method === 'GET' && provider === 'todoist' && (rid = /^\/projects\/([\w-]+)$/.exec(path)?.[1])) return json(200, { id: rid, name: 'Inbox', color: 'charcoal', is_favorite: false, updated_at: FAKE_UPDATED_AT })
     if (req.method === 'GET' && provider === 'google' && (rid = /^\/drive\/v3\/files\/([\w-]+)$/.exec(path)?.[1])) {
       if (url.searchParams.get('alt') !== 'media') return json(200, { kind: 'drive#file', id: rid, name: 'photo.bin', mimeType: 'application/octet-stream' })
       return res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': 256, 'set-cookie': 'fake=1' }).end(Buffer.from(Array.from({ length: 256 }, (_, i) => i)))
@@ -346,7 +361,7 @@ export function startFakeUpstream(port = 0, host = '127.0.0.1') {
     if (req.method === 'GET' && provider === 'google' && (rid = /^\/gmail\/v1\/users\/me\/messages\/([\w-]+)$/.exec(path)?.[1])) {
       return json(200, url.searchParams.get('format') === 'raw' ? { id: rid, raw: 'U3ViamVjdDogSGkNCg0KSGVsbG8' } : { id: rid, threadId: 't1', labelIds: ['INBOX'], snippet: 'Hello' })
     }
-    if (req.method === 'GET' && provider === 'todoist' && path === '/tasks') return json(200, { results: [{ id: 't1', content: 'Buy milk' }], next_cursor: null })
+    if (req.method === 'GET' && provider === 'todoist' && path === '/tasks') return json(200, { results: [{ id: 't1', content: 'Buy milk', updated_at: FAKE_UPDATED_AT }], next_cursor: null })
     json(404, { error: 'not_found' })
   })
 

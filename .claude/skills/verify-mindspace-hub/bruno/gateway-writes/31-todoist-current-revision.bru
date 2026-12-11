@@ -1,0 +1,34 @@
+meta {
+  name: Todoist: change a task with its current revision
+  type: http
+  seq: 31
+}
+
+patch {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/tasks
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+  If-Match: 2026-12-01T10:00:00.000000Z
+}
+
+body:json {
+  { "id": "taskrev", "content": "Current" }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+tests {
+  test("200: the check read the task, then the write went through", async function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.include({ id: "taskrev", content: "Current", revision: "2026-12-01T10:00:00.000000Z" });
+    const calls = (await require("axios").get(`${bru.getEnvVar("upstream")}/calls`)).data;
+    expect(calls["POST /todoist/tasks/taskrev"]).to.equal(1);
+  });
+}

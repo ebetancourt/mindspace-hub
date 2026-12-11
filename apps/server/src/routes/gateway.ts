@@ -1,7 +1,7 @@
 import { Readable } from 'node:stream'
 import { connectorById, connectors } from '@mindspace-hub/connectors'
 import { schema, withTenant } from '@mindspace-hub/db'
-import { type Action, type Connector, type Ctx, UpstreamError } from '@mindspace-hub/sdk'
+import { type Action, type Connector, type Ctx, RevisionMismatch, UpstreamError } from '@mindspace-hub/sdk'
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { App, Deps } from '../app.ts'
@@ -10,12 +10,13 @@ import { BlockedAddress } from '../services/ssrf.ts'
 import { sha256 } from './auth.ts'
 import { bearer } from './tokens.ts'
 
-/** Every gateway error. `upstreamStatus` and `retried` are set when the upstream failed. */
+/** Every gateway error. `upstreamStatus` and `retried` are set when the upstream failed, `revision` (the item's current one) on a 412. */
 export const GatewayErr = z.object({
   error: z.string(),
   message: z.string().optional(),
   upstreamStatus: z.number().int().optional(),
   retried: z.boolean().optional(),
+  revision: z.string().optional(),
 })
 type Reply = { status: number; body: unknown }
 
@@ -49,6 +50,7 @@ export function mountConnector(app: App, deps: Deps, c: Connector) {
     const headers = z.looseObject({
       ...(idempotent && { 'idempotency-key': z.string().optional().meta({ description: 'Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours.' }) }),
       ...(a.confirm && { confirm: z.string().optional().meta({ description: 'Required: `true`.' }) }),
+      ...(a.revision && { 'if-match': z.string().optional().meta({ description: "Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412." }) }),
     })
     app.route({
       method: a.method,
@@ -63,6 +65,7 @@ export function mountConnector(app: App, deps: Deps, c: Connector) {
           `Requires the \`${a.scope}\` scope.`,
           idempotent && 'Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.',
           a.confirm && 'Send `Confirm: true`.',
+          a.revision && 'Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).',
         ]
           .filter(Boolean)
           .join(' '),
@@ -77,6 +80,7 @@ export function mountConnector(app: App, deps: Deps, c: Connector) {
           403: GatewayErr,
           404: GatewayErr,
           409: GatewayErr,
+          ...(a.revision && { 412: GatewayErr }),
           ...(idempotent && { 422: GatewayErr }),
           429: GatewayErr,
           '5xx': GatewayErr,
@@ -128,6 +132,12 @@ async function run(deps: Deps, c: Connector, a: Action, idempotent: boolean, req
   const conn = req.gatewayConnection!
   const send = (r: Reply) => reply.code(r.status).send(r.body)
 
+  const ifMatch = req.headers['if-match']
+  if (ifMatch !== undefined) {
+    if (!a.revision) return send(fail(400, 'revision_not_supported', 'This action does not take If-Match.'))
+    // Printable ASCII: it may go upstream as a header (an MCP call injects it, so it was never checked as one).
+    if (!/^[\x20-\x7e]{1,255}$/.test(ifMatch)) return send(fail(400, 'invalid_request', 'If-Match must be 1-255 printable ASCII characters.'))
+  }
   if (a.confirm && req.headers.confirm !== 'true') return send(fail(400, 'confirmation_required', 'This action needs the header Confirm: true.'))
   const stop = unusable(conn)
   if (stop) return send(stop)
@@ -138,7 +148,8 @@ async function run(deps: Deps, c: Connector, a: Action, idempotent: boolean, req
     const sent = req.headers['idempotency-key']
     if (typeof sent !== 'string' || !sent || sent.length > 255) return send(fail(400, 'idempotency_key_required', 'Send an Idempotency-Key header (1-255 characters).'))
     key = `idempotency:${t.workspaceId}:${sha256(sent)}`
-    const fingerprint = sha256(JSON.stringify([req.method, req.url, req.body ?? null]))
+    // If-Match is part of the request: the same key with another revision is a different request (422), not a replay.
+    const fingerprint = sha256(JSON.stringify([req.method, req.url, req.body ?? null, ...(ifMatch !== undefined ? [ifMatch] : [])]))
     const claimed = await deps.redis.set(key, JSON.stringify({ fingerprint }), 'EX', PENDING_S, 'NX')
     if (!claimed) {
       const raw = await deps.redis.get(key)
@@ -158,11 +169,12 @@ async function run(deps: Deps, c: Connector, a: Action, idempotent: boolean, req
     }
   }
 
-  const ctx = await openCtx(deps, c, req)
-  if (isReply(ctx)) {
+  const opened = await openCtx(deps, c, req)
+  if (isReply(opened)) {
     if (key) await deps.redis.del(key)
-    return send(ctx)
+    return send(opened)
   }
+  const ctx: Ctx = ifMatch !== undefined ? { ...opened, ifMatch } : opened
 
   let result: Reply
   let retried = false
@@ -173,6 +185,10 @@ async function run(deps: Deps, c: Connector, a: Action, idempotent: boolean, req
       result = parsed.success ? { status: 200, body: parsed.data ?? null } : fail(502, 'upstream_unexpected_response', 'The upstream answered in a shape this action does not know.', { retried })
       if (!parsed.success) req.log.warn({ issues: parsed.error.issues.slice(0, 5) }, 'gateway: output did not match the schema')
     } catch (e) {
+      if (e instanceof RevisionMismatch) {
+        result = fail(412, 'revision_mismatch', e.message, { revision: e.current })
+        break
+      }
       const transient = isTransient(e)
       // Reads are retried once on a transient failure; writes never are (the first may have landed).
       if (transient && a.method === 'GET' && !retried) {
@@ -188,13 +204,16 @@ async function run(deps: Deps, c: Connector, a: Action, idempotent: boolean, req
   return send(result)
 }
 
-const fail = (status: number, error: string, message?: string, extra?: { upstreamStatus?: number; retried?: boolean }): Reply => ({
+const fail = (status: number, error: string, message?: string, extra?: { upstreamStatus?: number; retried?: boolean; revision?: string }): Reply => ({
   status,
   body: { error, ...(message && { message }), ...extra },
 })
 
 const isTimeout = (e: unknown) => e instanceof Error && (e.name === 'TimeoutError' || (e.cause instanceof Error && e.cause.name === 'TimeoutError'))
 const isNetwork = (e: unknown) => e instanceof TypeError && e.message === 'fetch failed'
+/** A proxy failure worth an error log: not the upstream's own answer (an UpstreamError, e.g. a status outside
+ * 200-599 behind a query-string key), a timeout, a network failure or a blocked address. */
+export const unexpected = (e: unknown) => !(e instanceof UpstreamError) && !isTimeout(e) && !isNetwork(e) && !(e instanceof BlockedAddress)
 const isTransient = (e: unknown) => (e instanceof UpstreamError && e.status >= 500) || isTimeout(e) || isNetwork(e)
 
 /** An upstream failure keeps its status class: a 4xx stays that 4xx (a 401 becomes 403, so it
@@ -294,7 +313,7 @@ export function mountProxy(app: App, deps: Deps, c: Connector) {
         // ponytail: ctx.fetch's 30 s timeout covers the whole body, so a slower download is cut off. Pass a longer signal when one needs it.
         res = await ctx.fetch(path + query, { headers })
       } catch (e) {
-        if (!(e instanceof UpstreamError) && !isTimeout(e) && !isNetwork(e) && !(e instanceof BlockedAddress)) req.log.error({ err: e }, 'gateway: proxy failed')
+        if (unexpected(e)) req.log.error({ err: e }, 'gateway: proxy failed')
         return send(upstreamFailure(e, false))
       }
       for (const h of PASS_DOWN) if (res.headers.has(h)) reply.header(h, res.headers.get(h))
@@ -380,7 +399,7 @@ export async function mcpProxy(app: App, deps: Deps) {
           await audit(deps, `${c.id}.mcp`)(req, reply.code(499), null)
           return reply
         }
-        if (!isTimeout(e) && !isNetwork(e) && !(e instanceof BlockedAddress)) req.log.error({ err: e }, 'gateway: mcp proxy failed')
+        if (unexpected(e)) req.log.error({ err: e }, 'gateway: mcp proxy failed')
         return send(upstreamFailure(e, false))
       } finally {
         clearTimeout(late)

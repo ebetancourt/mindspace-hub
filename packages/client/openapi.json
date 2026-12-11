@@ -2186,6 +2186,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2216,6 +2219,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2246,6 +2252,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2276,6 +2285,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2306,6 +2318,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2336,6 +2351,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2366,6 +2384,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2495,6 +2516,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2525,6 +2549,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2555,6 +2582,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2585,6 +2615,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2615,6 +2648,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2645,6 +2681,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2675,6 +2714,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2705,6 +2747,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2820,6 +2865,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2850,6 +2898,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2880,6 +2931,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2910,6 +2964,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2940,6 +2997,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2970,6 +3030,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3000,6 +3063,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3030,6 +3096,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3182,6 +3251,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3212,6 +3284,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3242,6 +3317,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3272,6 +3350,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3302,6 +3383,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3332,6 +3416,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3362,6 +3449,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3392,6 +3482,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3464,6 +3557,12 @@
                           "id": {
                             "type": "string"
                           },
+                          "etag": {
+                            "type": "string"
+                          },
+                          "revision": {
+                            "type": "string"
+                          },
                           "status": {
                             "type": "string"
                           },
@@ -3525,6 +3624,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3555,6 +3657,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3585,6 +3690,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3615,6 +3723,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3645,6 +3756,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3675,6 +3789,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3705,6 +3822,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3842,6 +3962,12 @@
                     "id": {
                       "type": "string"
                     },
+                    "etag": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string"
                     },
@@ -3890,6 +4016,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3920,6 +4049,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3950,6 +4082,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -3980,6 +4115,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4010,6 +4148,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4040,6 +4181,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4070,6 +4214,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4100,6 +4247,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4118,7 +4268,7 @@
         "tags": [
           "Google"
         ],
-        "description": "Requires the `calendar:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.",
+        "description": "Requires the `calendar:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).",
         "requestBody": {
           "required": true,
           "content": {
@@ -4222,6 +4372,15 @@
             "name": "idempotency-key",
             "required": false,
             "description": "Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "description": "Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412."
           }
         ],
         "security": [
@@ -4238,6 +4397,12 @@
                   "type": "object",
                   "properties": {
                     "id": {
+                      "type": "string"
+                    },
+                    "etag": {
+                      "type": "string"
+                    },
+                    "revision": {
                       "type": "string"
                     },
                     "status": {
@@ -4288,6 +4453,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4318,6 +4486,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4348,6 +4519,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4378,6 +4552,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4408,6 +4585,42 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "upstreamStatus": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "retried": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4438,6 +4651,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4468,6 +4684,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4498,6 +4717,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4516,7 +4738,7 @@
         "tags": [
           "Google"
         ],
-        "description": "Requires the `calendar:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`.",
+        "description": "Requires the `calendar:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).",
         "requestBody": {
           "required": true,
           "content": {
@@ -4564,6 +4786,15 @@
             "name": "confirm",
             "required": false,
             "description": "Required: `true`."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "description": "Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412."
           }
         ],
         "security": [
@@ -4618,6 +4849,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4648,6 +4882,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4678,6 +4915,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4708,6 +4948,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4738,6 +4981,42 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "upstreamStatus": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "retried": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4768,6 +5047,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4798,6 +5080,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4828,6 +5113,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4946,6 +5234,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -4976,6 +5267,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5006,6 +5300,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5036,6 +5333,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5066,6 +5366,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5096,6 +5399,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5126,6 +5432,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5254,6 +5563,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5284,6 +5596,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5314,6 +5629,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5344,6 +5662,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5374,6 +5695,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5404,6 +5728,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5434,6 +5761,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5464,6 +5794,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5588,6 +5921,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5618,6 +5954,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5648,6 +5987,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5678,6 +6020,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5708,6 +6053,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5738,6 +6086,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5768,6 +6119,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5798,6 +6152,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5901,6 +6258,13 @@
                               }
                             },
                             "additionalProperties": {}
+                          },
+                          "updated_at": {
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "revision": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -5944,6 +6308,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -5974,6 +6341,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6004,6 +6374,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6034,6 +6407,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6064,6 +6440,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6094,6 +6473,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6124,6 +6506,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6262,6 +6647,13 @@
                         }
                       },
                       "additionalProperties": {}
+                    },
+                    "updated_at": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6293,6 +6685,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6323,6 +6718,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6353,6 +6751,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6383,6 +6784,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6413,6 +6817,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6443,6 +6850,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6473,6 +6883,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6503,6 +6916,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6521,7 +6937,7 @@
         "tags": [
           "Todoist"
         ],
-        "description": "Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.",
+        "description": "Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).",
         "requestBody": {
           "required": true,
           "content": {
@@ -6590,6 +7006,15 @@
             "name": "idempotency-key",
             "required": false,
             "description": "Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "description": "Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412."
           }
         ],
         "security": [
@@ -6641,6 +7066,13 @@
                         }
                       },
                       "additionalProperties": {}
+                    },
+                    "updated_at": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6672,6 +7104,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6702,6 +7137,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6732,6 +7170,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6762,6 +7203,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6792,6 +7236,42 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "upstreamStatus": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "retried": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6822,6 +7302,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6852,6 +7335,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6882,6 +7368,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6900,7 +7389,7 @@
         "tags": [
           "Todoist"
         ],
-        "description": "Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`.",
+        "description": "Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).",
         "requestBody": {
           "required": true,
           "content": {
@@ -6948,6 +7437,15 @@
             "name": "confirm",
             "required": false,
             "description": "Required: `true`."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "description": "Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412."
           }
         ],
         "security": [
@@ -7002,6 +7500,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7032,6 +7533,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7062,6 +7566,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7092,6 +7599,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7122,6 +7632,42 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "upstreamStatus": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "retried": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7152,6 +7698,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7182,6 +7731,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7212,6 +7764,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7232,7 +7787,7 @@
         "tags": [
           "Todoist"
         ],
-        "description": "Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.",
+        "description": "Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).",
         "requestBody": {
           "required": true,
           "content": {
@@ -7271,6 +7826,15 @@
             "name": "idempotency-key",
             "required": false,
             "description": "Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "description": "Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412."
           }
         ],
         "security": [
@@ -7325,6 +7889,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7355,6 +7922,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7385,6 +7955,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7415,6 +7988,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7445,6 +8021,42 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "upstreamStatus": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "retried": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7475,6 +8087,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7505,6 +8120,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7535,6 +8153,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7632,6 +8253,13 @@
                     },
                     "is_favorite": {
                       "type": "boolean"
+                    },
+                    "updated_at": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7663,6 +8291,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7693,6 +8324,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7723,6 +8357,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7753,6 +8390,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7783,6 +8423,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7813,6 +8456,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7843,6 +8489,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7873,6 +8522,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7891,7 +8543,7 @@
         "tags": [
           "Todoist"
         ],
-        "description": "Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.",
+        "description": "Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).",
         "requestBody": {
           "required": true,
           "content": {
@@ -7942,6 +8594,15 @@
             "name": "idempotency-key",
             "required": false,
             "description": "Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "description": "Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412."
           }
         ],
         "security": [
@@ -7968,6 +8629,13 @@
                     },
                     "is_favorite": {
                       "type": "boolean"
+                    },
+                    "updated_at": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -7999,6 +8667,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8029,6 +8700,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8059,6 +8733,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8089,6 +8766,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8119,6 +8799,42 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "upstreamStatus": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "retried": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8149,6 +8865,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8179,6 +8898,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8209,6 +8931,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8227,7 +8952,7 @@
         "tags": [
           "Todoist"
         ],
-        "description": "Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`.",
+        "description": "Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).",
         "requestBody": {
           "required": true,
           "content": {
@@ -8275,6 +9000,15 @@
             "name": "confirm",
             "required": false,
             "description": "Required: `true`."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "header",
+            "name": "if-match",
+            "required": false,
+            "description": "Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412."
           }
         ],
         "security": [
@@ -8329,6 +9063,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8359,6 +9096,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8389,6 +9129,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8419,6 +9162,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8449,6 +9195,42 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "upstreamStatus": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "retried": {
+                      "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8479,6 +9261,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8509,6 +9294,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8539,6 +9327,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8606,6 +9397,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8636,6 +9430,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8666,6 +9463,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8696,6 +9496,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8726,6 +9529,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8756,6 +9562,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -8786,6 +9595,9 @@
                     },
                     "retried": {
                       "type": "boolean"
+                    },
+                    "revision": {
+                      "type": "string"
                     }
                   },
                   "required": [

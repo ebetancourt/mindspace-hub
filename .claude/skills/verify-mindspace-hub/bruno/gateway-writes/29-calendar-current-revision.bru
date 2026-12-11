@@ -1,0 +1,32 @@
+meta {
+  name: Calendar: change an event with its current revision
+  type: http
+  seq: 29
+}
+
+patch {
+  url: {{baseUrl}}/v1/google/{{googleConn}}/calendar/events
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+  If-Match: "3181161784712000"
+}
+
+body:json {
+  { "id": "evrev", "summary": "Current" }
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+}
+
+tests {
+  test("200, and the answer carries the new revision", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody()).to.include({ id: "evrev", summary: "Current", revision: "\"3181161784712000\"" });
+  });
+}

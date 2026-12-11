@@ -109,6 +109,7 @@ async function toolsFor({ db }: Deps, t: Bearer) {
               ...(input && { input }),
               ...(idempotent && { idempotencyKey: { type: 'string', minLength: 1, maxLength: 255, description: 'A new key per write; the same key when retrying it returns the stored result instead of writing twice.' } }),
               ...(a.confirm && { confirm: { type: 'boolean', description: 'true only after the person confirmed this.' } }),
+              ...(a.revision && { expectedRevision: { type: 'string', minLength: 1, maxLength: 255, description: "The item's revision from your last read: the write is refused if the item has changed since." } }),
             },
             required: ['connectionId', ...(idempotent ? ['idempotencyKey'] : [])],
             additionalProperties: false,
@@ -124,13 +125,14 @@ const Args = z.strictObject({ // as advertised (additionalProperties: false): a 
   input: z.record(z.string(), z.unknown()).optional(),
   idempotencyKey: z.string().optional(),
   confirm: z.boolean().optional(),
+  expectedRevision: z.string().optional(),
 })
 
 /** One tool call: the gateway route, injected with the caller's token. Its JSON body is the tool result; a 4xx or 5xx is an error result. */
 async function call(app: App, authorization: string, ip: string, c: Connector, a: Action, raw: unknown) {
   const args = Args.safeParse(raw ?? {})
   if (!args.success) return refused({ error: 'invalid_request', message: z.prettifyError(args.error) })
-  const { connectionId, input = {}, idempotencyKey, confirm } = args.data
+  const { connectionId, input = {}, idempotencyKey, confirm, expectedRevision } = args.data
   const get = a.method === 'GET'
   // ponytail: GET inputs are flat strings today; an array or object field would need its own query encoding.
   const query = get ? new URLSearchParams(Object.entries(input).flatMap(([k, v]) => (v == null ? [] : [[k, String(v)]]))).toString() : ''
@@ -143,6 +145,7 @@ async function call(app: App, authorization: string, ip: string, c: Connector, a
       authorization,
       ...(idempotencyKey !== undefined && { 'idempotency-key': idempotencyKey }),
       ...(confirm === true && { confirm: 'true' }),
+      ...(expectedRevision !== undefined && { 'if-match': expectedRevision }),
     },
     ...(!get && { payload: input }),
   })
@@ -155,6 +158,8 @@ async function call(app: App, authorization: string, ip: string, c: Connector, a
 const ARG_HINTS: Record<string, string> = {
   confirmation_required: 'This deletes data. Ask the person, then call again with confirm: true.',
   idempotency_key_required: 'Send an idempotencyKey (1-255 characters).',
+  revision_not_supported: 'This tool does not take expectedRevision.',
+  revision_mismatch: 'The item changed since that revision: read it again (its current revision is in this result), then decide.',
 }
 
 const refused = (body: unknown) => ({ content: [{ type: 'text', text: JSON.stringify(body) }], isError: true })
