@@ -193,7 +193,7 @@ export default defineConnector({
       output: z.looseObject({ items: z.array(Event()), nextPageToken: z.string().optional(), nextSyncToken: z.string().optional() }),
       run: async (ctx, input) => {
         const page = await ctx.json<{ items: z.infer<ReturnType<typeof Event>>[] }>(`/calendar/v3/calendars/primary/events?${new URLSearchParams(clean(input))}`)
-        return { ...page, items: (page.items ?? []).map(withEtag) }
+        return Array.isArray(page?.items) ? { ...page, items: page.items.map(withEtag) } : page // a malformed page: the output schema answers 502
       },
     }),
     // https://developers.google.com/workspace/calendar/api/v3/reference/events/insert

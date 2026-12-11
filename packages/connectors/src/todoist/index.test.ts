@@ -84,3 +84,7 @@ test("revisions are updated_at: reads carry them; with If-Match a write first re
   // No If-Match: no extra read.
   expect((await runAction(a.completeTask!, { id: task.id }, () => null)).sent).toEqual([{ method: 'POST', url: `/tasks/${task.id}/close` }])
 })
+
+test('a list page without its array is passed through, so the output schema refuses it (502), not read as empty', async () => {
+  await expect(runAction(a.listTasks!, {}, () => ({ error: 'x' }))).rejects.toThrow()
+})

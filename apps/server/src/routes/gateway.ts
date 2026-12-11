@@ -50,7 +50,7 @@ export function mountConnector(app: App, deps: Deps, c: Connector) {
     const headers = z.looseObject({
       ...(idempotent && { 'idempotency-key': z.string().optional().meta({ description: 'Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours.' }) }),
       ...(a.confirm && { confirm: z.string().optional().meta({ description: 'Required: `true`.' }) }),
-      ...(a.revision && { 'if-match': z.string().optional().meta({ description: "Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412." }) }),
+      ...(a.revision && { 'if-match': z.string().optional().meta({ description: "Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412." }) }),
     })
     app.route({
       method: a.method,

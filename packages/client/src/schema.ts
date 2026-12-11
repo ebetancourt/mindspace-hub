@@ -2516,7 +2516,7 @@ export interface operations {
                 "idempotency-key"?: string;
                 /** @description Required: `true`. */
                 confirm?: string;
-                /** @description Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412. */
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
                 "if-match"?: string;
             };
             path: {
@@ -2688,7 +2688,7 @@ export interface operations {
             header?: {
                 /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
                 "idempotency-key"?: string;
-                /** @description Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412. */
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
                 "if-match"?: string;
             };
             path: {
@@ -3685,7 +3685,7 @@ export interface operations {
                 "idempotency-key"?: string;
                 /** @description Required: `true`. */
                 confirm?: string;
-                /** @description Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412. */
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
                 "if-match"?: string;
             };
             path: {
@@ -3857,7 +3857,7 @@ export interface operations {
             header?: {
                 /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
                 "idempotency-key"?: string;
-                /** @description Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412. */
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
                 "if-match"?: string;
             };
             path: {
@@ -4050,7 +4050,7 @@ export interface operations {
             header?: {
                 /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
                 "idempotency-key"?: string;
-                /** @description Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412. */
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
                 "if-match"?: string;
             };
             path: {
@@ -4387,7 +4387,7 @@ export interface operations {
                 "idempotency-key"?: string;
                 /** @description Required: `true`. */
                 confirm?: string;
-                /** @description Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412. */
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
                 "if-match"?: string;
             };
             path: {
@@ -4559,7 +4559,7 @@ export interface operations {
             header?: {
                 /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
                 "idempotency-key"?: string;
-                /** @description Optional: the item's `revision` from a read. If the item has changed since, the write is not made and the answer is 412. */
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
                 "if-match"?: string;
             };
             path: {
