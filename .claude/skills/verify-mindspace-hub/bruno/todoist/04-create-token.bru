@@ -1,0 +1,27 @@
+meta {
+  name: Create a token with the three Todoist scopes
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/v1/tokens
+  body: json
+  auth: none
+}
+
+headers {
+  Cookie: {{csrfCookie}}={{csrf}}; {{sessionCookie}}={{session}}
+  X-CSRF-Token: {{csrf}}
+}
+
+body:json {
+  {"name": "Bruno Todoist", "scopes": ["todoist:read", "todoist:write", "todoist:delete"]}
+}
+
+tests {
+  test("201", function () {
+    expect(res.getStatus()).to.equal(201);
+    bru.setVar('token', res.getBody().secret);
+  });
+}

@@ -61,7 +61,7 @@ Expect 13 tests passed, none skipped.
 ## Gotchas
 
 - Every Bruno request and drive shares 127.0.0.1, so they share the failed-lookup budget: 10 bad tokens a minute. The drive spends 2 (a forged token and the revoked one), `bru tokens` 1. A debug loop that sends bad tokens will start getting 429 on good ones for a minute.
-- Bruno signs up 12 times: `auth` twice, and once each in `connect`, `connect-api-key`, `connections`, `gateway`, `gateway-writes`, `mcp-proxy`, `me`, `proxy`, `sync` and `tokens` (`hub-mcp` seeds its session instead). Each drive signs up once. The sign-up budget is 10 a minute per IP ([sign-in.md](sign-in.md)), so `mcp-proxy/02` and `tokens/02` sign up in their pre-request scripts and wait out the window when it is full ([mcp-proxy.md](mcp-proxy.md)).
+- Bruno signs up 12 times: `auth` twice, and once each in `connect`, `connect-api-key`, `connections`, `gateway`, `gateway-writes`, `mcp-proxy`, `me`, `proxy`, `sync` and `tokens` (`hub-mcp` and `todoist` seed their session instead). Each drive signs up once. The sign-up budget is 10 a minute per IP ([sign-in.md](sign-in.md)), so `mcp-proxy/02` and `tokens/02` sign up in their pre-request scripts and wait out the window when it is full ([mcp-proxy.md](mcp-proxy.md)).
 - The create dialog scrolls when its scope list is taller than the window (fifteen scopes on the verify instance no longer fit a short one).
 - While the create dialog is open, the page behind it is out of the accessibility tree, so `click_button("Create token")` finds only the dialog's button. Tick a scope with `click_button("<description> (<scope>)", role="checkbox")`.
 - The clipboard needs `cdp("Browser.grantPermissions", permissions=["clipboardReadWrite", "clipboardSanitizedWrite"])` in headless Chromium.

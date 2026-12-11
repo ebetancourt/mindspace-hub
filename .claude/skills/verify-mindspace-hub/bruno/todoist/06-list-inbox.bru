@@ -1,0 +1,24 @@
+meta {
+  name: Todoist: list the inbox
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/tasks/inbox
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200 list the inbox", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b.inbox_project_id).to.equal('inbox1');
+    expect(b.results[0].id).to.equal('t1');
+  });
+}

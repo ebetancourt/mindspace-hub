@@ -237,12 +237,24 @@ function signedCtx(connector: Connector, secret: unknown, conn: ConnectionRef): 
   }
 }
 
+/** How long a 429 asks us to wait, in seconds: the Retry-After header (seconds or a date), else Todoist's
+ * `error_extra.retry_after` in the body. Undefined when it doesn't say. */
+async function retryAfter(res: Response): Promise<number | undefined> {
+  const header = res.headers.get('retry-after')
+  const seconds = header === null ? NaN : /^\d+$/.test(header) ? Number(header) : Math.ceil((Date.parse(header) - Date.now()) / 1000)
+  if (Number.isFinite(seconds)) return Math.max(0, seconds)
+  const body = await res.json().catch(() => null)
+  const said = (body as { error_extra?: { retry_after?: unknown } } | null)?.error_extra?.retry_after
+  return typeof said === 'number' && Number.isFinite(said) && said >= 0 ? Math.ceil(said) : undefined
+}
+
 /** ctx.json: fetch, throw on non-2xx, parse. An empty body (a 204) is null; a body that isn't JSON throws. */
 const jsonVia =
   (connector: Connector, fetch: Ctx['fetch']): Ctx['json'] =>
   async <T>(url: string, init?: RequestInit) => {
     const res = await fetch(url, init)
     const said = `${connector.id}: ${init?.method ?? 'GET'} ${url} returned ${res.status}`
+    if (res.status === 429) throw new UpstreamError(429, said, await retryAfter(res))
     if (!res.ok) throw new UpstreamError(res.status, said)
     const text = await res.text()
     if (!text) return null as T

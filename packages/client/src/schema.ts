@@ -408,6 +408,106 @@ export interface paths {
         patch: operations["todoist.updateTask"];
         trace?: never;
     };
+    "/v1/todoist/{connectionId}/tasks/inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the tasks in the inbox
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.listInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/tasks/filter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List tasks matching a filter query
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.filterTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/tasks/completed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List tasks completed in a time range
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.listCompletedTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one active task
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.getTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/tasks/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a task to a project, a section or under another task
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
+         */
+        post: operations["todoist.moveTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/todoist/{connectionId}/tasks/complete": {
         parameters: {
             query?: never;
@@ -428,7 +528,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/todoist/{connectionId}/projects": {
+    "/v1/todoist/{connectionId}/tasks/reopen": {
         parameters: {
             query?: never;
             header?: never;
@@ -436,6 +536,30 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
+        /**
+         * Reopen a completed task
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        post: operations["todoist.reopenTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List active projects
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.listProjects"];
         put?: never;
         /**
          * Create a project
@@ -454,6 +578,334 @@ export interface paths {
          * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
          */
         patch: operations["todoist.updateProject"];
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/projects/archived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List archived projects
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.listArchivedProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one project
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.getProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/projects/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a project
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
+         */
+        post: operations["todoist.archiveProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/projects/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unarchive a project
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
+         */
+        post: operations["todoist.unarchiveProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List sections
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.listSections"];
+        put?: never;
+        /**
+         * Create a section in a project
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        post: operations["todoist.createSection"];
+        /**
+         * Delete a section and its tasks
+         * @description Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
+         */
+        delete: operations["todoist.deleteSection"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a section (only the fields sent)
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
+         */
+        patch: operations["todoist.updateSection"];
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/sections/archived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a project's archived sections
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.listArchivedSections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/section": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one section
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.getSection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List personal labels
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.listLabels"];
+        put?: never;
+        /**
+         * Create a personal label
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        post: operations["todoist.createLabel"];
+        /**
+         * Delete a personal label (it comes off every task)
+         * @description Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
+         */
+        delete: operations["todoist.deleteLabel"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a label (only the fields sent)
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
+         */
+        patch: operations["todoist.updateLabel"];
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/label": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one label
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.getLabel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a task's or a project's comments
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.listComments"];
+        put?: never;
+        /**
+         * Comment on a task or a project
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        post: operations["todoist.createComment"];
+        /**
+         * Delete a comment
+         * @description Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
+         */
+        delete: operations["todoist.deleteComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a comment (only the fields sent)
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
+         */
+        patch: operations["todoist.updateComment"];
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/comment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one comment
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.getComment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List reminders
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.listReminders"];
+        put?: never;
+        /**
+         * Add a reminder to a task
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`.
+         */
+        post: operations["todoist.createReminder"];
+        /**
+         * Delete a reminder
+         * @description Requires the `todoist:delete` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `Confirm: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
+         */
+        delete: operations["todoist.deleteReminder"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a reminder (only the fields sent)
+         * @description Requires the `todoist:write` scope. Send an `Idempotency-Key`; a replay returns the stored response with `Idempotent-Replayed: true`. Send `If-Match: <revision>` to write only if the item is unchanged since that read (412 otherwise).
+         */
+        patch: operations["todoist.updateReminder"];
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one reminder
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.getReminder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/todoist/{connectionId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List activity events
+         * @description Requires the `todoist:read` scope.
+         */
+        get: operations["todoist.listActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/karakeep/{connectionId}/bookmarks": {
@@ -1595,6 +2047,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1610,6 +2063,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1625,6 +2079,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1640,6 +2095,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1655,6 +2111,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1670,6 +2127,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1685,6 +2143,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1739,6 +2198,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1754,6 +2214,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1769,6 +2230,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1784,6 +2246,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1799,6 +2262,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1814,6 +2278,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1829,6 +2294,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1844,6 +2310,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1896,6 +2363,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1911,6 +2379,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1926,6 +2395,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1941,6 +2411,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1956,6 +2427,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1971,6 +2443,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -1986,6 +2459,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2001,6 +2475,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2061,6 +2536,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2076,6 +2552,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2091,6 +2568,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2106,6 +2584,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2121,6 +2600,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2136,6 +2616,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2151,6 +2632,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2166,6 +2648,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2227,6 +2710,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2242,6 +2726,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2257,6 +2742,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2272,6 +2758,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2287,6 +2774,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2302,6 +2790,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2317,6 +2806,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2398,6 +2888,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2413,6 +2904,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2428,6 +2920,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2443,6 +2936,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2458,6 +2952,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2473,6 +2968,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2488,6 +2984,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2503,6 +3000,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2557,6 +3055,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2572,6 +3071,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2587,6 +3087,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2602,6 +3103,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2617,6 +3119,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2632,6 +3135,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2647,6 +3151,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2662,6 +3167,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2677,6 +3183,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2761,6 +3268,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2776,6 +3284,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2791,6 +3300,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2806,6 +3316,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2821,6 +3332,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2836,6 +3348,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2851,6 +3364,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2866,6 +3380,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2881,6 +3396,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2933,6 +3449,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2948,6 +3465,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2963,6 +3481,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2978,6 +3497,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -2993,6 +3513,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3008,6 +3529,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3023,6 +3545,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3078,6 +3601,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3093,6 +3617,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3108,6 +3633,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3123,6 +3649,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3138,6 +3665,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3153,6 +3681,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3168,6 +3697,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3183,6 +3713,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3238,6 +3769,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3253,6 +3785,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3268,6 +3801,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3283,6 +3817,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3298,6 +3833,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3313,6 +3849,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3328,6 +3865,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3343,6 +3881,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3352,7 +3891,11 @@ export interface operations {
         parameters: {
             query?: {
                 project_id?: string;
+                section_id?: string;
+                parent_id?: string;
+                label?: string;
                 cursor?: string;
+                limit?: string;
             };
             header?: never;
             path: {
@@ -3374,12 +3917,14 @@ export interface operations {
                             content: string;
                             description?: string;
                             project_id?: string;
+                            section_id?: string | null;
+                            parent_id?: string | null;
                             checked?: boolean;
                             priority?: number;
                             labels?: string[];
                             due?: ({
-                                date?: string;
-                                string?: string;
+                                date?: string | null;
+                                string?: string | null;
                             } & {
                                 [key: string]: unknown;
                             }) | null;
@@ -3406,6 +3951,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3421,6 +3967,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3436,6 +3983,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3451,6 +3999,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3466,6 +4015,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3481,6 +4031,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3496,6 +4047,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3518,12 +4070,21 @@ export interface operations {
                 "application/json": {
                     content: string;
                     project_id?: string;
+                    section_id?: string;
+                    parent_id?: string;
                     description?: string;
                     labels?: string[];
                     priority?: number;
                     due_string?: string;
                     /** Format: date */
                     due_date?: string;
+                    /** Format: date-time */
+                    due_datetime?: string;
+                    /** Format: date */
+                    deadline_date?: string | null;
+                    duration?: number | null;
+                    /** @enum {string|null} */
+                    duration_unit?: "minute" | "day" | null;
                 };
             };
         };
@@ -3539,12 +4100,14 @@ export interface operations {
                         content: string;
                         description?: string;
                         project_id?: string;
+                        section_id?: string | null;
+                        parent_id?: string | null;
                         checked?: boolean;
                         priority?: number;
                         labels?: string[];
                         due?: ({
-                            date?: string;
-                            string?: string;
+                            date?: string | null;
+                            string?: string | null;
                         } & {
                             [key: string]: unknown;
                         }) | null;
@@ -3567,6 +4130,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3582,6 +4146,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3597,6 +4162,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3612,6 +4178,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3627,6 +4194,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3642,6 +4210,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3657,6 +4226,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3672,6 +4242,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3726,6 +4297,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3741,6 +4313,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3756,6 +4329,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3771,6 +4345,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3786,6 +4361,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3801,6 +4377,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3816,6 +4393,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3831,6 +4409,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3846,6 +4425,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3876,6 +4456,13 @@ export interface operations {
                     due_string?: string;
                     /** Format: date */
                     due_date?: string;
+                    /** Format: date-time */
+                    due_datetime?: string;
+                    /** Format: date */
+                    deadline_date?: string | null;
+                    duration?: number | null;
+                    /** @enum {string|null} */
+                    duration_unit?: "minute" | "day" | null;
                 };
             };
         };
@@ -3891,12 +4478,14 @@ export interface operations {
                         content: string;
                         description?: string;
                         project_id?: string;
+                        section_id?: string | null;
+                        parent_id?: string | null;
                         checked?: boolean;
                         priority?: number;
                         labels?: string[];
                         due?: ({
-                            date?: string;
-                            string?: string;
+                            date?: string | null;
+                            string?: string | null;
                         } & {
                             [key: string]: unknown;
                         }) | null;
@@ -3919,6 +4508,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3934,6 +4524,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3949,6 +4540,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3964,6 +4556,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3979,6 +4572,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -3994,6 +4588,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4009,6 +4604,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4024,6 +4620,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4039,6 +4636,859 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.listInbox": {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: ({
+                            id: string;
+                            content: string;
+                            description?: string;
+                            project_id?: string;
+                            section_id?: string | null;
+                            parent_id?: string | null;
+                            checked?: boolean;
+                            priority?: number;
+                            labels?: string[];
+                            due?: ({
+                                date?: string | null;
+                                string?: string | null;
+                            } & {
+                                [key: string]: unknown;
+                            }) | null;
+                            updated_at?: string | null;
+                            revision?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        next_cursor: string | null;
+                        inbox_project_id: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.filterTasks": {
+        parameters: {
+            query: {
+                query: string;
+                lang?: string;
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: ({
+                            id: string;
+                            content: string;
+                            description?: string;
+                            project_id?: string;
+                            section_id?: string | null;
+                            parent_id?: string | null;
+                            checked?: boolean;
+                            priority?: number;
+                            labels?: string[];
+                            due?: ({
+                                date?: string | null;
+                                string?: string | null;
+                            } & {
+                                [key: string]: unknown;
+                            }) | null;
+                            updated_at?: string | null;
+                            revision?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        next_cursor: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.listCompletedTasks": {
+        parameters: {
+            query: {
+                since: string;
+                until: string;
+                project_id?: string;
+                section_id?: string;
+                parent_id?: string;
+                filter_query?: string;
+                filter_lang?: string;
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: ({
+                            id: string;
+                            content: string;
+                            description?: string;
+                            project_id?: string;
+                            section_id?: string | null;
+                            parent_id?: string | null;
+                            checked?: boolean;
+                            priority?: number;
+                            labels?: string[];
+                            due?: ({
+                                date?: string | null;
+                                string?: string | null;
+                            } & {
+                                [key: string]: unknown;
+                            }) | null;
+                            updated_at?: string | null;
+                            revision?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        next_cursor?: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.getTask": {
+        parameters: {
+            query: {
+                id: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        content: string;
+                        description?: string;
+                        project_id?: string;
+                        section_id?: string | null;
+                        parent_id?: string | null;
+                        checked?: boolean;
+                        priority?: number;
+                        labels?: string[];
+                        due?: ({
+                            date?: string | null;
+                            string?: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        }) | null;
+                        updated_at?: string | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.moveTask": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                    project_id?: string;
+                    section_id?: string;
+                    parent_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        content: string;
+                        description?: string;
+                        project_id?: string;
+                        section_id?: string | null;
+                        parent_id?: string | null;
+                        checked?: boolean;
+                        priority?: number;
+                        labels?: string[];
+                        due?: ({
+                            date?: string | null;
+                            string?: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        }) | null;
+                        updated_at?: string | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4091,6 +5541,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4106,6 +5557,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4121,6 +5573,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4136,6 +5589,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4151,6 +5605,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4166,6 +5621,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4181,6 +5637,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4196,6 +5653,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4211,6 +5669,321 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.reopenTask": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {boolean} */
+                        reopened: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.listProjects": {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: ({
+                            id: string;
+                            name: string;
+                            color?: string;
+                            is_favorite?: boolean;
+                            updated_at?: string | null;
+                            revision?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        next_cursor: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4233,8 +6006,11 @@ export interface operations {
                 "application/json": {
                     name: string;
                     parent_id?: string;
+                    description?: string;
                     color?: string;
                     is_favorite?: boolean;
+                    /** @enum {string} */
+                    view_style?: "list" | "board" | "calendar";
                 };
             };
         };
@@ -4269,6 +6045,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4284,6 +6061,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4299,6 +6077,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4314,6 +6093,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4329,6 +6109,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4344,6 +6125,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4359,6 +6141,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4374,6 +6157,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4428,6 +6212,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4443,6 +6228,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4458,6 +6244,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4473,6 +6260,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4488,6 +6276,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4503,6 +6292,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4518,6 +6308,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4533,6 +6324,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4548,12 +6340,2361 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
         };
     };
     "todoist.updateProject": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                    name?: string;
+                    description?: string;
+                    color?: string;
+                    is_favorite?: boolean;
+                    /** @enum {string} */
+                    view_style?: "list" | "board" | "calendar";
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        color?: string;
+                        is_favorite?: boolean;
+                        updated_at?: string | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.listArchivedProjects": {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: ({
+                            id: string;
+                            name: string;
+                            color?: string;
+                            is_favorite?: boolean;
+                            updated_at?: string | null;
+                            revision?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        next_cursor: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.getProject": {
+        parameters: {
+            query: {
+                id: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        color?: string;
+                        is_favorite?: boolean;
+                        updated_at?: string | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.archiveProject": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        color?: string;
+                        is_favorite?: boolean;
+                        updated_at?: string | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.unarchiveProject": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        color?: string;
+                        is_favorite?: boolean;
+                        updated_at?: string | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.listSections": {
+        parameters: {
+            query?: {
+                project_id?: string;
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: ({
+                            id: string;
+                            name: string;
+                            project_id?: string;
+                            updated_at?: string | null;
+                            revision?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        next_cursor: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.createSection": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    project_id: string;
+                    description?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        project_id?: string;
+                        updated_at?: string | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.deleteSection": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Required: `true`. */
+                confirm?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.updateSection": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                    name?: string;
+                    description?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        project_id?: string;
+                        updated_at?: string | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.listArchivedSections": {
+        parameters: {
+            query: {
+                project_id: string;
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sections: ({
+                            id: string;
+                            name: string;
+                            project_id?: string;
+                            updated_at?: string | null;
+                            revision?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        has_more?: boolean;
+                        next_cursor?: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.getSection": {
+        parameters: {
+            query: {
+                id: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        project_id?: string;
+                        updated_at?: string | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.listLabels": {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: ({
+                            id: string;
+                            name: string;
+                            color?: string;
+                            is_favorite?: boolean;
+                            revision?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        next_cursor: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.createLabel": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    color?: string;
+                    is_favorite?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        color?: string;
+                        is_favorite?: boolean;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.deleteLabel": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Required: `true`. */
+                confirm?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.updateLabel": {
         parameters: {
             query?: never;
             header?: {
@@ -4589,7 +8730,6 @@ export interface operations {
                         name: string;
                         color?: string;
                         is_favorite?: boolean;
-                        updated_at?: string | null;
                         revision?: string;
                     } & {
                         [key: string]: unknown;
@@ -4608,6 +8748,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4623,6 +8764,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4638,6 +8780,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4653,6 +8796,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4668,6 +8812,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4683,6 +8828,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4698,6 +8844,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4713,6 +8860,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4728,6 +8876,2005 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.getLabel": {
+        parameters: {
+            query: {
+                id: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        name: string;
+                        color?: string;
+                        is_favorite?: boolean;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.listComments": {
+        parameters: {
+            query?: {
+                task_id?: string;
+                project_id?: string;
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: ({
+                            id: string;
+                            content: string;
+                            posted_at?: string | null;
+                            revision?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        next_cursor: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.createComment": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    content: string;
+                    task_id?: string;
+                    project_id?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        content: string;
+                        posted_at?: string | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.deleteComment": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Required: `true`. */
+                confirm?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.updateComment": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                    content: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        content: string;
+                        posted_at?: string | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.getComment": {
+        parameters: {
+            query: {
+                id: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        content: string;
+                        posted_at?: string | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.listReminders": {
+        parameters: {
+            query?: {
+                task_id?: string;
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: ({
+                            id: string;
+                            item_id?: string;
+                            type?: string;
+                            minute_offset?: number | null;
+                            due?: ({
+                                date?: string | null;
+                                string?: string | null;
+                            } & {
+                                [key: string]: unknown;
+                            }) | null;
+                            revision?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        next_cursor: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.createReminder": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    task_id: string;
+                    /** @enum {string} */
+                    reminder_type?: "absolute" | "relative";
+                    minute_offset?: number;
+                    due?: {
+                        date?: string;
+                        string?: string;
+                        timezone?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        item_id?: string;
+                        type?: string;
+                        minute_offset?: number | null;
+                        due?: ({
+                            date?: string | null;
+                            string?: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        }) | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.deleteReminder": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Required: `true`. */
+                confirm?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.updateReminder": {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Required. 1-255 characters. A retry with the same key gets the stored response for 24 hours. */
+                "idempotency-key"?: string;
+                /** @description Optional: the item's `revision` from a read, as it was (1-255 characters, no spaces, `*` or commas). If the item has changed since, the write is not made and the answer is 412. */
+                "if-match"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    id: string;
+                    minute_offset?: number;
+                    due?: {
+                        date?: string;
+                        string?: string;
+                        timezone?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        item_id?: string;
+                        type?: string;
+                        minute_offset?: number | null;
+                        due?: ({
+                            date?: string | null;
+                            string?: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        }) | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.getReminder": {
+        parameters: {
+            query: {
+                id: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        item_id?: string;
+                        type?: string;
+                        minute_offset?: number | null;
+                        due?: ({
+                            date?: string | null;
+                            string?: string | null;
+                        } & {
+                            [key: string]: unknown;
+                        }) | null;
+                        revision?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+        };
+    };
+    "todoist.listActivity": {
+        parameters: {
+            query?: {
+                object_type?: "project" | "item" | "note" | "section";
+                object_id?: string;
+                parent_project_id?: string;
+                parent_item_id?: string;
+                event_type?: string;
+                date_from?: string;
+                date_to?: string;
+                cursor?: string;
+                limit?: string;
+            };
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        results: ({
+                            object_type: string;
+                            object_id?: string;
+                            event_type: string;
+                            event_date?: string;
+                        } & {
+                            [key: string]: unknown;
+                        })[];
+                        next_cursor: string | null;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
+                    };
+                };
+            };
+            /** @description Default Response */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: string;
+                        message?: string;
+                        upstreamStatus?: number;
+                        retried?: boolean;
+                        revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4758,6 +10905,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4773,6 +10921,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4788,6 +10937,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4803,6 +10953,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4818,6 +10969,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4833,6 +10985,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };
@@ -4848,6 +11001,7 @@ export interface operations {
                         upstreamStatus?: number;
                         retried?: boolean;
                         revision?: string;
+                        retryAfter?: number;
                     };
                 };
             };

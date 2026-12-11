@@ -10,15 +10,17 @@ import { BlockedAddress } from '../services/ssrf.ts'
 import { sha256 } from './auth.ts'
 import { bearer } from './tokens.ts'
 
-/** Every gateway error. `upstreamStatus` and `retried` are set when the upstream failed, `revision` (the item's current one) on a 412. */
+/** Every gateway error. `upstreamStatus` and `retried` are set when the upstream failed, `revision` (the item's current one) on a 412,
+ * `retryAfter` (seconds, also the Retry-After header) when the upstream is rate limiting the connection. */
 export const GatewayErr = z.object({
   error: z.string(),
   message: z.string().optional(),
   upstreamStatus: z.number().int().optional(),
   retried: z.boolean().optional(),
   revision: z.string().optional(),
+  retryAfter: z.number().int().optional(),
 })
-type Reply = { status: number; body: unknown }
+type Reply = { status: number; body: unknown; headers?: Record<string, string> }
 
 const DAY_S = 24 * 3600
 /** A claimed key whose call never finished (a crash) frees itself after this. */
@@ -130,7 +132,7 @@ const isReply = (x: Ctx | Reply): x is Reply => 'status' in x && 'body' in x
 async function run(deps: Deps, c: Connector, a: Action, idempotent: boolean, req: FastifyRequest, reply: FastifyReply) {
   const t = req.bearer!
   const conn = req.gatewayConnection!
-  const send = (r: Reply) => reply.code(r.status).send(r.body)
+  const send = (r: Reply) => reply.code(r.status).headers(r.headers ?? {}).send(r.body)
 
   const ifMatch = req.headers['if-match']
   if (ifMatch !== undefined) {
@@ -208,7 +210,7 @@ async function run(deps: Deps, c: Connector, a: Action, idempotent: boolean, req
   return send(result)
 }
 
-const fail = (status: number, error: string, message?: string, extra?: { upstreamStatus?: number; retried?: boolean; revision?: string }): Reply => ({
+const fail = (status: number, error: string, message?: string, extra?: { upstreamStatus?: number; retried?: boolean; revision?: string; retryAfter?: number }): Reply => ({
   status,
   body: { error, ...(message && { message }), ...extra },
 })
@@ -220,10 +222,18 @@ const isNetwork = (e: unknown) => e instanceof TypeError && e.message === 'fetch
 export const unexpected = (e: unknown) => !(e instanceof UpstreamError) && !isTimeout(e) && !isNetwork(e) && !(e instanceof BlockedAddress)
 const isTransient = (e: unknown) => (e instanceof UpstreamError && e.status >= 500) || isTimeout(e) || isNetwork(e)
 
+/** Seconds a client waits when an upstream 429 didn't say. ponytail: a guess; Todoist's quotas reset per 15 minutes. */
+const RETRY_AFTER_S = 60
+
 /** An upstream failure keeps its status class: a 4xx stays that 4xx (a 401 becomes 403, so it
- * isn't read as a bad Mindspace token), any 5xx becomes 502, a timeout 504. A 2xx whose body
- * isn't JSON is 502 upstream_unexpected_response. */
+ * isn't read as a bad Mindspace token), any 5xx becomes 502, a timeout 504. A 429 becomes 503 with
+ * Retry-After: the upstream is limiting the connection, not this client, and it is not retried here.
+ * A 2xx whose body isn't JSON is 502 upstream_unexpected_response. */
 function upstreamFailure(e: unknown, retried: boolean): Reply {
+  if (e instanceof UpstreamError && e.status === 429) {
+    const wait = Math.min(e.retryAfter ?? RETRY_AFTER_S, 3600) // an hour at most, whatever the upstream says
+    return { ...fail(503, 'upstream_rate_limited', `The upstream is rate limiting this connection. Try again in ${wait} seconds.`, { upstreamStatus: 429, retried, retryAfter: wait }), headers: { 'retry-after': String(wait) } }
+  }
   if (e instanceof UpstreamError && e.status < 400) return fail(502, 'upstream_unexpected_response', 'The upstream answered in a shape this action does not know.', { upstreamStatus: e.status, retried })
   if (e instanceof UpstreamError) {
     const status = e.status === 401 ? 403 : e.status >= 400 && e.status < 500 ? e.status : 502

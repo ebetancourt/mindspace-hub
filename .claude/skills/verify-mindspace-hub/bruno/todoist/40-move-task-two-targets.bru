@@ -1,0 +1,36 @@
+meta {
+  name: Todoist: a move to two places is refused before the upstream
+  type: http
+  seq: 40
+}
+
+post {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/tasks/move
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  {"id": "t1", "project_id": "inbox1", "section_id": "section1"}
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  bru.setVar('callsBefore', JSON.stringify((await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data));
+}
+
+tests {
+  test("400: a move to two places is refused before the upstream", async function () {
+    expect(res.getStatus()).to.equal(400);
+    const b = res.getBody();
+    expect(b.error).to.equal('invalid_request');
+    const calls = (await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data;
+    const before = JSON.parse(bru.getVar('callsBefore'));
+    expect((calls["POST /todoist/tasks/t1/move"] ?? 0) - (before["POST /todoist/tasks/t1/move"] ?? 0), "POST /todoist/tasks/t1/move").to.equal(0);
+  });
+}

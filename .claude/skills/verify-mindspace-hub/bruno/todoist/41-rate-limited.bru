@@ -1,0 +1,30 @@
+meta {
+  name: Todoist: a Todoist 429 is 503 with its Retry-After, not retried
+  type: http
+  seq: 41
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/tasks/filter?query=fail:429
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+script:pre-request {
+  bru.setVar('callsBefore', JSON.stringify((await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data));
+}
+
+tests {
+  test("503 upstream_rate_limited, Retry-After from Todoist's body, one upstream call", async function () {
+    expect(res.getStatus()).to.equal(503);
+    expect(res.getHeader('retry-after')).to.equal('30');
+    expect(res.getBody()).to.include({ error: 'upstream_rate_limited', upstreamStatus: 429, retried: false, retryAfter: 30 });
+    const calls = (await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data;
+    const before = JSON.parse(bru.getVar('callsBefore'));
+    expect((calls["GET /todoist/tasks/filter"] ?? 0) - (before["GET /todoist/tasks/filter"] ?? 0), "GET /todoist/tasks/filter").to.equal(1);
+  });
+}

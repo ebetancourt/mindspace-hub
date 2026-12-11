@@ -164,6 +164,7 @@ const ARG_HINTS: Record<string, string> = {
   confirmation_required: 'This deletes data. Ask the person, then call again with confirm: true.',
   idempotency_key_required: 'Send an idempotencyKey (1-255 characters).',
   revision_not_supported: 'This tool does not take expectedRevision.',
+  upstream_rate_limited: 'The service is rate limiting this account. Wait retryAfter seconds before calling it again.',
   revision_mismatch: 'The item changed since that revision: read it again (its current revision is in this result), then decide. A retry with the new revision needs a new idempotencyKey.',
 }
 

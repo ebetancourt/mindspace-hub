@@ -1,0 +1,23 @@
+meta {
+  name: Todoist: get one comment
+  type: http
+  seq: 30
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/comment?id=comment1
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200 get one comment", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b).to.include({ id: 'comment1', content: 'A comment' });
+  });
+}

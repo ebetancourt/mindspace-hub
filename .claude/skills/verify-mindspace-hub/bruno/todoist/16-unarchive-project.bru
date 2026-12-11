@@ -1,0 +1,36 @@
+meta {
+  name: Todoist: unarchive a project
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/projects/unarchive
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  {"id": "proj1"}
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  bru.setVar('callsBefore', JSON.stringify((await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data));
+}
+
+tests {
+  test("200: unarchive a project", async function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b.id).to.equal('proj1');
+    const calls = (await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data;
+    const before = JSON.parse(bru.getVar('callsBefore'));
+    expect((calls["POST /todoist/projects/proj1/unarchive"] ?? 0) - (before["POST /todoist/projects/proj1/unarchive"] ?? 0), "POST /todoist/projects/proj1/unarchive").to.equal(1);
+  });
+}

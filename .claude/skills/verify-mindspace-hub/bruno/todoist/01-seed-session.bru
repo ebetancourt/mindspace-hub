@@ -1,0 +1,40 @@
+meta {
+  name: A signed-in person (seeded)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/v1/me
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: {{sessionCookie}}={{session}}
+}
+
+script:pre-request {
+  // Seeded as the owner role rather than signed up: the collection already spends the sign-up rate limit.
+  await bru.cookies.clear();
+  const axios = require('axios');
+  const r = await axios.get(`${bru.getEnvVar('baseUrl')}/v1/me`, { validateStatus: () => true });
+  const c = [].concat(r.headers['set-cookie'] || []).find((c) => c.startsWith(bru.getEnvVar('csrfCookie') + '='));
+  bru.setVar('csrf', c.split(';')[0].slice((bru.getEnvVar('csrfCookie') + '=').length));
+  const token = `bruno-todoist-${Date.now()}`;
+  const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+  const ws = sql(`with u as (insert into users (email) values ('${token}@example.com') returning id),
+    w as (insert into workspaces (name) values ('My workspace') returning id),
+    m as (insert into memberships (workspace_id, user_id) select w.id, u.id from w, u),
+    s as (insert into sessions (id_hash, user_id, active_workspace_id, expires_at)
+      select rtrim(translate(encode(sha256(convert_to('${token}', 'UTF8')), 'base64'), '+/', '-_'), '='), u.id, w.id, now() + interval '1 hour' from u, w)
+    select id from w`);
+  bru.setVar('session', token);
+  bru.setVar('workspaceId', ws);
+}
+
+tests {
+  test("signed in", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

@@ -1,0 +1,36 @@
+meta {
+  name: Todoist: add a reminder 30 minutes before
+  type: http
+  seq: 36
+}
+
+post {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/reminders
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+}
+
+body:json {
+  {"task_id": "t1", "reminder_type": "relative", "minute_offset": 30}
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  bru.setVar('callsBefore', JSON.stringify((await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data));
+}
+
+tests {
+  test("200: add a reminder 30 minutes before", async function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b).to.include({ task_id: 't1', minute_offset: 30 });
+    const calls = (await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data;
+    const before = JSON.parse(bru.getVar('callsBefore'));
+    expect((calls["POST /todoist/reminders"] ?? 0) - (before["POST /todoist/reminders"] ?? 0), "POST /todoist/reminders").to.equal(1);
+  });
+}

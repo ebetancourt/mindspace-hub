@@ -124,9 +124,12 @@ export interface BrowserPage {
  * reads ctx.fetch itself throws it too, so the gateway can answer in the same status class. */
 export class UpstreamError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  /** On a 429: the seconds the upstream asked us to wait, when it said. */
+  retryAfter?: number
+  constructor(status: number, message: string, retryAfter?: number) {
     super(message)
     this.status = status
+    if (retryAfter !== undefined) this.retryAfter = retryAfter
   }
 }
 

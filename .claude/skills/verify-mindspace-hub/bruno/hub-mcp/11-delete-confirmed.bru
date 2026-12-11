@@ -19,6 +19,11 @@ body:json {
   { "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": { "name": "google.deleteEvent", "arguments": { "connectionId": "{{googleConn}}", "input": { "id": "evmcp" }, "idempotencyKey": "bruno-mcp-2", "confirm": true } } }
 }
 
+script:pre-request {
+  // The fake counts calls for the whole instance: compare with the counts before this request.
+  bru.setVar('callsBefore', JSON.stringify((await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data));
+}
+
 tests {
   test("deleted; the same call again returns the same result without reaching the upstream", async function () {
     expect(res.getStatus()).to.equal(200);
@@ -27,6 +32,6 @@ tests {
     const again = await axios.post(`${bru.getEnvVar("baseUrl")}/mcp`, { jsonrpc: "2.0", id: 8, method: "tools/call", params: { name: "google.deleteEvent", arguments: { connectionId: bru.getVar("googleConn"), input: { id: "evmcp" }, idempotencyKey: "bruno-mcp-2", confirm: true } } }, { headers: { authorization: `Bearer ${bru.getVar("token")}` } });
     expect(again.data.result).to.eql(res.getBody().result);
     const calls = (await axios.get(`${bru.getEnvVar("upstream")}/calls`)).data;
-    expect(calls["DELETE /google/calendar/v3/calendars/primary/events/evmcp"]).to.equal(1);
+    expect((calls["DELETE /google/calendar/v3/calendars/primary/events/evmcp"] ?? 0) - (JSON.parse(bru.getVar("callsBefore"))["DELETE /google/calendar/v3/calendars/primary/events/evmcp"] ?? 0)).to.equal(1);
   });
 }

@@ -1,0 +1,37 @@
+meta {
+  name: Todoist: change a label (current revision)
+  type: http
+  seq: 26
+}
+
+patch {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/labels
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{key}}
+  If-Match: {{labelRev}}
+}
+
+body:json {
+  {"id": "label1", "is_favorite": true}
+}
+
+script:pre-request {
+  bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  bru.setVar('callsBefore', JSON.stringify((await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data));
+}
+
+tests {
+  test("200: change a label (current revision)", async function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b).to.include({ id: 'label1', is_favorite: true });
+    const calls = (await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data;
+    const before = JSON.parse(bru.getVar('callsBefore'));
+    expect((calls["POST /todoist/labels/label1"] ?? 0) - (before["POST /todoist/labels/label1"] ?? 0), "POST /todoist/labels/label1").to.equal(1);
+  });
+}

@@ -1,0 +1,24 @@
+meta {
+  name: Todoist: list tasks in a section with a label
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/tasks?section_id=section1&label=Food&limit=200
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200 list tasks in a section with a label", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b.results[0]).to.include({ id: 't1', revision: '2026-12-01T10:00:00.000000Z' });
+    expect(b.next_cursor).to.equal(null);
+  });
+}

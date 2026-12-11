@@ -22,6 +22,8 @@ body:json {
 
 script:pre-request {
   bru.setVar('key', `bruno-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  // The fake counts calls for the whole instance: compare with the counts before this request.
+  bru.setVar('callsBefore', JSON.stringify((await require('axios').get(`${bru.getEnvVar('upstream')}/calls`)).data));
 }
 
 tests {
@@ -30,15 +32,17 @@ tests {
     expect(res.getBody()).to.eql({ error: "revision_mismatch", message: "The item changed since that revision.", revision: "2026-12-01T10:00:00.000000Z" });
     const axios = require("axios");
     const up = bru.getEnvVar("upstream");
+    const start = JSON.parse(bru.getVar("callsBefore"));
+    const delta = (calls, call) => (calls[call] ?? 0) - (start[call] ?? 0);
     const before = (await axios.get(`${up}/calls`)).data;
-    expect(before["POST /todoist/tasks/taskrev"]).to.equal(undefined);
-    expect(before["GET /todoist/tasks/taskrev"]).to.equal(1);
+    expect(delta(before, "POST /todoist/tasks/taskrev")).to.equal(0);
+    expect(delta(before, "GET /todoist/tasks/taskrev")).to.equal(1);
     const again = await axios.patch(`${bru.getEnvVar("baseUrl")}/v1/todoist/${bru.getVar("todoistConn")}/tasks`, { id: "taskrev", content: "Stale" }, { headers: { authorization: `Bearer ${bru.getVar("token")}`, "idempotency-key": bru.getVar("key"), "if-match": "2026-01-01T00:00:00.000000Z" }, validateStatus: () => true });
     expect(again.status).to.equal(412);
     expect(again.headers["idempotent-replayed"]).to.equal("true");
     expect(again.data).to.eql(res.getBody());
     const after = (await axios.get(`${up}/calls`)).data;
-    expect(after["GET /todoist/tasks/taskrev"]).to.equal(1); // the replay reached nothing
-    expect(after["POST /todoist/tasks/taskrev"]).to.equal(undefined);
+    expect(delta(after, "GET /todoist/tasks/taskrev")).to.equal(1); // the replay reached nothing
+    expect(delta(after, "POST /todoist/tasks/taskrev")).to.equal(0);
   });
 }

@@ -1,0 +1,37 @@
+meta {
+  name: Consent at the fake Todoist; the callback stores the connection
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}{{callbackPath}}
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: {{sessionCookie}}={{session}}
+}
+
+settings {
+  followRedirects: false
+}
+
+script:pre-request {
+  const axios = require('axios');
+  const authorize = new URL(bru.getVar('todoistAuthorize'));
+  const form = new URLSearchParams([...authorize.searchParams, ['account', 'lister@example.com'], ['decision', 'allow']]);
+  const r = await axios.post(`${authorize.origin}/todoist/consent`, form.toString(), { maxRedirects: 0, validateStatus: () => true, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+  const back = new URL(r.headers.location);
+  bru.setVar('callbackPath', back.pathname + back.search);
+}
+
+tests {
+  test("302 to /?connected=todoist", function () {
+    expect(res.getStatus()).to.equal(302);
+    expect(res.getHeader('location')).to.equal('/?connected=todoist');
+    const sql = (q) => require('child_process').execFileSync('docker', ['exec', '-i', bru.getEnvVar('pgContainer'), 'psql', '-qU', 'mindspace', '-d', 'mindspace', '-v', 'ON_ERROR_STOP=1', '-tAc', q]).toString().trim();
+    bru.setVar('todoistConn', sql(`select id from connections where workspace_id = '${bru.getVar('workspaceId')}' and connector_id = 'todoist'`));
+  });
+}

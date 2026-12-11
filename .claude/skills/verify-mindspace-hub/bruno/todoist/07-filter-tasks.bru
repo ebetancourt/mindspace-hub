@@ -1,0 +1,23 @@
+meta {
+  name: Todoist: filter tasks
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/v1/todoist/{{todoistConn}}/tasks/filter?query=today%20%7C%20overdue
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+tests {
+  test("200 filter tasks", function () {
+    expect(res.getStatus()).to.equal(200);
+    const b = res.getBody();
+    expect(b.results[0]).to.include({ id: 't1', revision: '2026-12-01T10:00:00.000000Z' });
+  });
+}
