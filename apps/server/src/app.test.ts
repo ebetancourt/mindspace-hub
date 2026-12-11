@@ -41,6 +41,19 @@ describe('loadEnv', () => {
   })
 })
 
+it('logs a request whose client left before the response, even one stuck in the rate limiter (#61)', async () => {
+  const lines: string[] = []
+  const silent = { multi: () => ({ incr: () => silent.multi(), pexpire: () => silent.multi(), exec: () => new Promise(() => {}) }) } // Redis that never answers
+  const server = await buildApp({ logger: { stream: { write: (l: string) => void lines.push(l) } } }, { db: undefined as never, redis: silent as never, secrets: undefined as never, env })
+  onTestFinished(() => server.close())
+  await server.listen({ port: 0, host: '127.0.0.1' })
+  const socket = connect((server.server.address() as { port: number }).port, '127.0.0.1')
+  socket.write('GET /v1/connectors HTTP/1.1\r\nHost: x\r\n\r\n')
+  await expect.poll(() => lines.some((l) => l.includes('incoming request'))).toBe(true)
+  socket.destroy() // as Caddy does when the browser drops the request
+  await expect.poll(() => lines.some((l) => l.includes('client closed the connection before the response'))).toBe(true)
+})
+
 describe.skipIf(!redisUrl)('the listener', () => {
   const redis = new Redis(redisUrl!)
   let app: App

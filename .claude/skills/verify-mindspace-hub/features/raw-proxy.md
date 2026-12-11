@@ -16,7 +16,7 @@ A connector with `proxy` also gets `/v1/{connectorId}/{connectionId}/proxy/<upst
   2. the allowlist
   3. a `connectionId` that isn't a UUID (400 `invalid_request`), then the connection (404 if it isn't in the token's allowlist, this workspace or this connector)
   4. the connection's status (409 for `needs_reconnect` or `disabled`)
-  5. the signed ctx, which refreshes the token on the way (503 `credential_unavailable` if it can't be loaded)
+  5. the signed ctx, which refreshes the token on the way (409 `needs_reconnect` if the refresh is refused, 503 `credential_unavailable` if the credential can't be loaded)
 - **Headers in.** Only `accept`, `accept-language`, `if-match`, `if-none-match`, `if-modified-since`, `if-unmodified-since` and `range` go upstream, plus `accept-encoding: identity`, so bytes, `content-length` and `content-range` arrive as the upstream sent them. The client's `Authorization`, `Cookie`, `X-Forwarded-*` and everything else are dropped, and `ctx.fetch` signs the request with the connection's credential.
 - **Headers and body out.**
   - The body streams back byte for byte.

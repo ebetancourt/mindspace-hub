@@ -118,7 +118,7 @@ browser-use runs the script against this instance's Chromium (`BU_CDP_URL`, daem
 - `open_storybook(story_id, theme)`: opens one story in this instance's Storybook (:6106 plus the offset), first starting it in a `storybook` tmux window (log `storybook.log`) if it isn't up. Its theme comes from the toolbar global, not `color_scheme()`.
 - `dismiss_dialog()`
 - `psql(sql)`: runs SQL in this instance's Postgres as the owner role (it bypasses RLS) and returns the rows as lines, columns separated by `|`. Use it to seed fixtures and check side effects, never in place of a user action.
-- `sign_in(email=None, password=PASSWORD)`: signs up a fresh account through the form and waits for Connections. If the first click sends nothing (rare: the form wasn't ready), it submits once more; a refused sign-up (an error banner) fails at once. Every route except `/sign-in` and `/sign-up` needs a session, so drives start with it. It returns the email.
+- `sign_in(email=None, password=PASSWORD)`: signs up a fresh account through the form and waits for Connections. If the first click sends nothing, it submits once more; a refused or failed sign-up (an error banner) fails at once. Every route except `/sign-in` and `/sign-up` needs a session, so drives start with it. It returns the email.
 - the constants `WEB`, `API`, `EVIDENCE` and `PASSWORD` (what `sign_in()` signs up with).
 
 The daemon keeps the tab between calls. A script that raises exits non-zero.

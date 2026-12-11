@@ -5,7 +5,8 @@ import * as schema from './schema.ts'
 
 export * as schema from './schema.ts'
 
-export const createDb = (url: string) => drizzle(postgres(url), { schema, casing: 'snake_case' })
+// query_timeout: a server or network that goes silent fails the query (QUERY_TIMEOUT) instead of hanging it (#61).
+export const createDb = (url: string) => drizzle(postgres(url, { query_timeout: 30 }), { schema, casing: 'snake_case' })
 
 export type Db = ReturnType<typeof createDb>
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]

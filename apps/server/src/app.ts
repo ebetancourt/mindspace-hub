@@ -60,6 +60,11 @@ export async function buildApp(opts: FastifyServerOptions, deps: Deps) {
 
   await app.register(cookie)
   await app.register(websocket, { options: { maxPayload: 64 * 1024 } }) // the live sign-in view (routes/connections.ts)
+  // A client that leaves mid-request never gets its response written, and Fastify logs nothing then: say so, or the
+  // request looks hung forever (#61). First, so a request stuck in a later hook counts. Not a WebSocket: its session ends that way.
+  app.addHook('onRequest', async (req, reply) => {
+    if (!req.headers.upgrade) reply.raw.once('close', () => reply.raw.writableFinished || req.log.info('client closed the connection before the response'))
+  })
   // Every request but /health (container healthchecks) counts against its client's budget, in Redis so API
   // instances share it. Tighter limits sit on sign-in, sign-up and failed bearer lookups. After the websocket
   // plugin's own onRequest, so a refused upgrade's socket is closed (its onResponse), not left half-open.
