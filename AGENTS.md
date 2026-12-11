@@ -7,7 +7,7 @@ Read [docs/architecture.md](docs/architecture.md) before changing anything acros
 - **Tenancy.** Every tenant-owned table has `workspace_id`, a `tenantPolicy(...)` and, if it hangs off a connection, the composite `connectionFk(...)`. The app only touches those tables inside `withTenant(db, workspaceId, fn)`. Never connect the app as the owner role.
 - **Secrets.** Connector code never sees a credential, and that includes a browser session's cookies. It gets a `ctx` whose `fetch` is already signed. Secrets are encrypted at rest, and refreshes take `SELECT … FOR UPDATE` on the credential row.
 - **Multiple accounts.** Everything downstream keys on `connection_id`, never on `connector_id`.
-- **Writes.** Non-GET actions need an `Idempotency-Key`; DELETE actions need `confirm: true` and the caller's confirmation.
+- **Writes.** Non-GET actions need an `Idempotency-Key`; DELETE actions need `confirm: true` and the caller's confirmation. The MCP proxy (`/mcp/:connectionId`) is the one exception, approved by the owner: it passes JSON-RPC through and can't tell a read from a delete, so it applies neither (see [docs/threat-model.md](docs/threat-model.md)).
 
 ## Conventions
 
